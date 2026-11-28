@@ -1,13 +1,12 @@
 import { useId, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 
 import { adminToast, AdminDialog } from "@/components/admin/platform";
 import { useSetAlertStatus } from "@/hooks/admin/use-admin-security";
 import { describeAdminError } from "@/lib/admin/admin-errors";
 import { formatDateTime, formatInt } from "@/lib/admin/format";
-import type { SecurityAlert, SecurityIncidentLink, SecurityIncidentStatus, SecurityRouteHit } from "@/shared/admin-platform.types";
+import type { SecurityAlert, SecurityIncidentStatus, SecurityRouteHit } from "@/shared/admin-platform.types";
 
-import { INCIDENT_STATUS_LABEL, NOTE_MAX, OUTCOME_LABEL, routeCount } from "./security-labels";
+import { INCIDENT_STATUS_LABEL, NOTE_MAX } from "./security-labels";
 
 /** Horas e minutos no fuso de São Paulo, para "última às 14:32". */
 function timeOfDay(iso: string): string {
@@ -30,137 +29,9 @@ export function incidentRoutes(alert: SecurityAlert, fallback?: SecurityRouteHit
   return source.filter((hit) => typeof hit?.route === "string" && hit.route !== "").slice(0, 5);
 }
 
-interface BlocksProps {
-  alert: SecurityAlert;
-  routes: SecurityRouteHit[];
-}
-
 /** Incidente já tratado (resolvido ou falso positivo): fica recolhido e discreto. */
 export function isClosedIncident(alert: SecurityAlert): boolean {
   return alert.status === "resolved" || alert.status === "false_positive";
-}
-
-/**
- * Os blocos do incidente: O QUE / QUEM / COMO / O QUE FAZER. Cada bloco some quando não tem nada para dizer (alertas antigos e
- * os tipos que ainda não vêm agrupados chegam sem `explanation`, `who` ou `how`). Tudo é texto: o React escapa.
- */
-export function IncidentBlocks({ alert, routes }: BlocksProps) {
-  const navigate = useNavigate();
-  // Alerta antigo (sem os campos do incidente) mostra as rotas direto, como sempre foi. Do incidente, só o urgente abre sozinho (gravidade alta e ainda aberto); o resto mostra "O que é" e deixa a investigação a um clique.
-  const legacy = !alert.explanation && !alert.who && !alert.how;
-  const [expanded, setExpanded] = useState(legacy || (alert.severity === "high" && !isClosedIncident(alert)));
-  const panelId = useId();
-  const { explanation, who, how } = alert;
-  const statuses = Object.entries(how?.by_status ?? {}).filter(([, count]) => typeof count === "number");
-  const rawOutcome = how?.outcome;
-  const outcome: "blocked" | "passed" | null = rawOutcome === "blocked" ? "blocked" : rawOutcome === "passed" ? "passed" : null;
-  const person = who?.user ? who.user.name?.trim() || who.user.email || `Conta #${who.user.id}` : null;
-  const whoLine = [who?.ip ? `IP ${who.ip}` : null, person].filter(Boolean) as string[];
-  const others = who?.other_incidents_30d ?? 0;
-  const links = (alert.links ?? []).filter((link) => link?.label);
-
-  const hasWhat = Boolean(explanation?.what);
-  const hasWho = whoLine.length > 0 || others > 0;
-  const hasHow = routes.length > 0 || statuses.length > 0 || outcome !== null;
-  const hasDo = Boolean(explanation?.assessment || explanation?.action) || links.length > 0;
-  if (!hasWhat && !hasWho && !hasHow && !hasDo) return null;
-
-  const openLink = (link: SecurityIncidentLink) => {
-    const userId = link.user_id ?? who?.user?.id ?? alert.user?.id;
-    if (link.kind === "shield") void navigate({ to: "/admin/security", search: { tab: "shield" } } as never);
-    else if (userId) {
-      void navigate(
-        link.kind === "sessions"
-          ? ({ to: "/admin/users/$userId", params: { userId: String(userId) }, search: { tab: "sessions" } } as never)
-          : ({ to: "/admin/users/$userId", params: { userId: String(userId) } } as never),
-      );
-    }
-  };
-
-  const hasMore = hasWho || routes.length > 0 || statuses.length > 0 || hasDo;
-  const intro = hasWhat || outcome !== null;
-  const more = (
-    <>
-      {hasWho ? (
-        <section>
-          <h3>Quem</h3>
-          {whoLine.length > 0 ? <p className="adm-sec-mono">{whoLine.join(" · ")}</p> : null}
-          {others > 0 ? <p>{others === 1 ? "1 outro incidente" : `${formatInt(others)} outros incidentes`} do mesmo autor nos últimos 30 dias.</p> : null}
-        </section>
-      ) : null}
-      {hasHow ? (
-        <section>
-          <h3>Como (onde bateu)</h3>
-          {routes.length > 0 ? (
-            <ul className="adm-sec-routes" aria-label="Rotas mais chamadas">
-              {routes.map((hit, index) => (
-                <li key={`${index}-${hit.route}`}>
-                  <code>{hit.route}</code>
-                  <span>{formatInt(routeCount(hit))}×</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {statuses.length > 0 ? (
-            <p className="adm-sec-chips" aria-label="Por status">
-              {statuses.map(([code, count]) => (
-                <span key={code} className="adm-sec-pillchip">
-                  {code} · {formatInt(count)}×
-                </span>
-              ))}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-      {hasDo ? (
-        <section>
-          <h3>O que fazer</h3>
-          {explanation?.assessment ? <p>{explanation.assessment}</p> : null}
-          {explanation?.action ? <p>{explanation.action}</p> : null}
-          {links.length > 0 ? (
-            <p className="adm-sec-chips">
-              {links.map((link, index) => (
-                <button key={`${index}-${link.label}`} type="button" className="adm-sec-secondary" onClick={() => openLink(link)}>
-                  {link.label}
-                </button>
-              ))}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-    </>
-  );
-  return (
-    <div className="adm-sec-incident" data-closed={isClosedIncident(alert) ? "true" : undefined}>
-      {intro ? (
-        <section>
-          {hasWhat ? (
-            <>
-              <h3>O que é</h3>
-              <p>{explanation?.what}</p>
-            </>
-          ) : null}
-          {outcome ? (
-            <p className="adm-sec-chips">
-              <span className="adm-sec-pillchip" data-tone={outcome === "passed" ? "bad" : "muted"}>
-                {OUTCOME_LABEL[outcome]}
-              </span>
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-      {hasMore ? (
-        <button type="button" className="adm-sec-more-toggle" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded((value) => !value)}>
-          {expanded ? "Ocultar investigação" : "Ver investigação"}
-        </button>
-      ) : null}
-      {hasMore && expanded ? (
-        <div id={panelId} className="adm-sec-incident-more">
-          {more}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 const STATUS_CHOICES: readonly SecurityIncidentStatus[] = ["investigating", "resolved", "false_positive", "new"];

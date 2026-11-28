@@ -2,35 +2,27 @@ import { useId, useMemo, useState } from "react";
 
 import {
   adminToast,
-  AdminActionMenu,
-  type AdminActionMenuItem,
-  AdminConfirmDialog,
   AdminDialog,
   AdminEmptyState,
   AdminErrorState,
   AdminListSkeleton,
   AdminSection,
 } from "@/components/admin/platform";
-import { I } from "@/components/prototype/ui";
 import { useSecurityWatchIps, useStopWatchingIp, useWatchIp } from "@/hooks/admin/use-admin-security";
 import { describeAdminError } from "@/lib/admin/admin-errors";
-import { formatDate, formatDateTime, formatRelativeTime } from "@/lib/admin/format";
 import type { SecurityWatchIp } from "@/shared/admin-platform.types";
 
-import { AlertIcon } from "./security-alert-view";
 import {
   DEFAULT_WATCH_DAYS,
   DEFAULT_WATCH_FILTER,
-  expiryDaysText,
   normalizeIp,
   REASON_MAX,
   REASON_MIN,
   WATCH_DURATIONS,
   WATCH_IP_NOTE,
-  watchExpiry,
   type WatchFilter,
 } from "./security-labels";
-import { WatchActivityDrawer } from "./security-watch-activity";
+import { WatchTriage, type WatchItem } from "./security-watch-triage";
 
 import "@/styles/admin-security.css";
 
@@ -154,88 +146,6 @@ export function WatchIpDialog({ onClose, initialIp, initialReason }: { onClose: 
   );
 }
 
-function WatchIpCard({
-  watch,
-  index,
-  onStop,
-  onActivity,
-  onReactivate,
-}: {
-  watch: SecurityWatchIp;
-  index: number;
-  onStop: (watch: SecurityWatchIp) => void;
-  onActivity: (watch: SecurityWatchIp) => void;
-  onReactivate: (watch: SecurityWatchIp) => void;
-}) {
-  const expiry = watchExpiry(watch);
-  const items: AdminActionMenuItem[] = [{ id: "activity", label: "Ver atividade", icon: "clock", onSelect: () => onActivity(watch) }];
-  if (watch.active) items.push({ id: "stop", label: "Parar de vigiar", icon: "eye", tone: "danger", onSelect: () => onStop(watch) });
-  else items.push({ id: "reactivate", label: "Reativar vigilância", icon: "refresh", onSelect: () => onReactivate(watch) });
-
-  return (
-    <li className="adm-sec-card" data-active={watch.active ? "true" : "false"} style={{ ["--i" as string]: Math.min(index, 8) }}>
-      <header className="adm-sec-card-top">
-        <AlertIcon name="eye" />
-        <div className="adm-sec-card-id">
-          <b className="adm-sec-mail adm-sec-mono">{watch.ip}</b>
-          <span className="adm-sec-name">
-            Vigiado desde {formatDate(watch.created_at)} ({formatRelativeTime(watch.created_at)})
-            {!watch.active && watch.deactivated_at ? ` · parou em ${formatDate(watch.deactivated_at)}` : ""}
-          </span>
-        </div>
-        <AdminActionMenu iconOnly variant="ghost" label="Ações" ariaLabel={`Ações do IP ${watch.ip}`} items={items} />
-      </header>
-
-      <div className="adm-sec-card-status">
-        <span className="adm-sec-tag" data-active={watch.active ? "true" : "false"} role="img" aria-label={watch.active ? "Ativo" : "Inativo"}>
-          <span className="adm-sec-tag-item" data-slot="a">
-            <i aria-hidden="true" />
-            {watch.active ? "Ativo" : "Inativo"}
-          </span>
-          <span className="adm-sec-tag-item" data-slot="b">
-            <I n="eye" cls="sm" />
-            IP vigiado
-          </span>
-        </span>
-      </div>
-
-      <p className="adm-sec-reason">{watch.reason}</p>
-
-      <p className="adm-sec-expiry" data-state={expiry.state}>
-        <I n="clock" cls="sm" />
-        {expiry.state === "none" ? (
-          watch.active ? "Sem prazo" : "Vigilância encerrada"
-        ) : expiry.state === "ended" ? (
-          <>Prazo encerrado em {formatDate(expiry.iso)}</>
-        ) : (
-          <>
-            Vigiado até {formatDate(expiry.iso)}
-            {expiry.state === "soon" ? <b>{expiryDaysText(expiry.daysLeft)}</b> : null}
-          </>
-        )}
-      </p>
-
-      <div className="adm-sec-lastact">
-        <span className="adm-sec-lastact-text">
-          {watch.last_activity_at ? (
-            <>
-              Última atividade{" "}
-              <time dateTime={watch.last_activity_at} title={formatDateTime(watch.last_activity_at)}>
-                {formatDateTime(watch.last_activity_at)} · {formatRelativeTime(watch.last_activity_at)}
-              </time>
-            </>
-          ) : (
-            "Nenhuma atividade ainda"
-          )}
-        </span>
-        <button type="button" className="adm-sec-link" onClick={() => onActivity(watch)}>
-          Ver atividade
-        </button>
-      </div>
-    </li>
-  );
-}
-
 /** Aba "IPs vigiados": os IPs sob vigilância (ativos primeiro). O filtro e o "Vigiar IP" ficam na ilha da tela. */
 export function SecurityWatchIpsTab({
   filter,
@@ -250,29 +160,24 @@ export function SecurityWatchIpsTab({
 }) {
   const query = useSecurityWatchIps();
   const stop = useStopWatchingIp();
-  const [target, setTarget] = useState<SecurityWatchIp | null>(null);
-  const [stopError, setStopError] = useState<string | null>(null);
-  const [activityFor, setActivityFor] = useState<SecurityWatchIp | null>(null);
 
   const all = useMemo(() => (query.data ? sortWatchIps(query.data) : []), [query.data]);
   const list = useMemo(() => all.filter((watch) => filter === "all" || (filter === "active" ? watch.active : !watch.active)), [all, filter]);
-
-  const closeStop = () => {
-    if (stop.isPending) return;
-    setTarget(null);
-    setStopError(null);
-  };
-  const runStop = async () => {
-    if (!target) return;
-    setStopError(null);
-    try {
-      await stop.mutateAsync(target.id);
-      adminToast.success("Pronto: o IP deixou de ser vigiado.");
-      setTarget(null);
-    } catch (failure) {
-      setStopError(describeAdminError(failure));
-    }
-  };
+  const items: WatchItem[] = useMemo(
+    () =>
+      list.map((watch) => ({
+        id: watch.id,
+        label: watch.ip,
+        mono: true,
+        reason: watch.reason,
+        active: watch.active,
+        createdAt: watch.created_at,
+        deactivatedAt: watch.deactivated_at,
+        expiresAt: watch.expires_at,
+        lastActivityAt: watch.last_activity_at,
+      })),
+    [list],
+  );
 
   let body;
   if (query.isLoading) body = <AdminListSkeleton variant="rows" rows={3} ariaLabel="Carregando IPs vigiados…" />;
@@ -296,13 +201,7 @@ export function SecurityWatchIpsTab({
   } else if (list.length === 0) {
     body = <AdminEmptyState compact icon="search" title="Nada encontrado" description="Nenhum IP combina com o filtro." />;
   } else {
-    body = (
-      <ul className="adm-sec-cards" aria-label="IPs vigiados">
-        {list.map((watch, index) => (
-          <WatchIpCard key={watch.id} watch={watch} index={index} onStop={setTarget} onActivity={setActivityFor} onReactivate={onReactivatingChange} />
-        ))}
-      </ul>
-    );
+    body = <WatchTriage kind="ip" items={items} onStop={(id) => stop.mutateAsync(id)} onReactivate={(item) => onReactivatingChange(all.find((watch) => watch.id === item.id) ?? null)} />;
   }
 
   return (
@@ -311,20 +210,6 @@ export function SecurityWatchIpsTab({
         {body}
       </AdminSection>
       {reactivating ? <WatchIpDialog initialIp={reactivating.ip} initialReason={reactivating.reason} onClose={() => onReactivatingChange(null)} /> : null}
-      {activityFor ? <WatchActivityDrawer kind="ip" watch={{ id: activityFor.id, email: activityFor.ip }} onClose={() => setActivityFor(null)} /> : null}
-      <AdminConfirmDialog
-        open={target !== null}
-        title="Parar de vigiar"
-        description="O IP deixa de gerar alertas. O histórico fica guardado."
-        confirmLabel="Parar de vigiar"
-        pendingLabel="Parando…"
-        tone="neutral"
-        reason={false}
-        pending={stop.isPending}
-        error={stopError}
-        onConfirm={() => void runStop()}
-        onClose={closeStop}
-      />
     </>
   );
 }

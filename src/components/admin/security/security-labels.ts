@@ -26,8 +26,12 @@ export const REASON_MIN = 5;
 export const REASON_MAX = 500;
 export const WATCH_ALREADY_TEXT = "Esse e-mail já está na lista de vigiados.";
 
-export type SecurityTab = "alerts" | "watchlist" | "ips" | "shield";
-export const SECURITY_TABS: readonly SecurityTab[] = ["alerts", "watchlist", "ips", "shield"];
+export type SecurityTab = "alerts" | "watchlist" | "shield";
+export const SECURITY_TABS: readonly SecurityTab[] = ["alerts", "watchlist", "shield"];
+
+/** Dentro de "Vigiados": e-mails ou IPs. */
+export type WatchKind = "email" | "ip";
+export const WATCH_KINDS: readonly WatchKind[] = ["email", "ip"];
 export const SECURITY_STATUSES = ["unseen", "open", "closed", "all"] as const;
 
 export type WatchFilter = "all" | "active" | "inactive";
