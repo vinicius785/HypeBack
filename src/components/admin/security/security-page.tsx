@@ -7,6 +7,7 @@ import {
   AdminPage,
   AdminPageHeader,
   AdminSearchInput,
+  AdminTabs,
   type AdminFilterDef,
 } from "@/components/admin/platform";
 import { I } from "@/components/prototype/ui";
@@ -38,9 +39,11 @@ import {
   SECURITY_STATUSES,
   SECURITY_TABS,
   SEVERITY_FILTERS,
+  WATCH_KINDS,
   WATCH_FILTERS,
   type KindFilter,
   type SeverityFilter,
+  type WatchKind,
   type SecurityTab,
   type WatchFilter,
 } from "./security-labels";
@@ -100,7 +103,6 @@ const WATCH_FILTER_DEFS: readonly AdminFilterDef[] = [
 const TAB_LABEL: Record<SecurityTab, string> = {
   alerts: "Alertas",
   watchlist: "Vigiados",
-  ips: "IPs vigiados",
   shield: "Escudo",
 };
 
@@ -121,6 +123,8 @@ export function SecurityPage() {
     "unseen",
     SECURITY_STATUSES,
   );
+  // Dentro de "Vigiados": e-mails ou IPs (`?sub=ip`).
+  const [watchKind, setWatchKind] = useAdminSearchParam<WatchKind>("sub", "email", WATCH_KINDS);
   const summary = useSecuritySummary();
   const shield = useShield();
   const held = useShieldHeld();
@@ -339,7 +343,7 @@ export function SecurityPage() {
                     </button>
                   }
                 />
-              ) : tab === "ips" ? (
+              ) : tab === "watchlist" && watchKind === "ip" ? (
                 <AdminFilterBar
                   compact
                   filters={WATCH_FILTER_DEFS}
@@ -405,24 +409,38 @@ export function SecurityPage() {
             confirmAll={confirmAll}
             onConfirmAllChange={setConfirmAll}
           />
-        ) : tab === "ips" ? (
-          <SecurityWatchIpsTab filter={ipFilter} onShowAll={() => setIpFilter("all")} reactivating={ipReactivating} onReactivatingChange={setIpReactivating} />
         ) : tab === "shield" ? (
           <SecurityShieldTab>
             <ShieldHeldSection />
           </SecurityShieldTab>
         ) : (
-          <SecurityWatchlistTab
-            filter={watchFilter}
-            term={term}
-            adding={adding}
-            onAddingChange={setAdding}
-            onShowAll={() => setWatchFilter("all")}
-            onClearFilters={() => {
-              setWatchFilter(DEFAULT_WATCH_FILTER);
-              setTerm("");
-            }}
-          />
+          <>
+            <AdminTabs
+              tabs={[
+                { id: "email", label: "E-mails" },
+                { id: "ip", label: "IPs" },
+              ]}
+              value={watchKind}
+              onChange={setWatchKind}
+              ariaLabel="Tipo de vigilância"
+              idPrefix="sec-watch"
+            />
+            {watchKind === "ip" ? (
+              <SecurityWatchIpsTab filter={ipFilter} onShowAll={() => setIpFilter("all")} reactivating={ipReactivating} onReactivatingChange={setIpReactivating} />
+            ) : (
+              <SecurityWatchlistTab
+                filter={watchFilter}
+                term={term}
+                adding={adding}
+                onAddingChange={setAdding}
+                onShowAll={() => setWatchFilter("all")}
+                onClearFilters={() => {
+                  setWatchFilter(DEFAULT_WATCH_FILTER);
+                  setTerm("");
+                }}
+              />
+            )}
+          </>
         )}
       </div>
       {ipDialog ? <WatchIpDialog initialIp={ipDialog.ip} onClose={() => setIpDialog(null)} /> : null}

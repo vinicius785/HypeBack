@@ -59,11 +59,10 @@ const IP_COLUMNS: AdminTableColumn<SecurityWatchActivityRow>[] = [
 ];
 
 /**
- * Atividade de um vigiado: tabela do mais recente para o mais antigo (horário de Brasília, método, rota, status, IP e aparelho),
- * com filtros no cliente por IP e por status (só erros) e "Carregar mais" por `offset`. IP, rota e User-Agent são texto simples
- * em fonte monoespaçada. Só o administrador chega aqui; um 403 da API aparece como "Sem permissão".
+ * Atividade de um vigiado (e-mail ou IP): tabela do mais recente para o mais antigo, com filtros no cliente e "Carregar mais".
+ * IP, rota e User-Agent são texto simples em fonte monoespaçada. Só o administrador chega aqui; um 403 aparece como "Sem permissão".
  */
-export function WatchActivityDrawer({ watch, onClose, kind = "email" }: { watch: { id: number; email: string }; onClose: () => void; kind?: "email" | "ip" }) {
+export function WatchActivityPanel({ watch, kind = "email" }: { watch: { id: number; email: string }; kind?: "email" | "ip" }) {
   // Os dois ganchos existem sempre; o que não é do tipo fica desligado (`null`).
   const emailQuery = useWatchActivity(kind === "email" ? watch.id : null);
   const ipQuery = useWatchIpActivity(kind === "ip" ? watch.id : null);
@@ -83,8 +82,7 @@ export function WatchActivityDrawer({ watch, onClose, kind = "email" }: { watch:
   const left = Math.max(0, total - loaded.length);
 
   return (
-    <AdminDrawer open onClose={onClose} title="Atividade" description={watch.email} size="lg">
-      <div className="adm-sec-act">
+    <div className="adm-sec-act">
         {query.error && loaded.length === 0 ? (
           <AdminErrorState compact error={query.error} onRetry={() => void query.refetch()} retrying={query.isRefetching} />
         ) : (
@@ -132,8 +130,16 @@ export function WatchActivityDrawer({ watch, onClose, kind = "email" }: { watch:
             ) : null}
           </>
         )}
-        <p className="adm-sec-privacy">{ACTIVITY_NOTICE}</p>
-      </div>
+      <p className="adm-sec-privacy">{ACTIVITY_NOTICE}</p>
+    </div>
+  );
+}
+
+/** A mesma atividade numa gaveta (usada pelo link "Ver atividade" do alerta). */
+export function WatchActivityDrawer({ watch, onClose, kind = "email" }: { watch: { id: number; email: string }; onClose: () => void; kind?: "email" | "ip" }) {
+  return (
+    <AdminDrawer open onClose={onClose} title="Atividade" description={watch.email} size="lg">
+      <WatchActivityPanel watch={watch} kind={kind} />
     </AdminDrawer>
   );
 }

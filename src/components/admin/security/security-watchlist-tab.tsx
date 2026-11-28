@@ -1,14 +1,7 @@
 import { useId, useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-
-import { I } from "@/components/prototype/ui";
 
 import {
   adminToast,
-  AdminActionMenu,
-  AdminAvatar,
-  type AdminActionMenuItem,
-  AdminConfirmDialog,
   AdminDialog,
   AdminEmptyState,
   AdminErrorState,
@@ -17,21 +10,18 @@ import {
 } from "@/components/admin/platform";
 import { useStopWatching, useSecurityWatchlist, useWatchEmail } from "@/hooks/admin/use-admin-security";
 import { describeAdminError } from "@/lib/admin/admin-errors";
-import { formatDate, formatDateTime, formatRelativeTime } from "@/lib/admin/format";
 import type { SecurityWatch } from "@/shared/admin-platform.types";
 
 import {
   DEFAULT_WATCH_DAYS,
   DEFAULT_WATCH_FILTER,
-  expiryDaysText,
   filterWatchlist,
   REASON_MAX,
   REASON_MIN,
   WATCH_DURATIONS,
-  watchExpiry,
   type WatchFilter,
 } from "./security-labels";
-import { WatchActivityDrawer } from "./security-watch-activity";
+import { WatchTriage, type WatchItem } from "./security-watch-triage";
 
 import "@/styles/admin-security.css";
 
@@ -160,113 +150,6 @@ function WatchDialog({ onClose, initial }: { onClose: () => void; initial?: { em
   );
 }
 
-/** O cartão de quem é vigiado: foto, e-mail e nome; abaixo o estado e se já tem conta; abaixo o motivo; e o menu "⋯" (Ver conta, Parar de vigiar). */
-function WatchCard({
-  watch,
-  index,
-  onStop,
-  onActivity,
-  onReactivate,
-}: {
-  watch: SecurityWatch;
-  index: number;
-  onStop: (watch: SecurityWatch) => void;
-  onActivity: (watch: SecurityWatch) => void;
-  onReactivate: (watch: SecurityWatch) => void;
-}) {
-  const navigate = useNavigate();
-  const account = watch.registered_user;
-  const accountName = account ? account.name?.trim() || `Conta #${account.id}` : null;
-  const since = `Vigiado desde ${formatDate(watch.created_at)} (${formatRelativeTime(watch.created_at)})${
-    !watch.active && watch.deactivated_at ? ` · parou em ${formatDate(watch.deactivated_at)}` : ""
-  }`;
-
-  // Conta de uma variação do e-mail (Gmail com pontos ou +algo): mostra o e-mail verdadeiro da conta
-  const accountEmail = account?.email?.trim();
-  const isVariation = Boolean(accountEmail) && accountEmail!.toLowerCase() !== watch.email.trim().toLowerCase();
-
-  const items: AdminActionMenuItem[] = [{ id: "activity", label: "Ver atividade", icon: "clock", onSelect: () => onActivity(watch) }];
-  if (account) {
-    items.push({
-      id: "account",
-      label: "Ver conta",
-      icon: "user",
-      onSelect: () => void navigate({ to: "/admin/users/$userId", params: { userId: String(account.id) } } as never),
-    });
-  }
-  if (watch.active) items.push({ id: "stop", label: "Parar de vigiar", icon: "eye", tone: "danger", onSelect: () => onStop(watch) });
-  else items.push({ id: "reactivate", label: "Reativar vigilância", icon: "refresh", onSelect: () => onReactivate(watch) });
-  const expiry = watchExpiry(watch);
-
-  return (
-    <li className="adm-sec-card" data-active={watch.active ? "true" : "false"} style={{ ["--i" as string]: Math.min(index, 8) }}>
-      <header className="adm-sec-card-top">
-        <AdminAvatar name={accountName ?? watch.email} photo={account?.photo} size={48} />
-        <div className="adm-sec-card-id">
-          <b className="adm-sec-mail">{watch.email}</b>
-          {accountName ? <span className="adm-sec-name">{accountName}</span> : <span className="adm-sec-name adm-sec-name-empty">Sem nome ainda</span>}
-          {isVariation ? <span className="adm-sec-name">Conta: {accountEmail}</span> : null}
-        </div>
-        {items.length > 0 ? <AdminActionMenu iconOnly variant="ghost" label="Ações" ariaLabel={`Ações de ${watch.email}`} items={items} /> : null}
-      </header>
-
-      {/* uma etiqueta só, preta, que alterna as duas informações: o estado e se já tem conta (passa o mouse e ela para) */}
-      <div className="adm-sec-card-status">
-        <span
-          className="adm-sec-tag"
-          data-active={watch.active ? "true" : "false"}
-          role="img"
-          aria-label={`${watch.active ? "Ativo" : "Inativo"}, ${account ? "Já tem conta" : "Ainda sem conta"}`}
-          title={since}
-        >
-          <span className="adm-sec-tag-item" data-slot="a">
-            <i aria-hidden="true" />
-            {watch.active ? "Ativo" : "Inativo"}
-          </span>
-          <span className="adm-sec-tag-item" data-slot="b">
-            <I n={account ? "check" : "clock"} cls="sm" />
-            {account ? "Já tem conta" : "Ainda sem conta"}
-          </span>
-        </span>
-      </div>
-
-      <p className="adm-sec-reason">{watch.reason}</p>
-
-      <p className="adm-sec-expiry" data-state={expiry.state}>
-        <I n="clock" cls="sm" />
-        {expiry.state === "none" ? (
-          watch.active ? "Sem prazo" : "Vigilância encerrada"
-        ) : expiry.state === "ended" ? (
-          <>Prazo encerrado em {formatDate(expiry.iso)}</>
-        ) : (
-          <>
-            Vigiado até {formatDate(expiry.iso)}
-            {expiry.state === "soon" ? <b>{expiryDaysText(expiry.daysLeft)}</b> : null}
-          </>
-        )}
-      </p>
-
-      <div className="adm-sec-lastact">
-        <span className="adm-sec-lastact-text">
-          {watch.last_activity_at ? (
-            <>
-              Última atividade{" "}
-              <time dateTime={watch.last_activity_at} title={formatDateTime(watch.last_activity_at)}>
-                {formatDateTime(watch.last_activity_at)} · {formatRelativeTime(watch.last_activity_at)}
-              </time>
-            </>
-          ) : (
-            "Nenhuma atividade ainda"
-          )}
-        </span>
-        <button type="button" className="adm-sec-link" onClick={() => onActivity(watch)}>
-          Ver atividade
-        </button>
-      </div>
-    </li>
-  );
-}
-
 /**
  * Aba "Vigiados": os cartões de quem está sob vigilância (ativos primeiro). O filtro, a busca e o "Vigiar e-mail" ficam na ilha
  * da tela (`SecurityPage`), que passa o estado pronto: aqui só se mostra a lista e se cuida do cadastro e do "Parar de vigiar".
@@ -289,30 +172,28 @@ export function SecurityWatchlistTab({
 }) {
   const query = useSecurityWatchlist();
   const stop = useStopWatching();
-  const [target, setTarget] = useState<SecurityWatch | null>(null);
-  const [stopError, setStopError] = useState<string | null>(null);
-  const [activityFor, setActivityFor] = useState<SecurityWatch | null>(null);
   const [reactivating, setReactivating] = useState<SecurityWatch | null>(null);
 
   const all = useMemo(() => (query.data ? sortWatchlist(query.data) : []), [query.data]);
   const list = useMemo(() => filterWatchlist(all, filter, term), [all, filter, term]);
-
-  const closeStop = () => {
-    if (stop.isPending) return;
-    setTarget(null);
-    setStopError(null);
-  };
-  const runStop = async () => {
-    if (!target) return;
-    setStopError(null);
-    try {
-      await stop.mutateAsync(target.id);
-      adminToast.success("Pronto: a conta deixou de ser vigiada.");
-      setTarget(null);
-    } catch (failure) {
-      setStopError(describeAdminError(failure));
-    }
-  };
+  const items: WatchItem[] = useMemo(
+    () =>
+      list.map((watch) => ({
+        id: watch.id,
+        label: watch.email,
+        accountName: watch.registered_user ? watch.registered_user.name?.trim() || `Conta #${watch.registered_user.id}` : null,
+        accountId: watch.registered_user?.id ?? null,
+        accountEmail: watch.registered_user?.email ?? null,
+        photo: watch.registered_user?.photo ?? null,
+        reason: watch.reason,
+        active: watch.active,
+        createdAt: watch.created_at,
+        deactivatedAt: watch.deactivated_at,
+        expiresAt: watch.expires_at,
+        lastActivityAt: watch.last_activity_at,
+      })),
+    [list],
+  );
 
   let body;
   if (query.isLoading) body = <AdminListSkeleton variant="rows" rows={3} ariaLabel="Carregando vigiados…" />;
@@ -349,11 +230,12 @@ export function SecurityWatchlistTab({
     );
   } else {
     body = (
-      <ul className="adm-sec-cards" aria-label="E-mails vigiados">
-        {list.map((watch, index) => (
-          <WatchCard key={watch.id} watch={watch} index={index} onStop={setTarget} onActivity={setActivityFor} onReactivate={setReactivating} />
-        ))}
-      </ul>
+      <WatchTriage
+        kind="email"
+        items={items}
+        onStop={(id) => stop.mutateAsync(id)}
+        onReactivate={(item) => setReactivating(all.find((watch) => watch.id === item.id) ?? null)}
+      />
     );
   }
 
@@ -364,20 +246,6 @@ export function SecurityWatchlistTab({
       </AdminSection>
       {adding ? <WatchDialog onClose={() => onAddingChange(false)} /> : null}
       {reactivating ? <WatchDialog initial={{ email: reactivating.email, reason: reactivating.reason }} onClose={() => setReactivating(null)} /> : null}
-      {activityFor ? <WatchActivityDrawer watch={activityFor} onClose={() => setActivityFor(null)} /> : null}
-      <AdminConfirmDialog
-        open={target !== null}
-        title="Parar de vigiar"
-        description="A conta deixa de gerar alertas. O histórico fica guardado."
-        confirmLabel="Parar de vigiar"
-        pendingLabel="Parando…"
-        tone="neutral"
-        reason={false}
-        pending={stop.isPending}
-        error={stopError}
-        onConfirm={() => void runStop()}
-        onClose={closeStop}
-      />
     </>
   );
 }
