@@ -78,6 +78,16 @@ const MAP: Record<string, keyof typeof icons> = {
   back: "ArrowLeft",
   tag: "Tag",
   pointer: "MousePointerClick",
+  // Menu lateral: ícones que dizem o que o item é.
+  navhome: "LayoutGrid",
+  navprojects: "FolderKanban",
+  navbrands: "Package",
+  navdash: "LayoutDashboard",
+  navchat: "MessagesSquare",
+  navsupport: "LifeBuoy",
+  navpopup: "AppWindow",
+  navmonitor: "Activity",
+  navsec: "ShieldCheck",
 };
 
 /** Ícone no padrão do protótipo (`<svg class="ico sm rot">`). */

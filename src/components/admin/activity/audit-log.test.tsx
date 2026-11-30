@@ -88,14 +88,14 @@ describe("Alterações administrativas: abas e consulta", () => {
 
   it("trocar a visão (seletor) leva o período e muda a lista (e a URL)", async () => {
     const { router } = renderActivity("/admin/activity?from=2026-10-20&to=2026-10-25");
-    await screen.findByRole("heading", { name: "Linha do tempo" });
+    await screen.findByRole("button", { name: "Como ler: Linha do tempo" });
     await userEvent.click(screen.getByRole("button", { name: "Alterações administrativas" }));
     expect(await screen.findByRole("table", { name: "Alterações administrativas" })).toBeInTheDocument();
     await waitFor(() => expect(lastQuery()).toMatchObject({ from: "2026-10-20", to: "2026-10-25" }));
     expect(currentSearch(router)).toMatchObject({ tab: "changes", from: "2026-10-20", to: "2026-10-25" });
 
     await userEvent.click(screen.getByRole("button", { name: "Tudo na plataforma" }));
-    await screen.findByRole("heading", { name: "Linha do tempo" });
+    await screen.findByRole("button", { name: "Como ler: Linha do tempo" });
     expect(currentSearch(router)).not.toHaveProperty("tab");
   });
 
@@ -169,19 +169,19 @@ describe("Alterações administrativas: abas e consulta", () => {
     expect(option).toHaveTextContent("marina@hype.test · Administrador da plataforma");
   });
 
-  it("uma só barra de filtros (workspace e autor na linha dela) e 'Limpar filtros' zera tudo menos o período", async () => {
+  it("uma só barra de filtros (workspace e autor na linha dela) e 'Limpar filtros' zera tudo, inclusive o período (volta aos 30 dias)", async () => {
     const { container, router } = await openChanges(
       `/admin/activity?tab=changes&action=workspace.suspend&target_type=workspace&actor_user_id=7&workspace_id=${CAFE_WORKSPACE_ITEM.id}&from=2026-10-20&to=2026-10-25`,
     );
     expect(container.querySelectorAll(".adm-filters")).toHaveLength(1);
     await waitFor(() => expect(screen.getByRole("button", { name: /^Autor:/ })).toHaveTextContent("Marina Admin"));
     await waitFor(() => expect(screen.getByRole("button", { name: /^Workspace:/ })).toHaveTextContent("Café Serra Verde"));
-    // filtros ligados: ação, alvo, workspace e autor (cada um com o seu chip)
-    expect(screen.getByRole("group", { name: "Filtros ativos" }).querySelectorAll("button")).toHaveLength(4);
+    // filtros ligados: ação, alvo, workspace, autor e período fora do padrão (cada um com o seu chip)
+    expect(screen.getByRole("group", { name: "Filtros ativos" }).querySelectorAll("button")).toHaveLength(5);
 
     await userEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
-    await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "changes", from: "2026-10-20", to: "2026-10-25" }));
-    expect(lastQuery()).toEqual({ page: 1, per_page: 25, from: "2026-10-20", to: "2026-10-25" });
+    await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "changes" }));
+    expect(lastQuery()).toEqual({ page: 1, per_page: 25, from: "2026-10-02", to: "2026-10-31" });
   });
 
   it("autor e registro específico vindos da URL entram na consulta", async () => {
@@ -196,6 +196,7 @@ describe("Alterações administrativas: abas e consulta", () => {
   it("trocar o período volta para a página 1", async () => {
     await openChanges("/admin/activity?tab=changes&page=3");
     client.adminList.mockImplementation(async () => listPage([SUSPEND], { page: 3, total: 60, total_pages: 3 }));
+    await userEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
     const period = screen.getByRole("group", { name: "Período" });
     await userEvent.click(within(period).getByRole("button", { name: "7 dias" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ page: 1, from: "2026-10-25", to: "2026-10-31" }));

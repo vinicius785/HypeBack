@@ -30,8 +30,6 @@ export type SecurityTab = "alerts" | "watchlist" | "shield";
 export const SECURITY_TABS: readonly SecurityTab[] = ["alerts", "watchlist", "shield"];
 
 /** Dentro de "Vigiados": e-mails ou IPs. */
-export type WatchKind = "email" | "ip";
-export const WATCH_KINDS: readonly WatchKind[] = ["email", "ip"];
 export const SECURITY_STATUSES = ["unseen", "open", "closed", "all"] as const;
 
 export type WatchFilter = "all" | "active" | "inactive";

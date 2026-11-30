@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { AdminLink } from "@/components/admin/platform";
-import { I } from "@/components/prototype/ui";
 import { useShield } from "@/hooks/admin/use-admin-shield";
 
 import { formatShieldEnd, shieldRemaining } from "./shield-format";
@@ -29,10 +28,11 @@ export function ShieldBanner() {
   const left = shieldRemaining(data.expires_at, now);
   return (
     <div className="pv adm-shield-banner" role="status" aria-live="polite">
-      <I n="shield" cls="sm" />
-      <span>
-        <b>Operação Escudo ativa</b> até {formatShieldEnd(data.expires_at)}
-        {left ? <> · falta {left}</> : null}
+      <i className="adm-shield-banner-dot" aria-hidden="true" />
+      <b>Operação Escudo ativa</b>
+      <span className="adm-shield-banner-time">
+        {left ? <>falta {left} · </> : null}até{" "}
+        {formatShieldEnd(data.expires_at)}
       </span>
       <AdminLink to="/admin/security" textLink>
         Ver detalhes

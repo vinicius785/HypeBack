@@ -99,7 +99,6 @@ export function BrandTab({
   const [photoBroken, setPhotoBroken] = useState(false);
   useEffect(() => setPhotoBroken(false), [photoUrl]);
   const showPhoto = !!photoUrl && !photoBroken;
-  const [previewOpen, setPreviewOpen] = useState(false);
   const pick = () => fileRef.current?.click();
   const discard = () => reset({ name, description, niche_id: nicheId, website });
   const descMax = isAgency ? AGENCY_DESC_MAX : DESC_MAX;
@@ -120,18 +119,22 @@ export function BrandTab({
 
   return (
     <form className="st-form" onSubmit={handleSubmit(onSave)} noValidate>
+      <div className="st-brand-grid">
       <div className="st-card">
-      <SettingsSection id="st-id" title="Identidade" description="Como os criadores veem a marca.">
+      <SettingsSection id="st-id" title="Identidade" description="Como os criadores veem e encontram a marca.">
         <div className="st-id">
           <div className="st-logo">
             <div className="st-logo-i">
               {showPhoto ? <img src={photoUrl} alt="Logo da marca" onError={() => setPhotoBroken(true)} /> : <span aria-hidden="true">{(name || "?").slice(0, 1).toUpperCase()}</span>}
             </div>
-            {canPhoto && (
-              <button type="button" className="st-link" disabled={photoPending} onClick={pick}>
-                {photoPending ? "Enviando…" : showPhoto ? "Trocar logo" : "Enviar logo"}
-              </button>
-            )}
+            <div className="st-logo-a">
+              {canPhoto && (
+                <button type="button" className="btn out st-logo-btn" disabled={photoPending} onClick={pick}>
+                  {photoPending ? "Enviando…" : showPhoto ? "Trocar logo" : "Enviar logo"}
+                </button>
+              )}
+              <p className="st-note">{canPhoto ? "Quadrada, JPG ou PNG, de preferência 1000 × 1000 px." : "Apenas administradores podem alterar o logo."}</p>
+            </div>
             <input
               ref={fileRef}
               type="file"
@@ -148,7 +151,7 @@ export function BrandTab({
             <Field label="Nome da marca" htmlFor="wkn" error={errors.name?.message}>
               <input className="st-in" id="wkn" placeholder="Ex.: Casa Lume" autoComplete="off" disabled={!canEdit} {...register("name")} />
             </Field>
-            <Field label="Descrição" htmlFor="wkd" optional aside={`${(live.description ?? "").length}/${descMax}`}>
+            <Field label="Descrição" htmlFor="wkd" optional aside={`${(live.description ?? "").length}/${descMax}`} hint={isAgency ? "Texto puro. Aparece, com o site, no convite que o criador recebe." : undefined}>
               <textarea
                 className="st-in"
                 id="wkd"
@@ -159,42 +162,35 @@ export function BrandTab({
                 {...register("description")}
               />
             </Field>
-            {isAgency ? (
-              <Field label="Site" htmlFor="wkw" optional error={siteError ?? undefined}>
-                <input className="st-in" id="wkw" type="url" inputMode="url" placeholder="https://suaagencia.com.br" autoComplete="off" maxLength={WEBSITE_MAX} disabled={!canEdit} aria-invalid={siteError ? true : undefined} {...register("website")} />
-              </Field>
-            ) : null}
+            <div className="st-row2">
+              {niches.length > 0 && (
+                <Field label="Nicho de atuação" htmlFor="wkniche" hint="Ajuda a encontrar criadores e campanhas parecidas.">
+                  <NichePicker niches={niches} value={niche} disabled={!canEdit} onChange={(id) => setValue("niche_id", id, { shouldDirty: true })} />
+                </Field>
+              )}
+              {isAgency ? (
+                <Field label="Site" htmlFor="wkw" optional error={siteError ?? undefined}>
+                  <input className="st-in" id="wkw" type="url" inputMode="url" placeholder="https://suaagencia.com.br" autoComplete="off" maxLength={WEBSITE_MAX} disabled={!canEdit} aria-invalid={siteError ? true : undefined} {...register("website")} />
+                </Field>
+              ) : null}
+            </div>
           </div>
         </div>
-        <p className="st-note">{canPhoto ? "Logo quadrada, JPG ou PNG, de preferência 1000 × 1000 px." : "Apenas administradores podem alterar o logo."}</p>
-        {isAgency ? <p className="st-note">A descrição (texto puro) e o site aparecem para o criador no convite do elenco.</p> : null}
-
-        <div className="st-prevwrap">
-          <button type="button" className="st-link" aria-expanded={previewOpen} onClick={() => setPreviewOpen((v) => !v)}>
-            {previewOpen ? "Ocultar prévia" : "Ver como os criadores veem"}
-            <I n="chevdown" cls="sm" />
-          </button>
-          {previewOpen && (
-            <div className="st-prev" aria-label="Prévia para os criadores">
-              <div className="st-prev-l">{showPhoto ? <img src={photoUrl} alt="" /> : <span>{shownName.slice(0, 1).toUpperCase()}</span>}</div>
-              <div>
-                <b>{shownName}</b>
-                {nicheName && <span className="st-prev-n">{nicheName}</span>}
-                <p className={shownDesc ? "" : "mute"}>{shownDesc || "A descrição da marca aparece aqui."}</p>
-                <small>Prévia aproximada: o app dos criadores pode mostrar menos texto.</small>
-              </div>
-            </div>
-          )}
-        </div>
       </SettingsSection>
+      </div>
 
-      {niches.length > 0 && (
-        <SettingsSection id="st-nc" title="Nicho de atuação" description="Ajuda a encontrar criadores e campanhas parecidas.">
-          <Field label="Nicho principal" htmlFor="wkniche">
-            <NichePicker niches={niches} value={niche} disabled={!canEdit} onChange={(id) => setValue("niche_id", id, { shouldDirty: true })} />
-          </Field>
-        </SettingsSection>
-      )}
+      <aside className="st-brand-aside" aria-label="Prévia para os criadores">
+        <h3>Como os criadores veem</h3>
+        <div className="st-prev">
+          <div className="st-prev-l">{showPhoto ? <img src={photoUrl} alt="" /> : <span>{shownName.slice(0, 1).toUpperCase()}</span>}</div>
+          <div>
+            <b>{shownName}</b>
+            {nicheName && <span className="st-prev-n">{nicheName}</span>}
+            <p className={shownDesc ? "" : "mute"}>{shownDesc || "A descrição da marca aparece aqui."}</p>
+          </div>
+        </div>
+        <small>Prévia aproximada: o app dos criadores pode mostrar menos texto.</small>
+      </aside>
       </div>
 
       {!canEdit && <p className="st-note">Somente administradores podem editar nome, descrição e nicho.</p>}

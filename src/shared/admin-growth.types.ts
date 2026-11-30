@@ -52,6 +52,8 @@ export interface GrowthTimelinePeriod {
   /** O período em andamento (o último). */
   partial: boolean;
   accounts_new: number;
+  /** Contas de criador excluídas neste período (pela data da exclusão). Ausente em servidores antigos. */
+  accounts_deleted?: number;
   /** Por coorte: das contas criadas NESTE período, % que já confirmou o e-mail. */
   confirmed_pct: number;
   applications: number;

@@ -48,3 +48,98 @@
 @media (max-width: 640px) { .pv .mcard .msm > div, .pv .mcard .msm > div:first-child { padding: 0; border-left: 0; flex-direction: row; align-items: center; justify-content: space-between; } }
 @keyframes mm-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pv .mcard { animation: none; } .pv .mcard .rc-bars span { transition: none; } }
+
+/* Refino da Início: números menores e mais leves, mais respiro, nada gritando. */
+.pv .stats.home-stats .stat { padding: 2px 24px; gap: 4px; }
+.pv .stats.home-stats .stat:first-child { padding-left: 4px; }
+.pv .stats.home-stats .stat small { font-size: 13px; }
+.pv .stats.home-stats .stat b { font-size: 30px; font-weight: 600; letter-spacing: -.04em; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.pv .stats.home-stats .stat.zero b { color: var(--muted); font-weight: 500; }
+.pv .stats.home-stats .stat .d { font-size: 12.5px; }
+.pv .mcard .big b { font-size: 40px; letter-spacing: -.05em; }
+.pv .mcard .msm b { font-size: 20px; letter-spacing: -.03em; }
+.pv .mcard .rk-ph { width: 40px; height: 40px; border-radius: 12px; }
+.pv .mcard .rk li + li::before { left: 62px; }
+
+/* Faixa de KPIs sem divisórias: colunas iguais, separadas só pelo espaço. */
+.pv .stats.home-stats { column-gap: 32px; }
+.pv .stats.home-stats .stat, .pv .stats.home-stats .stat:first-child { padding: 2px 0; border-left: 0; }
+@media (max-width: 720px) { .pv .stats.home-stats { grid-template-columns: repeat(2, 1fr); row-gap: 20px; } }
+
+/* Métricas no workspace, refino: hierarquia número > ranking > rodapé, sem divisórias verticais. */
+.pv .mcard .big { margin-top: 20px; }
+.pv .mcard .big small { font-size: 12.5px; letter-spacing: .01em; }
+.pv .mcard .big .big-src { margin-top: 8px; font-size: 12.5px; }
+.pv .mcard .rk { margin-top: 24px; }
+.pv .mcard .rk-h { margin-bottom: 6px; }
+.pv .mcard .rk-h b { font-size: 12.5px; font-weight: 500; }
+.pv .mcard .rk-h button { font-size: 12.5px; color: var(--muted); }
+.pv .mcard .rk-h button:hover { color: var(--ink); }
+.pv .mcard .rk-r { padding: 8px 10px; gap: 12px; }
+.pv .mcard .rk-tx { gap: 7px; }
+.pv .mcard .rk-tx b { font-size: 13.5px; font-weight: 500; }
+.pv .mcard .rk-bar { height: 3px; }
+.pv .mcard .rk-v b { font-size: 14px; font-weight: 600; }
+.pv .mcard .rk-v small { font-size: 11.5px; }
+.pv .mcard .msm { column-gap: 24px; padding-top: 18px; }
+.pv .mcard .msm > div, .pv .mcard .msm > div:first-child { padding: 0; border-left: 0; }
+.pv .mcard .msm small { font-size: 12px; }
+.pv .mcard .msm b { font-size: 20px; font-weight: 600; }
+.pv .mcard .msm b:where(:only-child) { margin: 0; }
+
+/* Versão enxuta: ranking com foto, nome e valor; sem barras nem percentuais. */
+.pv .mcard .rk-tx { justify-content: center; }
+.pv .mcard .rk-r { padding: 8px 10px; }
+.pv .mcard .rk-v { min-width: 0; }
+.pv .mcard .rk-v b { font-size: 14px; font-weight: 500; color: var(--ink); }
+.pv .mcard .rk li + li::before { display: none; }
+
+/* Só o número grande e o ranking: lista simples, linhas finas, valor discreto. */
+.pv .mcard .big { margin-top: 22px; }
+.pv .mcard .big small { font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.pv .mcard .big b { font-size: 38px; font-weight: 600; letter-spacing: -.045em; }
+.pv .mcard .rk { margin-top: 26px; flex: none; }
+.pv .mcard .rk-h { margin-bottom: 4px; padding-top: 18px; border-top: 1px solid rgba(5, 5, 5, .08); }
+.pv .mcard .rk-h b { font-size: 13px; font-weight: 600; color: var(--ink); }
+.pv .mcard .rk ul { margin-bottom: 0; }
+.pv .mcard .rk li + li::before { display: block; left: 56px; right: 10px; }
+.pv .mcard .rk-r { padding: 10px; gap: 12px; }
+.pv .mcard .rk-ph { width: 36px; height: 36px; border-radius: 10px; }
+.pv .mcard .rk-tx b { font-size: 14px; font-weight: 500; }
+.pv .mcard .rk-v b { font-size: 14px; font-weight: 500; color: var(--muted); }
+
+/* Carrossel de campanhas da Início: cartão mais calmo (só aqui; o `.cc` das outras telas não muda). */
+.pv .camp .cc { width: 292px; border-radius: 28px; }
+.pv .camp .cc-img { height: 172px; }
+.pv .camp .cc-box { margin-top: -22px; padding: 18px 18px 20px; gap: 14px; }
+.pv .camp .cc-id { gap: 12px; }
+.pv .camp .cc-id > div { flex: 1; }
+.pv .camp .cc-id b { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
+.pv .camp .cc-id small { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv .camp .cc-bh { font-size: 12.5px; margin-bottom: 6px; }
+.pv .camp .cc-bh span { font-size: 12.5px; font-weight: 500; }
+.pv .camp .cc-trk { height: 4px; }
+.pv .camp .cc-st { background: none; border-radius: 0; padding: 14px 0 0; border-top: 1px solid rgba(5, 5, 5, .08); gap: 12px; }
+.pv .camp .cc-st small { font-size: 12px; }
+.pv .camp .cc-st b { font-size: 15px; font-weight: 600; }
+.pv .camp .cc.new { min-height: 100%; }
+
+/* Cada cartão tem a altura do seu conteúdo (sem esticar até o mais alto, o que deixava um vazio embaixo). */
+.pv .camp .track { align-items: flex-start; }
+.pv .camp .cc.new { align-self: stretch; }
+.pv .camp .cc-box { padding-bottom: 18px; }
+
+/* ───── Início: uma só régua ─────
+   espaço entre blocos 24 · cartões com raio 28 e padding 24 · títulos de bloco 20/600 · apoio 13px cinza · números 30 (destaque 38) */
+.pv .dash { gap: 24px; }
+.pv .dash .cols { gap: 24px; }
+.pv .dash .card, .pv .dash .mcard { padding: 24px; border-radius: 28px; }
+.pv .dash .tkcard.mw { padding: 24px 24px 0; border-radius: 28px; }
+.pv .dash .card-h h2, .pv .dash .mw-h h2, .pv .dash .camp-h h2, .pv .dash .mcard .card-h h2 { font-size: 20px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
+.pv .dash .card-h .sub, .pv .dash .mw-h .sub, .pv .dash .camp-h .sub, .pv .dash .mcard .card-h .sub { font-size: 13px; line-height: 1.4; margin: 4px 0 0; }
+.pv .dash .camp-h { margin-bottom: 14px; }
+.pv .dash .camp .track { padding-top: 0; }
+.pv .dash .mw-n b { font-size: 30px; }
+.pv .dash .mw-n { margin: 18px 0 12px; }
+.pv .dash .mcard .big { margin-top: 18px; }
+.pv .dash .mcard .rk { margin-top: 22px; }

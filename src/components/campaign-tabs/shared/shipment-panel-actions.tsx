@@ -7,6 +7,7 @@ import { getCampaignProducts } from "@/shared/services/campaign-products";
 import type { CreateShipmentDto } from "@/shared/services/campaign-shipment";
 
 import { ShipmentFormModal } from "./shipment-form-modal";
+import { useCampaignReadOnly } from "../read-only-context";
 
 /** Colunas do quadro cuja ação acontece aqui (etapa Envio). */
 export const SHIPMENT_COLUMNS = ["awaiting_shipment", "awaiting_receipt"] as const;
@@ -25,7 +26,7 @@ const METHOD_LABEL: Record<string, string> = {
  * Envio do criador no painel lateral do card: cadastrar o envio (físico ou
  * digital) e acompanhar o que já foi enviado.
  */
-export function ShipmentPanelActions({
+function ShipmentPanelActionsInner({
   campaignId,
   userId,
 }: {
@@ -98,4 +99,13 @@ export function ShipmentPanelActions({
       )}
     </div>
   );
+}
+
+/**
+ * Ações do painel nesta etapa. Em modo só leitura (franquia) não renderiza nada: nem as consultas da etapa nem as
+ * decisões (aprovar, recusar, enviar…) existem ali.
+ */
+export function ShipmentPanelActions(props: { campaignId: string; userId: string }) {
+  const { readOnly } = useCampaignReadOnly();
+  return readOnly ? null : <ShipmentPanelActionsInner {...props} />;
 }

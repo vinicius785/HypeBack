@@ -75,7 +75,6 @@ export function ActivateDialog({ onClose }: { onClose: () => void }) {
     <AdminDialog
       open
       title="Ativar Operação Escudo"
-      description="As regras de “O que muda” passam a valer na hora e terminam sozinhas no prazo."
       busy={mutation.isPending}
       dirty={reason.trim() !== ""}
       onClose={onClose}
@@ -108,59 +107,67 @@ export function ActivateDialog({ onClose }: { onClose: () => void }) {
           value={reason}
           maxLength={SHIELD_REASON_MAX}
           readOnly={mutation.isPending}
+          rows={2}
           placeholder="Por que ativar agora?"
           aria-invalid={reasonShown ? true : undefined}
           data-adm-autofocus
           onChange={(event) => setReason(event.target.value)}
         />
-        <div className="adm-field-foot">
-          <span data-error={reasonShown ? "true" : undefined}>
-            {reasonShown ? reasonError : ""}
-          </span>
-          <span className="adm-field-count">
-            {reason.length}/{SHIELD_REASON_MAX}
-          </span>
-        </div>
+        {reasonShown || reason.length > 0 ? (
+          <div className="adm-field-foot">
+            <span data-error={reasonShown ? "true" : undefined}>
+              {reasonShown ? reasonError : ""}
+            </span>
+            {reason.length > 0 ? (
+              <span className="adm-field-count">
+                {reason.length}/{SHIELD_REASON_MAX}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <fieldset
-        className="adm-field adm-sec-durs"
-        disabled={mutation.isPending}
-      >
-        <legend>Por quanto tempo?</legend>
-        <div
-          className="adm-sec-durs-g"
-          data-count={SHIELD_HOURS.length}
-          role="radiogroup"
-          aria-label="Duração do Escudo"
+      <div className="adm-sec-termrow">
+        <div>
+          <label htmlFor="shield-hours">Duração</label>
+          <small>Termina sozinho no prazo.</small>
+        </div>
+        <select
+          id="shield-hours"
+          className="adm-input adm-sec-select"
+          value={hours}
+          disabled={mutation.isPending}
+          onChange={(event) => setHours(Number(event.target.value))}
         >
           {SHIELD_HOURS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={hours === option}
-              aria-label={`${option} horas`}
-              className="adm-sec-dur"
-              data-on={hours === option ? "true" : undefined}
-              onClick={() => setHours(option)}
-            >
-              <b>{option} horas</b>
-              {option === DEFAULT_SHIELD_HOURS ? <small>Padrão</small> : null}
-            </button>
+            <option key={option} value={option}>
+              {option} horas
+            </option>
           ))}
-        </div>
-        <small className="adm-sec-durs-note">
-          Depois do prazo, o Escudo termina sozinho.
-        </small>
-      </fieldset>
+        </select>
+      </div>
 
       <ShieldCodeField
+        inline
         value={code}
         onChange={setCode}
         disabled={mutation.isPending || locked}
         error={codeError}
       />
+
+      <details className="adm-sec-rules">
+        <summary>
+          Vale por {hours} horas · {SHIELD_STEPS.length} regras de segurança
+        </summary>
+        <ul>
+          {SHIELD_STEPS.map((step) => (
+            <li key={step.label}>
+              <b>{step.label}</b>
+              <span>{step.text}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
 
       {error ? (
         <div className="adm-dialog-error" role="alert">
@@ -352,7 +359,7 @@ export function ShieldStatusCard() {
   }
   if (data.active) {
     return (
-      <AdminSection title="Operação Escudo ligada" flush>
+      <AdminSection title="Em andamento" flush>
         <ActiveStatus shield={data} />
       </AdminSection>
     );
@@ -362,28 +369,46 @@ export function ShieldStatusCard() {
 }
 
 /**
- * O que muda com a Operação Escudo, lado a lado: uma fileira de passos ligados por um fio fino, cada um com ícone e um rótulo
- * curto (a frase inteira vem na dica). Fica logo abaixo da ilha, sem caixas.
+ * O que muda com a Operação Escudo: uma lista simples, cada linha com o nome da regra e a frase inteira (antes a frase ficava
+ * escondida numa dica). Fica logo abaixo da ilha.
  */
 export function ShieldChanges({ active }: { active: boolean }) {
-  return (
-    <section
-      className="adm-shield-changes"
+  const list = (
+    <ul
+      className="adm-shield-rows"
       aria-label="O que muda com a Operação Escudo"
     >
-      <h3>{active ? "O que está valendo" : "O que muda"}</h3>
-      <ol className="adm-shield-steps">
-        {SHIELD_STEPS.map((step) => (
-          <li key={step.label} title={step.text}>
-            <span className="adm-shield-step-ic" aria-hidden="true">
-              <I n={step.icon} cls="sm" />
-            </span>
-            <b>{step.label}</b>
-            <span className="adm-sr">{step.text}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
+      {SHIELD_STEPS.map((step) => (
+        <li key={step.label}>
+          <b>{step.label}</b>
+          <span>{step.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  if (active) {
+    // Ligado: a pessoa já sabe o que muda; as regras ficam recolhidas, abaixo do estado.
+    return (
+      <AdminSection
+        title="Regras em vigor"
+        description={`${SHIELD_STEPS.length} regras valem até o Escudo terminar.`}
+        flush
+      >
+        <details className="adm-shield-fold">
+          <summary>Ver as regras</summary>
+          {list}
+        </details>
+      </AdminSection>
+    );
+  }
+  return (
+    <AdminSection
+      title="O que muda ao ativar"
+      description="Estas regras passam a valer na hora e terminam sozinhas no prazo."
+      flush
+    >
+      {list}
+    </AdminSection>
   );
 }
 
@@ -396,8 +421,8 @@ export function SecurityShieldTab({
   const shield = useShield();
   return (
     <div className="adm-shield-tab">
-      <ShieldChanges active={shield.data?.active === true} />
       <ShieldStatusCard />
+      <ShieldChanges active={shield.data?.active === true} />
       {children}
     </div>
   );

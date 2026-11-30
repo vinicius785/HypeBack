@@ -52,7 +52,7 @@ const mk = (id: string, name: string, status: "active" | "archived", n = 0, desc
 });
 
 const cardOf = (name: string) => screen.getByText(name).closest("article") as HTMLElement;
-const kpi = (label: RegExp | string) => within(screen.getByRole("group", { name: "Resumo de marcas" })).getByRole("button", { name: label });
+const tab = (label: RegExp | string) => within(screen.getByRole("tablist", { name: "Estado das marcas" })).getByRole("tab", { name: label });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -79,15 +79,13 @@ describe("página Marcas", () => {
     expect(screen.queryByText("Acme")).not.toBeInTheDocument();
   });
 
-  it("cabeçalho, indicadores reais e só as marcas ativas por padrão", () => {
+  it("cabeçalho, abas com a contagem real e só as marcas ativas por padrão", () => {
     render(<Page />);
     expect(screen.getByRole("heading", { name: "Marcas" })).toBeInTheDocument();
-    const strip = screen.getByRole("group", { name: "Resumo de marcas" });
-    const value = (label: string) => within(within(strip).getByText(label).closest("button") as HTMLElement).getByText(/^\d+$/).textContent;
-    expect(value("Ativas")).toBe("2");
-    expect(value("Arquivadas")).toBe("1");
-    expect(value("Com campanhas")).toBe("2");
-    expect(value("Sem campanhas")).toBe("0");
+    expect(tab(/^Ativas/)).toHaveTextContent("2");
+    expect(tab(/^Ativas/)).toHaveAttribute("aria-selected", "true");
+    expect(tab(/^Arquivadas/)).toHaveTextContent("1");
+    expect(tab(/^Todas/)).toHaveTextContent("3");
     expect(screen.getByText("Acme")).toBeInTheDocument();
     expect(screen.queryByText("Velha")).not.toBeInTheDocument();
   });
@@ -103,14 +101,14 @@ describe("página Marcas", () => {
     expect(within(beta).getByText("1 campanha")).toBeInTheDocument();
   });
 
-  it("clicar no indicador Arquivadas filtra; clicar de novo volta ao padrão", async () => {
+  it("a aba Arquivadas filtra; a aba Ativas volta ao padrão", async () => {
     const user = userEvent.setup();
     render(<Page />);
-    await user.click(kpi(/Arquivadas/));
+    await user.click(tab(/^Arquivadas/));
     expect(screen.getByText("Velha")).toBeInTheDocument();
     expect(within(cardOf("Velha")).getByText("Arquivada")).toBeInTheDocument();
     expect(screen.queryByText("Acme")).not.toBeInTheDocument();
-    await user.click(kpi(/Arquivadas/));
+    await user.click(tab(/^Ativas/));
     expect(screen.getByText("Acme")).toBeInTheDocument();
   });
 
@@ -178,7 +176,7 @@ describe("página Marcas", () => {
     await user.click(within(cardOf("Acme")).getByRole("button", { name: "Mais ações para Acme" }));
     await user.click(screen.getByRole("menuitem", { name: "Arquivar" }));
     expect(h.setStatus).toHaveBeenCalledWith({ brandId: "b1", status: "archived" }, expect.any(Object));
-    await user.click(kpi(/Arquivadas/));
+    await user.click(tab(/^Arquivadas/));
     await user.click(within(cardOf("Velha")).getByRole("button", { name: "Mais ações para Velha" }));
     await user.click(screen.getByRole("menuitem", { name: "Reativar" }));
     expect(h.setStatus).toHaveBeenLastCalledWith({ brandId: "b3", status: "active" }, expect.any(Object));
@@ -226,12 +224,12 @@ describe("página Marcas", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Editar Acme");
   });
 
-  it("sem nenhuma marca: estado vazio com ação para cadastrar a primeira (e sem indicadores nem busca)", async () => {
+  it("sem nenhuma marca: estado vazio com ação para cadastrar a primeira (e sem abas nem busca)", async () => {
     h.brands = [];
     const user = userEvent.setup();
     render(<Page />);
     expect(screen.getByText("Nenhuma marca cadastrada ainda")).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Resumo de marcas" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Estado das marcas" })).not.toBeInTheDocument();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     const empty = screen.getByText("Nenhuma marca cadastrada ainda").closest(".ov-empty") as HTMLElement;
     await user.click(within(empty).getByRole("button", { name: "Nova marca" }));

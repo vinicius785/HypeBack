@@ -4,8 +4,6 @@ import type { AdminDateRange } from "@/shared/admin-platform.types";
 
 import { PERIOD_MAX_DAYS, PERIOD_PRESETS, periodDays, type PeriodPresetId } from "./financial-period";
 
-const PRESET_OPTIONS = PERIOD_PRESETS.map(({ id, label }) => ({ id, label }));
-
 interface FinancialPeriodControlProps {
   /** Período efetivo (já validado: `useAdminFinancialPeriod().period`). */
   period: AdminDateRange;
@@ -14,6 +12,10 @@ interface FinancialPeriodControlProps {
   /** Atalho que descreve o período; `null` = intervalo personalizado. */
   preset: PeriodPresetId | null;
   onChange: (period: AdminDateRange) => void;
+  /** Só estes atalhos (a ordem é a do Financeiro). Sem isto, todos. Um período que não é um destes aparece como "Personalizado". */
+  presetIds?: readonly PeriodPresetId[];
+  /** Só o intervalo na linha de apoio, sem os dias nem o fuso. */
+  short?: boolean;
 }
 
 /**
@@ -22,8 +24,11 @@ interface FinancialPeriodControlProps {
  * hoje). O kit só apresenta e valida o intervalo digitado; quem decide o período é a URL (`useAdminFinancialPeriod`)
  * e este componente só pede a troca. Sob o seletor, as datas que valem, por extenso.
  */
-export function FinancialPeriodControl({ period, today, preset, onChange }: FinancialPeriodControlProps) {
+export function FinancialPeriodControl({ period, today, preset, onChange, presetIds, short }: FinancialPeriodControlProps) {
   const days = periodDays(period);
+  const shown = presetIds ? PERIOD_PRESETS.filter((p) => presetIds.includes(p.id)) : PERIOD_PRESETS;
+  const options = shown.map(({ id, label }) => ({ id, label }));
+  const current = preset !== null && shown.some((p) => p.id === preset) ? preset : null;
 
   const pick = (next: AdminPeriodChange) => {
     if (next.preset === ADMIN_PERIOD_CUSTOM) {
@@ -31,24 +36,26 @@ export function FinancialPeriodControl({ period, today, preset, onChange }: Fina
       if (next.from && next.to && (next.from !== period.from || next.to !== period.to)) onChange({ from: next.from, to: next.to });
       return;
     }
-    const target = PERIOD_PRESETS.find((p) => p.id === next.preset);
+    const target = shown.find((p) => p.id === next.preset);
     if (target) onChange(target.range(today));
   };
 
   return (
     <AdminPeriodSelect
       compact
-      presets={PRESET_OPTIONS}
-      value={{ preset, from: period.from, to: period.to }}
+      presets={options}
+      value={{ preset: current, from: period.from, to: period.to }}
       onChange={pick}
       custom={{ max: today, maxDays: PERIOD_MAX_DAYS }}
       summary={
         <>
           <b>{formatDateRange(period)}</b>{" "}
-          <span>
-            {days} {days === 1 ? "dia" : "dias"} · horário de São Paulo
-            {preset === null ? ` · no máximo ${PERIOD_MAX_DAYS} dias` : ""}
-          </span>
+          {short ? null : (
+            <span>
+              {days} {days === 1 ? "dia" : "dias"} · horário de São Paulo
+              {current === null ? ` · no máximo ${PERIOD_MAX_DAYS} dias` : ""}
+            </span>
+          )}
         </>
       }
     />

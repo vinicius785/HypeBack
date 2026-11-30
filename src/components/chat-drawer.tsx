@@ -15,6 +15,8 @@ import { installChatSoundUnlock, playMessageSound, useChatSoundPref } from "@/li
 import { OPEN_TEAM_CHAT_EVENT, type OpenTeamChatRequest } from "@/components/team-chat/open-team-chat";
 import { useSharedTeamChat } from "@/components/team-chat/team-chat-provider";
 import { TeamChatTab } from "@/components/team-chat/team-chat-tab";
+import { FranchiseChatTab } from "@/components/franchise/franchise-chat-tab";
+import { useFranchiseAccess, useFranchiseChatConversations } from "@/hooks/use-franchise";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useTeamChat } from "@/hooks/use-team-chat";
 import { useTeamChatEnabled, useTeamChatUnread } from "@/hooks/use-team-chat-queries";
@@ -27,9 +29,9 @@ export { openTeamChat, type OpenTeamChatRequest } from "@/components/team-chat/o
 
 const CLOSE_MS = 300;
 
-type DrawerTab = "creators" | "team";
+type DrawerTab = "creators" | "team" | "network";
 
-const TABS: { id: DrawerTab; label: string }[] = [
+const BASE_TABS: { id: DrawerTab; label: string }[] = [
   { id: "creators", label: "Criadores" },
   { id: "team", label: "Equipe" },
 ];
@@ -77,7 +79,12 @@ function ChatDrawerButtonInner() {
   const own = useTeamChat({ enabled: !shared && enabled && !teamQuery.unavailable });
   const chat = shared ?? own;
   const teamUnread = teamQuery.unavailable ? 0 : teamQuery.total;
-  const totalUnread = creatorsUnread + teamUnread;
+  // Franquias: a marca-mãe e a unidade da rede ganham a aba da rede (o chat entre elas). Sem a flag, nada muda.
+  const franchise = useFranchiseAccess();
+  const hasNetwork = franchise.isFranchisor || franchise.isUnit;
+  const TABS = hasNetwork ? [...BASE_TABS, { id: "network" as const, label: franchise.isFranchisor ? "Unidades" : "Rede" }] : BASE_TABS;
+  const networkUnread = (useFranchiseChatConversations(hasNetwork).data ?? []).reduce((sum, c) => sum + c.unread, 0);
+  const totalUnread = creatorsUnread + teamUnread + networkUnread;
 
   // Som: o contador de não lidas subiu (mensagem nova, com a gaveta aberta ou fechada). O primeiro valor carregado e a
   // troca de workspace só definem o ponto de partida.
@@ -174,7 +181,7 @@ function ChatDrawerButtonInner() {
   const selectTab = (next: DrawerTab) => {
     if (next === tab) return;
     refocusTab.current = true;
-    setSwap(next === "team" ? "to-team" : "to-creators");
+    setSwap(next === "creators" ? "to-creators" : "to-team");
     setThreadOpen(false);
     // O pedido de abertura já foi atendido: ao voltar para a aba, não reabre a mesma conversa por cima da escolha.
     setCreatorsRequest(null);
@@ -185,11 +192,13 @@ function ChatDrawerButtonInner() {
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    selectTab(tab === "creators" ? "team" : "creators");
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+    selectTab(next.id);
   };
 
   const cls = closing ? " out" : "";
-  const unreadOf = (id: DrawerTab) => (id === "creators" ? creatorsUnread : teamUnread);
+  const unreadOf = (id: DrawerTab) => (id === "creators" ? creatorsUnread : id === "network" ? networkUnread : teamUnread);
 
   const top = (
     <>
@@ -259,6 +268,8 @@ function ChatDrawerButtonInner() {
               onThreadChange={setThreadOpen}
               onRequestClose={requestClose}
             />
+          ) : tab === "network" ? (
+            <FranchiseChatTab top={top} slots={slots} onThreadChange={setThreadOpen} />
           ) : (
             <TeamChatTab top={top} slots={slots} request={teamRequest} chat={chat} onThreadChange={setThreadOpen} onInvite={goInvite} />
           )}

@@ -34,7 +34,7 @@ function lastQuery(): Record<string, unknown> {
 
 async function openFeed(url = "/admin/activity") {
   const view = renderActivity(url);
-  await screen.findByRole("heading", { name: "Linha do tempo" });
+  await screen.findByRole("button", { name: "Como ler: Linha do tempo" });
   return view;
 }
 
@@ -105,13 +105,14 @@ describe("Atividade: linha do tempo", () => {
     expect(night.querySelector("time")).toHaveTextContent("23:30");
   });
 
-  it("o tipo aparece uma vez, como texto, e o ícone é só decoração (fora da leitura)", async () => {
+  it("o tipo aparece uma vez, como texto, e o marcador não tem ícone (só o ponto, fora da leitura)", async () => {
     const { container } = await openFeed();
     const item = (await screen.findByText("Campanha Festival de Outono criada")).closest("li")!;
     expect(within(item).getByText("Campanha criada")).toBeInTheDocument();
     const mark = item.querySelector(".adm-tl-mark")!;
     expect(mark).toHaveAttribute("aria-hidden", "true");
-    expect(mark.querySelector("svg")).not.toBeNull();
+    expect(mark.querySelector("svg")).toBeNull();
+    expect(mark).toBeEmptyDOMElement();
     // o tipo não se repete (nem no ícone nem num selo)
     expect(item.textContent?.match(/Campanha criada/g)).toHaveLength(1);
     expect(container.querySelector(".adm-act-ico")).toBeNull();
@@ -125,12 +126,14 @@ describe("Atividade: linha do tempo", () => {
     expect(time).toHaveTextContent("09:00");
   });
 
-  it("a ação administrativa mostra o autor; o motivo vem no 'Ver detalhes' do evento", async () => {
+  it("a ação administrativa mostra o autor; o motivo já vem aberto (e dá para ocultar)", async () => {
     await openFeed();
     const item = (await screen.findByText("Workspace suspenso pelo time da plataforma")).closest("li")!;
     expect(within(item).getByRole("link", { name: "Marina Admin" })).toHaveAttribute("href", "/admin/users/7");
 
     const reason = within(item).getByText(/Cobrança contestada, aguardando análise/);
+    expect(reason).toBeVisible();
+    await userEvent.click(within(item).getByRole("button", { name: "Ocultar detalhes", expanded: true }));
     expect(reason).not.toBeVisible();
     await userEvent.click(within(item).getByRole("button", { name: "Ver detalhes", expanded: false }));
     expect(reason).toBeVisible();
@@ -196,21 +199,25 @@ describe("Atividade: filtros e período", () => {
     const bar = container.querySelector<HTMLElement>(".adm-filters")!;
     expect(within(bar).getByRole("button", { name: /^Workspace:/ })).toBeInTheDocument();
     expect(within(bar).getByRole("combobox", { name: "Tipo" })).toBeInTheDocument();
-    // o período fica no cabeçalho do bloco "Atividade" e o "Atualizar" é o ícone no fim da barra
+    // o período não fica no cabeçalho do bloco "Atividade": mora no painel "Filtros"; o "Atualizar" é o ícone no fim da barra
     const head = screen.getByRole("heading", { name: "Atividade", level: 2 }).closest(".adm-mon-head") as HTMLElement;
-    expect(within(head).getByRole("group", { name: "Período" })).toBeInTheDocument();
+    expect(within(head).queryByRole("group", { name: "Período" })).not.toBeInTheDocument();
     expect(within(head).queryByRole("button", { name: "Atualizar" })).not.toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole("button", { name: /^Filtros/ }));
+    const pills = within(screen.getByRole("group", { name: "Período" })).getAllByRole("button").map((b) => b.textContent);
+    expect(pills).toEqual(["7 dias", "30 dias", "90 dias", "Este mês", "Mês passado", "Este ano", "Personalizado"]);
+    expect(screen.getByRole("button", { name: "30 dias" })).toHaveAttribute("aria-pressed", "true");
     expect(within(bar).getByRole("button", { name: "Atualizar" })).toHaveAttribute("data-icon-only", "true");
   });
 
-  it("o tipo escolhido vira chip e 'Limpar filtros' zera tipo e workspace, mantendo o período", async () => {
+  it("o tipo escolhido vira chip e 'Limpar filtros' zera tipo, workspace e período (volta aos 30 dias)", async () => {
     const { router } = await openFeed(`/admin/activity?kind=charge_paid&workspace_id=${CAFE_WORKSPACE_ITEM.id}&from=2026-10-20&to=2026-10-25`);
     expect(screen.getByRole("button", { name: "Remover filtro Tipo: Aporte pago" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: /^Workspace:/ })).toHaveTextContent("Café Serra Verde"));
 
     await userEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
-    await waitFor(() => expect(lastQuery()).toEqual({ from: "2026-10-20", to: "2026-10-25", limit: 50 }));
-    expect(currentSearch(router)).toEqual({ from: "2026-10-20", to: "2026-10-25" });
+    await waitFor(() => expect(lastQuery()).toEqual({ from: "2026-10-02", to: "2026-10-31", limit: 50 }));
+    expect(currentSearch(router)).toEqual({});
   });
 
   it("filtro vindo da URL com valor inválido é descartado", async () => {
@@ -220,10 +227,14 @@ describe("Atividade: filtros e período", () => {
 
   it("trocar o período refaz o feed com as novas datas", async () => {
     const { router } = await openFeed();
+    await userEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
     const period = screen.getByRole("group", { name: "Período" });
     await userEvent.click(within(period).getByRole("button", { name: "7 dias" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ from: "2026-10-25", to: "2026-10-31" }));
     expect(currentSearch(router)).toMatchObject({ from: "2026-10-25", to: "2026-10-31" });
+    // fora dos 30 dias vira chip e conta em "Filtros (n)"
+    expect(screen.getByRole("button", { name: /^Remover filtro Período:/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Filtros/ })).toHaveTextContent("1");
   });
 });
 

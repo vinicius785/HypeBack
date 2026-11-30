@@ -7,6 +7,7 @@ import {
   lateLabel,
   type FlowParticipant,
 } from "./campaign-flow";
+import { useCampaignReadOnly } from "./read-only-context";
 
 interface OverviewTabProps {
   participants: FlowParticipant[];
@@ -75,6 +76,8 @@ export function OverviewTab({
   onGoTile,
   onRemind,
 }: OverviewTabProps) {
+  // Só leitura (franquia): sem "Cobrar"; os atalhos de "Precisa da sua ação" só levam ao quadro.
+  const { readOnly } = useCampaignReadOnly();
   const count = (...cols: string[]) =>
     participants.filter((p) => cols.includes(p.column)).length;
 
@@ -277,9 +280,11 @@ export function OverviewTab({
                     <b>{p.raw.name}</b>
                     <small>{lateLabel(p)}</small>
                   </div>
-                  <button className="rm" onClick={() => onRemind(p)}>
-                    Cobrar
-                  </button>
+                  {readOnly ? null : (
+                    <button className="rm" onClick={() => onRemind(p)}>
+                      Cobrar
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

@@ -450,12 +450,10 @@
 .pv .adm-sec-dur b, .pv .adm-sec-dur small { display: block; width: 100%; text-align: center; }
 
 /* ===== Escudo LIGADO: sóbrio e firme. Vermelho liso, sem brilho nem animação ===== */
-.pv.adm-shield-banner { background: #b3141b; box-shadow: none; }
-.pv.adm-shield-banner .ico { color: #fff; }
 .pv .adm-sec-isl-shielded .isl-t h2 span { letter-spacing: -.01em; }
 .pv .adm-sentinel-shield .adm-sentinel-spot { background: radial-gradient(closest-side, rgba(255, 59, 67, .35), rgba(255, 59, 67, 0)); animation: none; }
 .pv .isl-segs.adm-sec-segs .isl-seg small[data-shield="on"] { background: #e5262b; color: #fff; }
-.pv .adm-shield-status[data-on] .adm-shield-bar i { background: var(--adm-bad); }
+.pv .adm-shield-status[data-on] .adm-shield-bar i { background: var(--ink); }
 
 /* Incidente: blocos O que é / Quem / Como / O que fazer e a faixa "Precisa de ação agora". */
 .pv .adm-sec-incident { display: grid; gap: 10px; margin: 4px 0 0; padding: 12px 14px; border-radius: var(--adm-r-md); background: var(--bg); }
@@ -463,7 +461,7 @@
 .pv .adm-sec-incident p { margin: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .pv .adm-sec-incident .adm-sec-routes { background: transparent; padding: 0; margin-top: 4px; }
 .pv .adm-sec-incident .adm-sec-chips { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 6px; }
-.pv .adm-sec-needs { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--adm-r-md); background: var(--adm-bad-bg); color: var(--adm-bad); font-size: 13.5px; }
+.pv .adm-sec-needs { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--adm-r-md); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); font-size: 13.5px; }
 
 /* Incidente recolhível, seleção em massa e faixa de urgência com botão. */
 .pv .adm-sec-more-toggle { justify-self: start; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -562,29 +560,6 @@
 .pv .adm-tri { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); align-items: start; gap: 0; }
 .pv .adm-tri-list { min-width: 0; padding: 0 12px 16px 26px; border-right: 1.5px solid var(--line); }
 .pv .adm-tri-detail { position: sticky; top: 16px; min-width: 0; max-height: calc(100vh - 32px); overflow-y: auto; padding: 4px 26px 26px 28px; }
-.pv .adm-tl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.pv .adm-tl-day { margin: 14px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--adm-text-muted); }
-.pv .adm-tl-day:first-child { margin-top: 4px; }
-.pv .adm-tl { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 10px 10px 8px; border-radius: var(--adm-r-md); transition: background .15s; }
-.pv .adm-tl:hover { background: var(--bg); }
-.pv .adm-tl[data-active="true"] { background: var(--bg); box-shadow: inset 3px 0 0 var(--ink); }
-.pv .adm-tl[data-seen="true"] .adm-tl-main, .pv .adm-tl[data-closed="true"] .adm-tl-main { opacity: .65; }
-.pv .adm-tl-ico, .pv .adm-tl-pickwrap { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--bg); color: var(--adm-text-muted); }
-.pv .adm-tl-pickwrap { background: none; cursor: pointer; }
-.pv .adm-tl[data-severity="high"] .adm-tl-ico { background: var(--adm-bad-bg); color: var(--adm-bad); }
-.pv .adm-tl[data-severity="medium"] .adm-tl-ico { background: var(--adm-warn-bg); color: var(--adm-warn); }
-.pv .adm-tl[data-seen="true"] .adm-tl-ico, .pv .adm-tl[data-closed="true"] .adm-tl-ico { background: var(--bg); color: var(--adm-text-muted); }
-.pv .adm-tl[data-active="true"] .adm-tl-ico { background: var(--adm-surface); }
-.pv .adm-tl-ico .ico { width: 18px; height: 18px; }
-.pv .adm-tl-main { display: grid; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.pv .adm-tl-main:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: 6px; }
-.pv .adm-tl-title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.pv .adm-tl-sub { font-size: 12.5px; color: var(--adm-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv .adm-tl-side { display: grid; justify-items: end; gap: 4px; font-size: 12px; color: var(--adm-text-muted); font-variant-numeric: tabular-nums; }
-.pv .adm-tl-urgency { padding: 1px 8px; border-radius: 999px; background: var(--bg); font-size: 11px; font-weight: 700; }
-.pv .adm-tl[data-severity="high"]:not([data-closed="true"]) .adm-tl-urgency { background: var(--adm-bad-bg); color: var(--adm-bad); }
-.pv .adm-tl[data-severity="medium"]:not([data-closed="true"]) .adm-tl-urgency { background: var(--adm-warn-bg); color: var(--adm-warn); }
-.pv .adm-tl[data-active="true"] .adm-tl-urgency { background: var(--adm-surface); }
 
 .pv .adm-td { display: grid; gap: 16px; align-content: start; }
 .pv .adm-td-empty { place-items: center; padding: 80px 20px; text-align: center; color: var(--adm-text-muted); }
@@ -605,14 +580,13 @@
 .pv .adm-td-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; font-size: 12.5px; color: var(--adm-text-muted); font-variant-numeric: tabular-nums; }
 .pv .adm-td-meta b { color: var(--ink); }
 .pv .adm-td-outcome { padding: 2px 9px; border-radius: 999px; background: var(--bg); color: var(--ink); font-weight: 700; }
-.pv .adm-td-outcome[data-outcome="passed"] { background: var(--adm-bad-bg); color: var(--adm-bad); }
+.pv .adm-td-outcome[data-outcome="passed"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .pv .adm-td-what { margin: 0; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
 .pv .adm-td-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .pv .adm-td-chips span { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 12.5px; font-weight: 600; }
 .pv .adm-td-chips span[data-tone="warn"] { background: var(--adm-warn-bg); color: var(--adm-warn); }
 .pv .adm-td-chips span[data-tone="bad"] { background: var(--adm-bad-bg); color: var(--adm-bad); }
 .pv .adm-td-todo { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--adm-r-md); background: var(--bg); }
-.pv .adm-td-todo[data-urgent="true"] { background: var(--adm-bad-bg); }
 .pv .adm-td-todo h3, .pv .adm-td-sec h3 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--adm-text-muted); }
 .pv .adm-td-todo p, .pv .adm-td-sec p { margin: 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .pv .adm-td-sec { display: grid; gap: 8px; padding-top: 16px; border-top: 1.5px solid var(--line); }
@@ -639,7 +613,118 @@
   .pv .adm-td-head { grid-template-columns: 40px minmax(0, 1fr); } .pv .adm-td-urgency { grid-column: 2; justify-self: start; }
 }
 .pv .adm-sec-panel > .adm-tabs { margin-bottom: 16px; }
-.pv .adm-tl-urgency[data-state="off"], .pv .adm-td-urgency[data-state="off"] { background: var(--bg); color: var(--adm-text-muted); }
-.pv .adm-tl-urgency[data-state="on"], .pv .adm-td-urgency[data-state="on"] { background: var(--adm-ok-bg, #e6f7ee); color: var(--adm-ok, #137a45); }
+.pv .adm-td-urgency[data-state="off"] { background: var(--bg); color: var(--adm-text-muted); }
+.pv .adm-td-urgency[data-state="on"] { background: var(--adm-ok-bg, #e6f7ee); color: var(--adm-ok, #137a45); }
 .pv .adm-td-expiry b { font-weight: 700; color: var(--adm-warn); }
 .pv .adm-td-sec .adm-sec-act { margin-top: 4px; }
+
+/* Lista de alertas: a tabela padrão da plataforma; só o título e a linha de baixo, sem ícones nem cores. */
+.pv .adm-al-subj { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.pv .adm-al-subj:hover b { text-decoration: underline; }
+.pv .adm-al-subj:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.pv .adm-al-subj b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-al-subj[data-new="true"] b { font-weight: 700; }
+.pv .adm-al-subj small { color: var(--adm-text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-al-muted { font-size: 13px; color: var(--adm-text-muted); }
+
+/* Detalhe do alerta (gaveta): sem cores além da gravidade; seções separadas por um fio e a primeira sem fio. */
+.pv .adm-td-sec[data-first="true"] { padding-top: 0; border-top: 0; }
+.pv .adm-td-sec h3, .pv .adm-td-todo h3 { text-transform: none; }
+.pv .adm-td-chips span, .pv .adm-td-chips span[data-tone="warn"], .pv .adm-td-chips span[data-tone="bad"] { background: var(--bg); color: var(--ink); }
+.pv .adm-td-muted { color: var(--adm-text-muted); font-size: 13px; }
+.pv .adm-td-goto { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.pv .adm-td-more { border-top: 1.5px solid var(--line); padding-top: 12px; }
+.pv .adm-td-more > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; list-style: none; }
+.pv .adm-td-more > summary::-webkit-details-marker { display: none; }
+.pv .adm-td-more > summary::after { content: " +"; color: var(--adm-text-muted); }
+.pv .adm-td-more[open] > summary::after { content: " −"; }
+.pv .adm-td-more > summary:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: 4px; }
+.pv .adm-td-block { display: grid; gap: 8px; margin-top: 14px; }
+.pv .adm-td-block h3 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--adm-text-muted); }
+
+/* Ilha com filtro ativo: a barra ocupa a largura toda e o chip do filtro fica na mesma linha, entre o botão de filtro e a ação à direita
+   (antes o chip quebrava para baixo e a ação ficava solta no meio). */
+.pv .adm-sec-tools > .adm-filters { flex: 1 1 100%; min-width: 0; }
+.pv .adm-sec-tools .adm-filters-row { display: contents; }
+.pv .adm-sec-tools .adm-filters .adm-search { order: 1; }
+.pv .adm-sec-tools .adm-filters .adm-filters-anchor { order: 1; }
+.pv .adm-sec-tools .adm-filters .adm-chips { order: 2; flex: 0 1 auto; }
+.pv .adm-sec-tools .adm-filters .adm-filters-trail { order: 3; margin-left: auto; }
+.pv .adm-td-rows-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) { .pv .adm-td-rows-3 { grid-template-columns: 1fr; } }
+
+/* Formulário "Vigiar": prazo num seletor segmentado de uma linha só, sem os cartões altos. */
+.pv .adm-sec-durs-g { display: inline-flex; grid-template-columns: none; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bg); }
+.pv .adm-sec-dur { flex-direction: row; padding: 0 16px; height: 34px; align-items: center; justify-content: center; border-radius: 999px; background: transparent; box-shadow: none; font-weight: 600; white-space: nowrap; }
+.pv .adm-sec-dur:hover { box-shadow: none; background: rgba(0, 0, 0, .05); }
+.pv .adm-sec-dur[data-on] { background: var(--adm-surface); box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+.pv .adm-sec-durs legend { margin-bottom: 6px; }
+@media (max-width: 480px) { .pv .adm-sec-durs-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 18px; } }
+
+/* Campo de prazo do "Vigiar": a seleção nativa com o mesmo desenho dos outros campos e uma seta própria. */
+.pv .adm-sec-select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+
+/* "Vigiar": selo do tipo dentro do campo, sugestões de motivo e o prazo numa linha só. */
+.pv .adm-sec-fieldwrap { position: relative; }
+.pv .adm-sec-fieldwrap .adm-input { padding-right: 84px; }
+.pv .adm-sec-kind { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); padding: 3px 10px; border-radius: 999px; background: var(--adm-surface); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 12px; font-weight: 600; pointer-events: none; }
+.pv .adm-sec-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.pv .adm-sec-reason { height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .2s; }
+.pv .adm-sec-reason:hover:not(:disabled) { background: var(--line); }
+.pv .adm-sec-reason:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.pv textarea.adm-input[rows="2"] { min-height: 64px; }
+.pv .adm-sec-termrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
+.pv .adm-sec-termrow label { display: block; font-size: 13px; font-weight: 600; }
+.pv .adm-sec-termrow small { display: block; margin-top: 2px; font-size: 12px; color: var(--adm-text-muted); }
+.pv .adm-sec-termrow .adm-sec-select { width: 150px; flex: none; }
+
+/* Escudo, "O que muda": linhas simples (regra + frase), com divisores finos, no lugar da fileira de ícones. */
+.pv .adm-shield-rows { list-style: none; margin: 0; padding: 0; }
+.pv .adm-shield-rows li { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2.2fr); gap: 16px; padding: 14px 24px; border-top: 1.5px solid var(--line); font-size: 14px; }
+.pv .adm-shield-rows li:first-child { border-top: 0; }
+.pv .adm-shield-rows b { font-weight: 600; }
+.pv .adm-shield-rows span { color: var(--adm-text-muted); line-height: 1.5; }
+@media (max-width: 720px) { .pv .adm-shield-rows li { grid-template-columns: 1fr; gap: 2px; padding: 12px 16px; } }
+
+/* Janela "Ativar Escudo": o que vai acontecer, num quadro neutro e curto. */
+.pv .adm-sec-impact { padding: 14px 16px; border-radius: var(--adm-r-md); background: var(--bg); display: grid; gap: 8px; }
+.pv .adm-sec-impact h3 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--adm-text-muted); }
+.pv .adm-sec-impact ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pv .adm-sec-impact li { display: grid; gap: 1px; font-size: 13.5px; line-height: 1.45; }
+.pv .adm-sec-impact li b { font-weight: 600; }
+.pv .adm-sec-impact li span, .pv .adm-sec-impact p { color: var(--adm-text-muted); }
+.pv .adm-sec-impact p { margin: 0; font-size: 12.5px; }
+.pv .adm-shield-code input { max-width: none; }
+
+/* Janela "Ativar Escudo" enxuta: código na mesma linha do rótulo e as regras recolhidas numa linha só. */
+.pv .adm-shield-code[data-inline="true"] { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 16px; row-gap: 4px; }
+.pv .adm-shield-code[data-inline="true"] input { width: 170px; max-width: none; font-size: 18px; padding: 10px 14px; }
+.pv .adm-shield-code[data-inline="true"] .adm-field-foot { grid-column: 1 / -1; min-height: 0; justify-content: flex-end; }
+.pv .adm-sec-rules { margin-top: 2px; padding-top: 16px; border-top: 1.5px solid var(--line); font-size: 13px; color: var(--adm-text-muted); }
+.pv .adm-sec-rules > summary { cursor: pointer; list-style: none; }
+.pv .adm-sec-rules > summary::-webkit-details-marker { display: none; }
+.pv .adm-sec-rules > summary::after { content: "Ver regras"; margin-left: 8px; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pv .adm-sec-rules[open] > summary::after { content: "Ocultar"; }
+.pv .adm-sec-rules ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.pv .adm-sec-rules li { display: grid; gap: 1px; line-height: 1.45; }
+.pv .adm-sec-rules li b { font-weight: 600; color: var(--ink); }
+
+/* Linhas de "rótulo à esquerda, campo à direita" (prazo, duração, código) com a mesma altura. */
+.pv .adm-shield-code[data-inline="true"] { min-height: 48px; }
+.pv .adm-sec-termrow .adm-sec-select, .pv .adm-shield-code[data-inline="true"] input { height: 44px; box-sizing: border-box; }
+
+/* Escudo ligado: o estado vem primeiro e as regras ficam recolhidas. */
+.pv .adm-shield-fold > summary { cursor: pointer; list-style: none; padding: 4px 24px 18px; font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pv .adm-shield-fold > summary::-webkit-details-marker { display: none; }
+.pv .adm-shield-fold[open] > summary { padding-bottom: 12px; }
+.pv .adm-shield-fold[open] > summary::after { content: ""; }
+.pv .adm-shield-fold:focus-within > summary:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: 6px; }
+.pv .adm-shield-status[data-on] { padding-top: 8px; }
+
+/* Faixa do Escudo ligado: preta e discreta; só o ponto é vermelho. O prazo em cinza e "Ver detalhes" como botão pequeno. */
+.pv.adm-shield-banner { gap: 10px 12px; margin: 0 0 8px; padding: 8px 8px 8px 18px; min-height: 44px; border-radius: 0 0 18px 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+.pv .adm-shield-banner-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a5f; box-shadow: 0 0 0 4px rgba(255, 90, 95, .22); }
+.pv .adm-shield-banner-time { color: rgba(255, 255, 255, .62); font-variant-numeric: tabular-nums; }
+.pv.adm-shield-banner a { margin-left: auto; padding: 7px 14px; border-radius: 999px; background: rgba(255, 255, 255, .14); text-decoration: none; font-size: 13px; transition: background .2s; }
+.pv.adm-shield-banner a:hover { background: rgba(255, 255, 255, .24); }
+@media (max-width: 560px) { .pv .adm-shield-banner-time { flex-basis: 100%; order: 3; } }

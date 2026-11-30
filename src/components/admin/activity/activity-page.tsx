@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
-import { FinancialPeriodControl } from "@/components/admin/financial/financial-period-control";
 import { AdminPage, AdminPageHeader, type AdminFilterOption } from "@/components/admin/platform";
 import { useAdminFinancialPeriod } from "@/hooks/admin/use-admin-financial-period";
 import { useAdminListQueryState } from "@/hooks/admin/use-admin-list-query-state";
@@ -92,19 +91,19 @@ export function ActivityPage() {
       {/* 1. Agora: sistemas, alertas e sugestões */}
       <HealthPage embedded />
 
-      {/* 2. O que aconteceu: uma linha do tempo, com o período e o seletor de visão no mesmo lugar (sem abas) */}
+      {/* 2. O que aconteceu: título e uma linha de apoio; o período mora dentro do botão de filtros */}
       <div className="adm-mon-head">
         <div>
           <h2>Atividade</h2>
           <p>O que aconteceu na plataforma e quem mudou o quê, com o motivo e o antes e depois.</p>
         </div>
-        <FinancialPeriodControl period={period} today={today} preset={preset} onChange={setPeriod} />
       </div>
 
       <ActivityFilterBar
         tab={tab}
         filters={filters}
         state={state}
+        period={{ value: period, today, preset, onChange: setPeriod }}
         segment={{ options: VIEW_OPTIONS, value: tab, onChange: (value) => setTab(value as ActivityTab), ariaLabel: "O que mostrar" }}
       />
 

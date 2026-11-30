@@ -24,6 +24,7 @@ import {
   waitText,
   waitTone,
 } from "./negotiation-wait";
+import { useCampaignReadOnly } from "../read-only-context";
 
 /** Dias desde a última mudança de status de um criador. */
 export function idleDaysOf(inf: ExtendedInfluencer): number | undefined {
@@ -174,7 +175,9 @@ export function InfluencerCardView({
   overlay,
   handlers,
 }: ViewProps) {
-  const action = ACTION_LABEL[column];
+  // Só leitura (franquia): sem o menu "Mais ações" e sem o botão da etapa; fica só o que se lê.
+  const { readOnly } = useCampaignReadOnly();
+  const action = readOnly ? undefined : ACTION_LABEL[column];
   const idle = idleDaysOf(influencer);
   const late = LATE_COLUMNS.includes(column) && (idle ?? 0) >= LATE_AFTER_DAYS;
   const note = cardNote(influencer, column, idle, late);
@@ -214,7 +217,7 @@ export function InfluencerCardView({
             )}
           </small>
         </div>
-        {!overlay && handlers ? (
+        {!overlay && handlers && !readOnly ? (
           <CardMenu inf={influencer} column={column} handlers={handlers} />
         ) : null}
       </div>
@@ -291,6 +294,7 @@ export function SortableInfluencerCard({
   moving,
   handlers,
 }: Omit<ViewProps, "overlay">) {
+  const { readOnly } = useCampaignReadOnly();
   const {
     attributes,
     listeners,
@@ -300,7 +304,21 @@ export function SortableInfluencerCard({
     isDragging,
   } = useSortable({
     id: influencer.id,
+    disabled: readOnly,
   });
+  // Só leitura: o cartão não é arrastável (sem os atributos e ouvintes do arrasto); clicar ou Enter só abre o painel.
+  const dragProps = readOnly
+    ? {
+        role: "button",
+        tabIndex: 0,
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handlers?.onSelect(influencer);
+          }
+        },
+      }
+    : { ...attributes, ...listeners };
   return (
     <article
       ref={setNodeRef}
@@ -309,8 +327,7 @@ export function SortableInfluencerCard({
         transition,
         opacity: isDragging ? 0.35 : undefined,
       }}
-      {...attributes}
-      {...listeners}
+      {...dragProps}
       data-inf={String(influencer.id)}
       aria-current={selected ? "true" : undefined}
       aria-busy={moving || undefined}

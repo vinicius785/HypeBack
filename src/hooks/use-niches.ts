@@ -29,9 +29,10 @@ export const NICHES_QUERY_KEY = ["niches"] as const;
  *   const refresh = useRefreshNiches();
  *   refresh();
  */
-export function useNiches() {
+export function useNiches(options?: { enabled?: boolean }) {
   return useQuery<Niche[]>({
     queryKey: NICHES_QUERY_KEY,
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const data = await getNiches();
       savePersistedNiches(data);

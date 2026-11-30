@@ -1,13 +1,15 @@
 import { useState, type ComponentProps } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 
+import { PERIOD_PRESETS, type PeriodPresetId } from "@/components/admin/financial/financial-period";
 import { AdminFilterBar, AdminRefreshButton, type AdminFilterDef } from "@/components/admin/platform";
 import { AdminWorkspacePicker, useAdminWorkspaceSelection } from "@/components/admin/users/admin-workspace-picker";
 import { adminKeys } from "@/hooks/admin/admin-query-keys";
 import { ADMIN_ACTIVITY_RESOURCE, ADMIN_AUDIT_RESOURCE } from "@/hooks/admin/use-admin-activity";
 import type { AdminListQueryState } from "@/hooks/admin/use-admin-list-query-state";
 import { ACTIVITY_KIND_LABEL } from "@/lib/admin/labels";
-import { ADMIN_ACTION_CODES, type AdminWorkspaceRef } from "@/shared/admin-platform.types";
+import { formatDateRange } from "@/lib/admin/format";
+import { ADMIN_ACTION_CODES, type AdminDateRange, type AdminWorkspaceRef } from "@/shared/admin-platform.types";
 
 import {
   ACTIVITY_KINDS,
@@ -16,6 +18,7 @@ import {
   type ActivityFilters,
   type ActivityTab,
 } from "./activity-search";
+import { ActivityPeriodField } from "./activity-period-field";
 import { AuditActorPicker, useAuditActorSelection, type AuditActorOption } from "./audit-actor-picker";
 import { AUDIT_ACTION_LABEL, AUDIT_TARGET_LABEL } from "./audit-labels";
 
@@ -90,6 +93,8 @@ interface ActivityFilterBarProps {
   state: Pick<AdminListQueryState<ActivityFilterKey>, "setFilter" | "setFilters">;
   /** Seletor "Tudo na plataforma / Alterações administrativas", na mesma linha da busca e dos filtros. */
   segment?: ComponentProps<typeof AdminFilterBar>["segment"];
+  /** O recorte de tempo mora dentro de "Filtros", como os demais; fora dos 30 dias de sempre, vira chip. */
+  period: { value: AdminDateRange; today: string; preset: PeriodPresetId | null; onChange: (range: AdminDateRange) => void };
 }
 
 /**
@@ -99,7 +104,7 @@ interface ActivityFilterBarProps {
  * específico (`target_id`) só entra na barra quando a URL o traz (link de outra tela): aparece como filtro ativo e
  * some com o "×". "Limpar filtros" zera os filtros da visão e mantém o período.
  */
-export function ActivityFilterBar({ tab, filters, state, segment }: ActivityFilterBarProps) {
+export function ActivityFilterBar({ tab, filters, state, segment, period }: ActivityFilterBarProps) {
   // Quem acabou de ser escolhido (workspace e autor): o chip mostra o nome já (a URL só muda um instante depois) em vez
   // de buscar o detalhe e piscar "Carregando…". Recarregada a página, só há o id e o nome vem da busca.
   const [pickedWorkspace, setPickedWorkspace] = useState<AdminWorkspaceRef | null>(null);
@@ -129,7 +134,20 @@ export function ActivityFilterBar({ tab, filters, state, segment }: ActivityFilt
     ),
   };
 
-  const defs: AdminFilterDef[] = [workspaceFilter];
+  const defaultRange = PERIOD_PRESETS.find((p) => p.id === "30d")!.range(period.today);
+  const periodChanged = period.value.from !== defaultRange.from || period.value.to !== defaultRange.to;
+  const periodFilter: AdminFilterDef = {
+    kind: "custom",
+    id: "period",
+    label: "Período",
+    summary: periodChanged ? `Período: ${formatDateRange(period.value)}` : null,
+    onClear: () => period.onChange(defaultRange),
+    render: () => (
+      <ActivityPeriodField period={period.value} today={period.today} preset={period.preset} onChange={period.onChange} />
+    ),
+  };
+
+  const defs: AdminFilterDef[] = [periodFilter, workspaceFilter];
   const values: Record<string, string> = {};
 
   if (tab === "feed") {

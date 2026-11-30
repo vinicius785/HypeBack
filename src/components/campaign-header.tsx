@@ -32,6 +32,8 @@ export interface CampaignHeaderProps {
   boostAction?: ReactNode;
   /** Abas da campanha, coladas na base do cartão. */
   children?: ReactNode;
+  /** Só para olhar (visão da marca-mãe de uma franquia): sem "Ver convite" nem o menu de ações. */
+  readOnly?: boolean;
 }
 
 /**
@@ -57,6 +59,7 @@ export function CampaignHeader({
   onDelete,
   boostAction,
   children,
+  readOnly = false,
 }: CampaignHeaderProps) {
   const cover = getUploadUrl(banner);
   const [broken, setBroken] = useState(false);
@@ -81,7 +84,7 @@ export function CampaignHeader({
     };
   }, [menuOpen]);
   // "Compartilhar" mora no menu "⋯" e vale para quem vê a campanha: o menu existe sempre.
-  const hasMenu = true;
+  const hasMenu = !readOnly;
 
   // Seletor de status: a etiqueta abre um menu com as opções (Rascunho / Publicado); escolher a outra dispara a ação
   // correspondente (publicar ou despublicar). Só para quem pode escrever e só em rascunho/publicada.
@@ -192,12 +195,14 @@ export function CampaignHeader({
           ) : (
             <span className={`pill ${tone} chd-st`.trim()}>{statusLabel}</span>
           )}
-          <span className="chd-qs">
-            <button type="button" className={canWrite ? "chd-q" : "btn"} onClick={onOpenInvite}>
-              <I n="eye" cls="sm" />
-              Ver convite
-            </button>
-          </span>
+          {readOnly ? null : (
+            <span className="chd-qs">
+              <button type="button" className={canWrite ? "chd-q" : "btn"} onClick={onOpenInvite}>
+                <I n="eye" cls="sm" />
+                Ver convite
+              </button>
+            </span>
+          )}
         </div>
         {hasMenu ? (
           <div className="chd-menu" ref={menuRef}>

@@ -39,11 +39,9 @@ describe("rota /admin/dashboard", () => {
     expect(route.options.validateSearch({ page: 3, status: "x" })).toEqual({});
   });
 
-  it("a aba vai na URL; a Visão geral (padrão) e o lixo ficam de fora, e o período segue junto", () => {
-    expect(route.options.validateSearch({ tab: "growth" })).toEqual({ tab: "growth" });
-    expect(route.options.validateSearch({ tab: "creators", period: "week" })).toEqual({ period: "week", tab: "creators" });
+  it("não há mais abas: `?tab=` antigo é ignorado e o período segue junto", () => {
+    expect(route.options.validateSearch({ tab: "growth" })).toEqual({});
+    expect(route.options.validateSearch({ tab: "creators", period: "week" })).toEqual({ period: "week" });
     expect(route.options.validateSearch({ tab: "overview" })).toEqual({});
-    expect(route.options.validateSearch({ tab: "money" })).toEqual({});
-    expect(route.options.validateSearch({ tab: ["growth"] })).toEqual({});
   });
 });

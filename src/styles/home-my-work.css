@@ -66,3 +66,10 @@
 .pv .mw-f button:hover { color: #fff; }
 .pv .mw-f button .ico { width: 14px; height: 14px; transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
 .pv .mw-f button:hover .ico { transform: translateX(3px); }
+
+/* Refino: título nunca cortado (as abas descem para a linha de baixo quando falta espaço), degradê mais discreto, número menor. */
+.pv .mw-h { flex-wrap: wrap; row-gap: 12px; }
+.pv .mw-h > div:first-child { flex: 1 1 150px; }
+.pv .tkcard.mw::before { background: radial-gradient(460px 240px at 100% 0%, rgba(137, 56, 255, .3), transparent 70%), radial-gradient(380px 220px at 0% 100%, rgba(137, 56, 255, .12), transparent 70%); }
+.pv .mw-n { margin: 20px 0 12px; }
+.pv .mw-n b { font-size: 34px; letter-spacing: -.04em; }

@@ -79,12 +79,18 @@ export function CampaignTile({
   metricsReady,
   banner,
   brand,
+  readOnly = false,
+  onOpen,
 }: {
   row: CampaignTileRow;
   i: number;
   metricsReady: boolean;
   banner?: string;
   brand?: CampaignBrand;
+  /** Só para olhar (visão da marca-mãe de uma franquia): o cartão não abre a campanha. */
+  readOnly?: boolean;
+  /** Com `readOnly`: o cartão só ABRE as informações da campanha (visualização), sem levar à gestão dela. */
+  onOpen?: () => void;
 }) {
   const navigate = useNavigate();
   const { campaign, overview, pendingTotal } = row;
@@ -94,26 +100,32 @@ export function CampaignTile({
   const active = status === "active" || status === "published";
   const published = overview?.metrics.publishedContent ?? 0;
   const creators = overview?.metrics.activeInfluencers ?? 0;
-  const pr = finished ? 100 : draft ? 0 : creators > 0 ? Math.min(100, Math.round((published / creators) * 100)) : 0;
   const statusLabel = active ? "Ativa" : finished ? "Finalizada" : draft ? "Rascunho" : getCampaignStatusDisplayLabel(status);
 
   return (
     <article
       className="cc"
-      style={{ ["--i" as string]: i }}
-      role="link"
-      tabIndex={0}
+      style={{ ["--i" as string]: i, ...(readOnly && !onOpen ? { cursor: "default" } : {}) }}
+      role={readOnly ? (onOpen ? "button" : "group") : "link"}
+      tabIndex={readOnly && !onOpen ? undefined : 0}
       aria-label={`${campaign.title}, ${statusLabel}`}
-      onClick={() =>
-        navigate({ to: "/campaigns/$campaignId", params: { campaignId: String(campaign.id) } })
+      onClick={
+        readOnly
+          ? onOpen
+          : () => navigate({ to: "/campaigns/$campaignId", params: { campaignId: String(campaign.id) } })
       }
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          navigate({ to: "/campaigns/$campaignId", params: { campaignId: String(campaign.id) } });
-        }
-      }}
+      onKeyDown={
+        readOnly && !onOpen
+          ? undefined
+          : (e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                if (readOnly) onOpen?.();
+                else navigate({ to: "/campaigns/$campaignId", params: { campaignId: String(campaign.id) } });
+              }
+            }
+      }
     >
       <div className="cc-img">
         <div
@@ -151,16 +163,7 @@ export function CampaignTile({
           <BrandMark brand={brand} fallbackName={campaign.title} />
           <div style={{ minWidth: 0 }}>
             <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{campaign.title}</b>
-            <small>{campaign.description ? campaign.description.slice(0, 34) : "Sem descrição"}</small>
-          </div>
-        </div>
-        <div className="cc-bar">
-          <div className="cc-bh">
-            <span>Progresso de publicação</span>
-            <b>{pr}%</b>
-          </div>
-          <div className="cc-trk">
-            <i style={{ ["--w" as string]: `${pr}%`, ["--i" as string]: i }} />
+            <small>{campaign.description?.trim() || "Sem descrição"}</small>
           </div>
         </div>
         <div className="cc-st">
@@ -177,7 +180,7 @@ export function CampaignTile({
             <b className={metricsReady && pendingTotal > 0 ? "hot" : ""}>{metricsReady ? pendingTotal : "—"}</b>
           </div>
         </div>
-        {draft && (
+        {draft && !readOnly && (
           <span className="cc-go">
             <I n="file" cls="sm" />
             Continuar editando
@@ -204,6 +207,10 @@ export interface CampaignCardProps {
   creators?: number;
   /** Índice p/ animação escalonada (`--i`). */
   index?: number;
+  /** Só para olhar (visão da marca-mãe de uma franquia): não abre a campanha nem convida a editar. */
+  readOnly?: boolean;
+  /** Com `readOnly`: abre só as informações da campanha, para visualizar. */
+  onOpen?: () => void;
 }
 
 function toRow(p: CampaignCardProps): CampaignTileRow {
@@ -232,6 +239,8 @@ export function CampaignCard(props: CampaignCardProps) {
       metricsReady={props.reach !== undefined}
       banner={props.banner}
       brand={props.brand}
+      readOnly={props.readOnly}
+      onOpen={props.onOpen}
     />
   );
 }
@@ -239,7 +248,7 @@ export function CampaignCard(props: CampaignCardProps) {
 /** Linha `.lr` da visão em lista. Envolva em `.pv .clist`. */
 export function CampaignRow(props: CampaignCardProps) {
   const navigate = useNavigate();
-  const { id, title, description, banner, reach, published, pending, creators } = props;
+  const { id, title, description, banner, reach, published, pending, creators, readOnly = false, onOpen } = props;
   const i = props.index ?? 0;
   const ready = reach !== undefined;
   const status = getCampaignStatusValue(props.status) ?? "";
@@ -255,8 +264,20 @@ export function CampaignRow(props: CampaignCardProps) {
   return (
     <article
       className="lr"
-      style={{ ["--i" as string]: i }}
-      onClick={() => navigate({ to: "/campaigns/$campaignId", params: { campaignId: String(id) } })}
+      style={{ ["--i" as string]: i, ...(readOnly && !onOpen ? { cursor: "default" } : {}) }}
+      role={readOnly && onOpen ? "button" : undefined}
+      tabIndex={readOnly && onOpen ? 0 : undefined}
+      onClick={readOnly ? onOpen : () => navigate({ to: "/campaigns/$campaignId", params: { campaignId: String(id) } })}
+      onKeyDown={
+        readOnly && onOpen
+          ? (e) => {
+              if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onOpen();
+              }
+            }
+          : undefined
+      }
     >
       <span className="lt">
         <span className="c-scene" style={{ background: SCENE_BG, position: "relative" }}>
@@ -305,7 +326,7 @@ export function CampaignRow(props: CampaignCardProps) {
         <small>Pendentes</small>
         <span className={`pend ${ready && pend > 0 ? "" : "z"}`}>{ready ? pend : "—"}</span>
       </div>
-      <I n="chev" cls="sm" />
+      {readOnly && !onOpen ? null : <I n="chev" cls="sm" />}
     </article>
   );
 }

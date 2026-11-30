@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/icon";
 import { useRespondToPriceCounter } from "@/hooks/use-campaign-influencers";
 import { useWorkspacePermissions } from "@/contexts/workspace-context";
 import { fmtBRL, parsePriceBRLToCents } from "./prices-utils";
+import { useCampaignReadOnly } from "../read-only-context";
 
 /** Negociação POR REDE (individual_price por rede). */
 interface NetworkNegotiation {
@@ -65,6 +66,8 @@ export function PriceNegotiationSection({
   negotiation,
 }: PriceNegotiationSectionProps) {
   const respondMut = useRespondToPriceCounter(campaignId);
+  // Só leitura (franquia): mostra os valores, sem aceitar, contrapropor nem recusar.
+  const { readOnly } = useCampaignReadOnly();
   const { influencer_values_read } = useWorkspacePermissions();
   // Chave do formulário de contraproposta aberto: "scalar" ou `net-<id>`.
   const [counterOpenFor, setCounterOpenFor] = useState<string | null>(null);
@@ -87,6 +90,7 @@ export function PriceNegotiationSection({
     proposed_price_cents?: number,
     socialNetworkId?: number,
   ) {
+    if (readOnly) return;
     if (!userIdStr) {
       toast.error("Não foi possível responder: influenciador sem user_id.");
       return;
@@ -145,6 +149,7 @@ export function PriceNegotiationSection({
                 counterOpenFor === `net-${n.social_network_id}`
               }
               counterInput={counterInput}
+              readOnly={readOnly}
               onOpenCounter={() => {
                 setCounterOpenFor(`net-${n.social_network_id}`);
                 setCounterInput("");
@@ -215,7 +220,7 @@ export function PriceNegotiationSection({
           <p className="text-xs text-neutral-500">Negociação encerrada.</p>
         )}
 
-        {isCountered && !counterOpen && (
+        {isCountered && !counterOpen && !readOnly && (
           <div className="flex flex-wrap gap-2">
             <Button
               className="bg-success-700"
@@ -245,7 +250,7 @@ export function PriceNegotiationSection({
           </div>
         )}
 
-        {isCountered && counterOpen && (
+        {isCountered && counterOpen && !readOnly && (
           <CounterForm
             value={counterInput}
             busy={busy}
@@ -268,6 +273,7 @@ function NetworkRow({
   busy,
   counterOpen,
   counterInput,
+  readOnly = false,
   onOpenCounter,
   onCancelCounter,
   onChangeCounter,
@@ -279,6 +285,7 @@ function NetworkRow({
   busy: boolean;
   counterOpen: boolean;
   counterInput: string;
+  readOnly?: boolean;
   onOpenCounter: () => void;
   onCancelCounter: () => void;
   onChangeCounter: (v: string) => void;
@@ -332,7 +339,7 @@ function NetworkRow({
         </p>
       )}
 
-      {isCountered && !counterOpen && (
+      {isCountered && !counterOpen && !readOnly && (
         <div className="flex flex-wrap gap-2">
           <Button
             className="bg-success-700"
@@ -355,7 +362,7 @@ function NetworkRow({
         </div>
       )}
 
-      {isCountered && counterOpen && (
+      {isCountered && counterOpen && !readOnly && (
         <CounterForm
           value={counterInput}
           busy={busy}

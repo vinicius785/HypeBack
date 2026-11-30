@@ -1,0 +1,39 @@
+/* Pop-ups "Adicionar membro" (equipe do workspace e da unidade) e "Criar unidade": a mesma linguagem das Configurações e do Dashboard
+   (campos com contorno, 44px, preto e cinza, botões à direita). Tudo sob `.wkx`, só estes diálogos. */
+.pv .ovd.wkx { width: min(540px, 100%); border-radius: 28px; }
+.pv .wkx .sh-h { padding: 24px 28px 8px; align-items: flex-start; }
+.pv .wkx .sh-h small { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.pv .wkx .sh-h h2 { margin: 2px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
+.pv .wkx .wkn-b { gap: 20px; padding: 12px 28px 24px; }
+
+/* alternar entre convidar e criar */
+.pv .wkx .wkn-sg { gap: 2px; padding: 3px; border-radius: 14px; }
+.pv .wkx .wkn-sg button { height: 38px; border-radius: 11px; font-size: 13.5px; gap: 8px; }
+.pv .wkx .wkn-sg button.on { background: var(--ink); color: #fff; }
+.pv .wkx .wkn-hn { margin: -8px 0 0; font-size: 13px; }
+
+/* campos */
+.pv .wkx .wkn-fd { gap: 6px; min-width: 0; }
+.pv .wkx .wkn-fd > label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.pv .wkx .wkn-fd input, .pv .wkx .wkn-fd select { height: 44px; padding: 0 14px; border: 1.5px solid #dedede; border-radius: 12px; background: #fff; font-size: 14.5px; transition: border-color .15s; }
+.pv .wkx .wkn-fd input:hover, .pv .wkx .wkn-fd select:hover { background: #fff; border-color: #bdbdbd; }
+.pv .wkx .wkn-fd input:focus, .pv .wkx .wkn-fd select:focus { background: #fff; border-color: var(--ink); outline: none; }
+.pv .wkx .wkn-in input { padding-right: 44px; }
+.pv .wkx .wkn-in i { right: 10px; width: 22px; height: 22px; margin-top: -11px; }
+.pv .wkx .wkn-fd.bad input, .pv .wkx .wkn-fd.bad select { border-color: var(--danger); }
+.pv .wkx .wkn-fd > small { font-size: 12.5px; color: var(--danger); }
+.pv .wkx .wkn-rd { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.pv .wkx .fr-un-row { gap: 12px; }
+
+/* papéis: chips de contorno; o escolhido fica preto */
+.pv .wkx .nchips { gap: 8px; }
+.pv .wkx .nch { height: 36px; padding: 0 14px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px #dedede; font-size: 13.5px; font-weight: 500; }
+.pv .wkx .nch:hover { box-shadow: inset 0 0 0 1.5px #bdbdbd; background: #fff; }
+.pv .wkx .nch.on { background: var(--ink); color: #fff; box-shadow: none; }
+
+/* rodapé: só as ações, à direita */
+.pv .wkx .cm-f { justify-content: flex-end; padding: 16px 28px 24px; border-top: 1px solid #efefef; gap: 10px; }
+.pv .wkx .cm-f > small, .pv .wkx .cm-f > span[style] { display: none; }
+.pv .wkx .cm-f .btn { height: 44px; padding: 0 20px; font-size: 14px; white-space: nowrap; }
+.pv .wkx .cm-f .btn.out { background: #fff; box-shadow: inset 0 0 0 1.5px #dedede; }
+.pv .wkx .cm-f .btn.out:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--ink); }

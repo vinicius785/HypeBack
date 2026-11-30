@@ -77,3 +77,60 @@
 /* o painel de cada aba do dashboard empilha os cartões como a própria página */
 .pv .adm-dash-panel { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .pv .adm-dash-panel:focus-visible { outline: none; }
+
+/* linhas com cor de significado: verde (entrou) e vermelho (saiu); o traço também muda, para não depender só da cor */
+.pv .adm-gr-line[data-tone="good"] polyline, .pv .adm-gr-line[data-tone="good"] line { stroke: #16a34a; stroke-dasharray: none; }
+.pv .adm-gr-line[data-tone="good"] circle { stroke: #16a34a; }
+.pv .adm-gr-line[data-tone="bad"] polyline, .pv .adm-gr-line[data-tone="bad"] line { stroke: #dc2626; stroke-dasharray: 6 4; }
+.pv .adm-gr-line[data-tone="bad"] circle { stroke: #dc2626; }
+
+/* pizza */
+.pv .adm-gr-pie { display: flex; align-items: center; gap: 24px; margin: 0; flex-wrap: wrap; }
+.pv .adm-gr-pie svg { width: 150px; height: 150px; flex: none; }
+.pv .adm-gr-pie-bg { fill: none; stroke: var(--bg); stroke-width: 16; }
+.pv .adm-gr-pie-slice { fill: none; stroke-width: 16; }
+.pv .adm-gr-pie [data-i="0"] { --pc: var(--ink); }
+.pv .adm-gr-pie [data-i="1"] { --pc: var(--adm-brand-text); }
+.pv .adm-gr-pie [data-i="2"] { --pc: #9ca3af; }
+.pv .adm-gr-pie [data-i="3"] { --pc: #c4b5fd; }
+.pv .adm-gr-pie [data-i="4"] { --pc: #d1d5db; }
+.pv .adm-gr-pie [data-i="5"] { --pc: #e5e7eb; }
+.pv .adm-gr-pie-slice { stroke: var(--pc); }
+.pv .adm-gr-pie-legend { flex: 1 1 140px; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.pv .adm-gr-pie-legend li { display: flex; align-items: center; gap: 8px; }
+.pv .adm-gr-pie-legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); flex: none; }
+.pv .adm-gr-pie-legend span { flex: 1; min-width: 0; }
+.pv .adm-gr-pie-legend b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* gráfico de linha em tela larga: a altura é limitada para o texto não crescer junto com a largura */
+.pv .adm-dash .adm-gr-chart > svg { width: 100%; max-height: 260px; }
+
+/* mapa do Brasil: a cor da marca, mais forte onde há mais criadores */
+.pv .adm-gr-map { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pv .adm-gr-map svg { width: 100%; max-width: 420px; height: auto; }
+.pv .adm-gr-map-uf { fill: color-mix(in srgb, var(--adm-brand-text) calc(var(--lv) * 100%), var(--bg)); stroke: var(--adm-surface); stroke-width: 1.5; stroke-linejoin: round; cursor: pointer; outline: none; transition: filter .15s; }
+.pv .adm-gr-map-uf:hover, .pv .adm-gr-map-uf:focus-visible, .pv .adm-gr-map-uf[data-active="true"] { filter: brightness(.82); stroke: var(--ink); stroke-width: 2; }
+.pv .adm-gr-map-info { display: flex; align-items: baseline; gap: 8px; min-height: 22px; font-size: 13px; color: var(--adm-text-muted); }
+.pv .adm-gr-map-info b { color: var(--ink); font-size: 14px; font-weight: 600; }
+
+/* perfil: gênero, região e nichos lado a lado; empilha quando o painel estreita */
+.pv .adm-dash .adm-prof { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.25fr); gap: 32px; align-items: start; }
+.pv .adm-dash .adm-prof .adm-gr-pie { flex-direction: column; align-items: stretch; gap: 16px; }
+.pv .adm-dash .adm-prof .adm-gr-pie svg { width: 150px; height: 150px; align-self: center; }
+.pv .adm-dash .adm-prof .adm-gr-pie-legend { flex: none; }
+.pv .adm-dash .adm-prof .adm-gr-map svg { max-width: 340px; }
+@container adm-dash (max-width: 1000px) { .pv .adm-dash .adm-prof { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@container adm-dash (max-width: 640px) { .pv .adm-dash .adm-prof { grid-template-columns: minmax(0, 1fr); } }
+.pv .adm-dash .adm-gr-legend li { white-space: nowrap; }
+
+/* número de cada ponto das linhas: na cor da própria linha */
+.pv .adm-gr-vtxt { font-size: 11px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--adm-surface); stroke-width: 3px; stroke-linejoin: round; }
+.pv .adm-gr-vtxt[data-tone="good"] { fill: #15803d; }
+.pv .adm-gr-vtxt[data-tone="bad"] { fill: #b91c1c; }
+
+/* pizza: sem trilho (o cinza do "não informado" não pode parecer um pedaço vazio), número no centro e três colunas na legenda */
+.pv .adm-gr-pie-bg { stroke: transparent; }
+.pv .adm-gr-pie [data-i="5"] { --pc: #b8bec9; }
+.pv .adm-gr-pie-total { font-size: 15px; font-weight: 700; fill: var(--ink); }
+.pv .adm-gr-pie-sub { font-size: 7px; fill: var(--adm-text-muted); }
+.pv .adm-gr-pie-legend em { color: var(--adm-text-muted); font-style: normal; font-variant-numeric: tabular-nums; }

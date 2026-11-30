@@ -119,7 +119,7 @@ const cardOf = (name: string) => screen.getByText(name).closest("article") as HT
 const names = () => Array.from(document.querySelectorAll("article.apj-card")).map((a) => a.querySelector("b")?.textContent);
 const openMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
   user.click(within(cardOf(name)).getByRole("button", { name: `Mais ações para ${name}` }));
-const strip = () => within(screen.getByRole("group", { name: "Resumo de projetos" }));
+const tabs = () => within(screen.getByRole("tablist", { name: "Situação dos projetos" }));
 
 const navigateTo = (arg: { search?: Record<string, unknown> }) => {
   h.store.search = { ...(arg.search ?? {}) };
@@ -195,14 +195,14 @@ describe("bloqueios", () => {
 });
 
 describe("lista", () => {
-  it("cabeçalho, indicadores e só os projetos em andamento (encerrados ficam recolhidos)", () => {
+  it("cabeçalho, abas com contagem e só os projetos em andamento (encerrados ficam recolhidos)", () => {
     render(<Page />);
     expect(screen.getByRole("heading", { name: "Projetos" })).toBeInTheDocument();
     expect(screen.getByText("Organize tarefas e entregas do time.")).toBeInTheDocument();
-    const value = (label: string) => within(strip().getByText(label).closest(".stat") as HTMLElement).getByText(/^\d+$/).textContent;
-    expect(value("Projetos ativos")).toBe("2");
-    expect(value("Em risco")).toBe("1");
-    expect(value("Tarefas atrasadas")).toBe("5");
+    expect(tabs().getByRole("tab", { name: /^Todos/ })).toHaveTextContent("5");
+    expect(tabs().getByRole("tab", { name: /^Ativos/ })).toHaveTextContent("2");
+    expect(tabs().getByRole("tab", { name: /^Em risco/ })).toHaveTextContent("1");
+    expect(tabs().getByRole("tab", { name: /^Todos/ })).toHaveAttribute("aria-selected", "true");
     expect(names()).toEqual(["Lançamento Verão", "Black Friday", "Rebranding"]);
     expect(screen.queryByText("Campanha 2025")).not.toBeInTheDocument();
   });
@@ -246,11 +246,11 @@ describe("lista", () => {
     expect(names()).toEqual(["Lançamento Verão", "Black Friday", "Rebranding"]);
   });
 
-  it("carregando: esqueleto no lugar dos cartões, sem indicadores", () => {
+  it("carregando: esqueleto no lugar dos cartões, sem abas", () => {
     h.loading = true;
     render(<Page />);
     expect(screen.getByLabelText("Carregando projetos")).toHaveAttribute("aria-busy", "true");
-    expect(screen.queryByRole("group", { name: "Resumo de projetos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Situação dos projetos" })).not.toBeInTheDocument();
     expect(screen.queryByText("Seu primeiro projeto começa aqui")).not.toBeInTheDocument();
   });
 
@@ -272,13 +272,13 @@ describe("lista", () => {
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
   });
 
-  it("sem nenhum projeto: estado vazio com 'Novo projeto' (sem indicadores nem busca)", async () => {
+  it("sem nenhum projeto: estado vazio com 'Novo projeto' (sem abas nem busca)", async () => {
     h.projects = [];
     const user = userEvent.setup();
     render(<Page />);
     expect(screen.getByText("Seu primeiro projeto começa aqui")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "O que um projeto reúne" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Resumo de projetos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Situação dos projetos" })).not.toBeInTheDocument();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     const empty = screen.getByText("Seu primeiro projeto começa aqui").closest(".pg-state") as HTMLElement;
     await user.click(within(empty).getByRole("button", { name: "Novo projeto" }));
@@ -372,17 +372,20 @@ describe("busca, filtros e ordenação", () => {
     await user.click(pop.getByRole("button", { name: "Em risco" }));
     expect(h.navigate).toHaveBeenLastCalledWith({ search: { status: undefined, health: "em_risco", owner: undefined, sort: undefined }, replace: true });
     expect(names()).toEqual(["Black Friday"]);
-    // Contador no botão e chip removível.
+    // A aba "Em risco" acompanha o filtro (e o chip que a repetiria não aparece); o contador do botão conta 1.
+    expect(tabs().getByRole("tab", { name: /^Em risco/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: /Filtros/ })).toHaveTextContent("1");
-    const chips = within(screen.getByRole("list", { name: "Filtros aplicados" }));
-    expect(chips.getByText("Saúde: Em risco")).toBeInTheDocument();
 
     await user.click(pop.getByRole("button", { name: "Bruno" }));
     expect(h.navigate).toHaveBeenLastCalledWith({ search: { status: undefined, health: "em_risco", owner: "8", sort: undefined }, replace: true });
     expect(screen.getByRole("button", { name: /Filtros/ })).toHaveTextContent("2");
+    const chips = within(screen.getByRole("list", { name: "Filtros aplicados" }));
     expect(chips.getByText("Responsável: Bruno")).toBeInTheDocument();
+    expect(chips.queryByText("Saúde: Em risco")).not.toBeInTheDocument();
 
-    await user.click(chips.getByRole("button", { name: "Remover filtro: Saúde: Em risco" }));
+    // Voltar para a aba "Todos" tira a saúde e mantém o responsável.
+    await user.click(tabs().getByRole("tab", { name: /^Todos/ }));
+    expect(h.navigate).toHaveBeenLastCalledWith({ search: { status: undefined, health: undefined, owner: "8", sort: undefined }, replace: true });
     expect(names()).toEqual(["Lançamento Verão", "Black Friday"]);
     // O clique fora fechou o popover; "Limpar filtros" dos chips zera o que sobrou (a URL volta limpa).
     expect(screen.queryByRole("dialog", { name: "Filtrar projetos" })).not.toBeInTheDocument();

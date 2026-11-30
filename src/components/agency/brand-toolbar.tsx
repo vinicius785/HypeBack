@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { FilterButton, FilterChips, PageControls, PageToolbar, SearchInput, SortControl } from "@/components/page/page-kit";
+import { FilterButton, FilterChips, PageControls, PageTabs, PageToolbar, SearchInput, SortControl } from "@/components/page/page-kit";
 
 import {
   BRAND_CAMPAIGN_LABEL,
@@ -41,6 +41,8 @@ interface BrandToolbarProps {
   onQuery: (v: string) => void;
   filters: BrandFilters;
   onFilters: (f: BrandFilters) => void;
+  /** Contagens por estado: viram as abas Ativas, Arquivadas e Todas no topo (como em Campanhas). */
+  counts?: { active: number; archived: number; all: number };
 }
 
 /**
@@ -52,6 +54,7 @@ export function BrandToolbar({
   onQuery,
   filters,
   onFilters,
+  counts,
 }: BrandToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersRef = useDismiss(filtersOpen, () => setFiltersOpen(false));
@@ -60,7 +63,7 @@ export function BrandToolbar({
     onFilters({ ...DEFAULT_BRAND_FILTERS, sort: filters.sort });
 
   const chips = [
-    ...(filters.status !== DEFAULT_BRAND_FILTERS.status
+    ...(filters.status !== DEFAULT_BRAND_FILTERS.status && !counts
       ? [
           {
             id: "status",
@@ -83,6 +86,18 @@ export function BrandToolbar({
 
   return (
     <PageControls>
+      {counts ? (
+        <PageTabs
+          ariaLabel="Estado das marcas"
+          value={filters.status}
+          onChange={(status) => onFilters({ ...filters, status })}
+          items={[
+            { id: "active" as BrandStatusFilter, label: BRAND_STATUS_LABEL.active, count: counts.active },
+            { id: "archived" as BrandStatusFilter, label: BRAND_STATUS_LABEL.archived, count: counts.archived },
+            { id: "all" as BrandStatusFilter, label: BRAND_STATUS_LABEL.all, count: counts.all },
+          ]}
+        />
+      ) : null}
       <PageToolbar>
         <SearchInput value={query} onChange={onQuery} placeholder="Buscar marca por nome ou descrição" label="Buscar marca" />
 

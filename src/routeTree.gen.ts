@@ -25,6 +25,7 @@ import { Route as privateappBrandsRouteImport } from './screens/(private)/(app)/
 import { Route as privateappCampaignsRouteImport } from './screens/(private)/(app)/campaigns'
 import { Route as privateappCreatorsRouteImport } from './screens/(private)/(app)/creators'
 import { Route as privateappFinancialRouteImport } from './screens/(private)/(app)/financial'
+import { Route as privateappFranchiseRouteImport } from './screens/(private)/(app)/franchise'
 import { Route as privateappLivesRouteImport } from './screens/(private)/(app)/lives'
 import { Route as privateappProjectsRouteImport } from './screens/(private)/(app)/projects'
 import { Route as privateappRosterRouteImport } from './screens/(private)/(app)/roster'
@@ -143,6 +144,11 @@ const privateappCreatorsRoute = privateappCreatorsRouteImport.update({
 const privateappFinancialRoute = privateappFinancialRouteImport.update({
   id: '/financial',
   path: '/financial',
+  getParentRoute: () => privateappLayoutRoute,
+} as any)
+const privateappFranchiseRoute = privateappFranchiseRouteImport.update({
+  id: '/franchise',
+  path: '/franchise',
   getParentRoute: () => privateappLayoutRoute,
 } as any)
 const privateappLivesRoute = privateappLivesRouteImport.update({
@@ -396,6 +402,7 @@ export interface FileRoutesByFullPath {
   '/campaigns': typeof privateappCampaignsRouteWithChildren
   '/creators': typeof privateappCreatorsRoute
   '/financial': typeof privateappFinancialRoute
+  '/franchise': typeof privateappFranchiseRoute
   '/lives': typeof privateappLivesRouteWithChildren
   '/projects': typeof privateappProjectsRouteWithChildren
   '/roster': typeof privateappRosterRoute
@@ -451,6 +458,7 @@ export interface FileRoutesByTo {
   '/campaigns': typeof privateappCampaignsRouteWithChildren
   '/creators': typeof privateappCreatorsRoute
   '/financial': typeof privateappFinancialRoute
+  '/franchise': typeof privateappFranchiseRoute
   '/lives': typeof privateappLivesRouteWithChildren
   '/projects': typeof privateappProjectsRouteWithChildren
   '/roster': typeof privateappRosterRoute
@@ -509,6 +517,7 @@ export interface FileRoutesById {
   '/(private)/(app)/campaigns': typeof privateappCampaignsRouteWithChildren
   '/(private)/(app)/creators': typeof privateappCreatorsRoute
   '/(private)/(app)/financial': typeof privateappFinancialRoute
+  '/(private)/(app)/franchise': typeof privateappFranchiseRoute
   '/(private)/(app)/lives': typeof privateappLivesRouteWithChildren
   '/(private)/(app)/projects': typeof privateappProjectsRouteWithChildren
   '/(private)/(app)/roster': typeof privateappRosterRoute
@@ -567,6 +576,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/creators'
     | '/financial'
+    | '/franchise'
     | '/lives'
     | '/projects'
     | '/roster'
@@ -622,6 +632,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/creators'
     | '/financial'
+    | '/franchise'
     | '/lives'
     | '/projects'
     | '/roster'
@@ -679,6 +690,7 @@ export interface FileRouteTypes {
     | '/(private)/(app)/campaigns'
     | '/(private)/(app)/creators'
     | '/(private)/(app)/financial'
+    | '/(private)/(app)/franchise'
     | '/(private)/(app)/lives'
     | '/(private)/(app)/projects'
     | '/(private)/(app)/roster'
@@ -841,6 +853,13 @@ declare module '@tanstack/react-router' {
       path: '/financial'
       fullPath: '/financial'
       preLoaderRoute: typeof privateappFinancialRouteImport
+      parentRoute: typeof privateappLayoutRoute
+    }
+    '/(private)/(app)/franchise': {
+      id: '/(private)/(app)/franchise'
+      path: '/franchise'
+      fullPath: '/franchise'
+      preLoaderRoute: typeof privateappFranchiseRouteImport
       parentRoute: typeof privateappLayoutRoute
     }
     '/(private)/(app)/lives': {
@@ -1309,6 +1328,7 @@ interface privateappLayoutRouteChildren {
   privateappCampaignsRoute: typeof privateappCampaignsRouteWithChildren
   privateappCreatorsRoute: typeof privateappCreatorsRoute
   privateappFinancialRoute: typeof privateappFinancialRoute
+  privateappFranchiseRoute: typeof privateappFranchiseRoute
   privateappLivesRoute: typeof privateappLivesRouteWithChildren
   privateappProjectsRoute: typeof privateappProjectsRouteWithChildren
   privateappRosterRoute: typeof privateappRosterRoute
@@ -1323,6 +1343,7 @@ const privateappLayoutRouteChildren: privateappLayoutRouteChildren = {
   privateappCampaignsRoute: privateappCampaignsRouteWithChildren,
   privateappCreatorsRoute: privateappCreatorsRoute,
   privateappFinancialRoute: privateappFinancialRoute,
+  privateappFranchiseRoute: privateappFranchiseRoute,
   privateappLivesRoute: privateappLivesRouteWithChildren,
   privateappProjectsRoute: privateappProjectsRouteWithChildren,
   privateappRosterRoute: privateappRosterRoute,
