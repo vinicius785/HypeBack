@@ -1,27 +1,19 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 
 import {
   adminToast,
   AdminDialog,
-  AdminEmptyState,
-  AdminErrorState,
-  AdminListSkeleton,
-  AdminSection,
 } from "@/components/admin/platform";
-import { useStopWatching, useSecurityWatchlist, useWatchEmail } from "@/hooks/admin/use-admin-security";
+import { useWatchEmail } from "@/hooks/admin/use-admin-security";
 import { describeAdminError } from "@/lib/admin/admin-errors";
 import type { SecurityWatch } from "@/shared/admin-platform.types";
 
 import {
   DEFAULT_WATCH_DAYS,
-  DEFAULT_WATCH_FILTER,
-  filterWatchlist,
   REASON_MAX,
   REASON_MIN,
   WATCH_DURATIONS,
-  type WatchFilter,
 } from "./security-labels";
-import { WatchTriage, type WatchItem } from "./security-watch-triage";
 
 import "@/styles/admin-security.css";
 
@@ -33,7 +25,7 @@ export function sortWatchlist(list: readonly SecurityWatch[]): SecurityWatch[] {
 }
 
 /** Diálogo "Vigiar e-mail": e-mail e motivo (5 a 500). 409 vira o texto fixo; 400 mostra as mensagens da API. */
-function WatchDialog({ onClose, initial }: { onClose: () => void; initial?: { email: string; reason: string } }) {
+export function WatchDialog({ onClose, initial }: { onClose: () => void; initial?: { email: string; reason: string } }) {
   const reactivating = Boolean(initial);
   const [email, setEmail] = useState(initial?.email ?? "");
   const [reason, setReason] = useState(initial?.reason ?? "");
@@ -147,105 +139,5 @@ function WatchDialog({ onClose, initial }: { onClose: () => void; initial?: { em
         </div>
       ) : null}
     </AdminDialog>
-  );
-}
-
-/**
- * Aba "Vigiados": os cartões de quem está sob vigilância (ativos primeiro). O filtro, a busca e o "Vigiar e-mail" ficam na ilha
- * da tela (`SecurityPage`), que passa o estado pronto: aqui só se mostra a lista e se cuida do cadastro e do "Parar de vigiar".
- */
-export function SecurityWatchlistTab({
-  filter,
-  term,
-  adding,
-  onAddingChange,
-  onClearFilters,
-  onShowAll,
-}: {
-  filter: WatchFilter;
-  term: string;
-  adding: boolean;
-  onAddingChange: (adding: boolean) => void;
-  onClearFilters: () => void;
-  /** Passa o filtro para "Todos" (quando não há nenhum vigiado ativo e só restam os encerrados). */
-  onShowAll: () => void;
-}) {
-  const query = useSecurityWatchlist();
-  const stop = useStopWatching();
-  const [reactivating, setReactivating] = useState<SecurityWatch | null>(null);
-
-  const all = useMemo(() => (query.data ? sortWatchlist(query.data) : []), [query.data]);
-  const list = useMemo(() => filterWatchlist(all, filter, term), [all, filter, term]);
-  const items: WatchItem[] = useMemo(
-    () =>
-      list.map((watch) => ({
-        id: watch.id,
-        label: watch.email,
-        accountName: watch.registered_user ? watch.registered_user.name?.trim() || `Conta #${watch.registered_user.id}` : null,
-        accountId: watch.registered_user?.id ?? null,
-        accountEmail: watch.registered_user?.email ?? null,
-        photo: watch.registered_user?.photo ?? null,
-        reason: watch.reason,
-        active: watch.active,
-        createdAt: watch.created_at,
-        deactivatedAt: watch.deactivated_at,
-        expiresAt: watch.expires_at,
-        lastActivityAt: watch.last_activity_at,
-      })),
-    [list],
-  );
-
-  let body;
-  if (query.isLoading) body = <AdminListSkeleton variant="rows" rows={3} ariaLabel="Carregando vigiados…" />;
-  else if (query.error) body = <AdminErrorState compact error={query.error} onRetry={() => void query.refetch()} retrying={query.isRefetching} />;
-  else if (all.length === 0) {
-    body = <AdminEmptyState compact icon="eye" title="Nenhum e-mail vigiado" description="Use “Vigiar e-mail”, na ilha, e a sentinela avisa quando essa conta abrir sessão." />;
-  } else if (list.length === 0 && filter === DEFAULT_WATCH_FILTER && !term.trim()) {
-    body = (
-      <AdminEmptyState
-        compact
-        icon="eye"
-        title="Nenhum vigiado ativo"
-        description="Todos os e-mails da lista já foram encerrados. O histórico está em “Todos”."
-        action={
-          <button type="button" className="btn out adm-btn-sm" onClick={onShowAll}>
-            Ver todos
-          </button>
-        }
-      />
-    );
-  } else if (list.length === 0) {
-    body = (
-      <AdminEmptyState
-        compact
-        icon="search"
-        title="Nada encontrado"
-        description="Nenhum vigiado combina com o filtro ou a busca."
-        action={
-          <button type="button" className="btn out adm-btn-sm" onClick={onClearFilters}>
-            Limpar filtros
-          </button>
-        }
-      />
-    );
-  } else {
-    body = (
-      <WatchTriage
-        kind="email"
-        items={items}
-        onStop={(id) => stop.mutateAsync(id)}
-        onReactivate={(item) => setReactivating(all.find((watch) => watch.id === item.id) ?? null)}
-      />
-    );
-  }
-
-  return (
-    <>
-      <AdminSection flush title="Quem estamos vigiando" description="Quando uma destas contas abre sessão, a API cria um alerta.">
-        {body}
-      </AdminSection>
-      {adding ? <WatchDialog onClose={() => onAddingChange(false)} /> : null}
-      {reactivating ? <WatchDialog initial={{ email: reactivating.email, reason: reactivating.reason }} onClose={() => setReactivating(null)} /> : null}
-    </>
   );
 }

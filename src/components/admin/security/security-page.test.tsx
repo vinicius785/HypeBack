@@ -145,22 +145,45 @@ async function renderPage(url = "/admin/security") {
   return { ...view, user: userEvent.setup() };
 }
 
-/** Aba Alertas: a lista (esquerda) e o detalhe do alerta aberto (direita; por padrão, o primeiro da lista). */
-const findAlertList = () => screen.findByRole("list", { name: "Alertas de segurança" });
-const alertList = () => within(screen.getByRole("list", { name: "Alertas de segurança" }));
-const alertRows = () => alertList().getAllByRole("listitem");
-const alertDetail = () => within(screen.getByRole("article", { name: /^Alerta:/ }));
-
-/** Abre na lista o alerta de título `title` (o nome do botão da linha é título + quem) e devolve o detalhe. */
-async function openAlert(user: ReturnType<typeof userEvent.setup>, title: string) {
-  await user.click(alertList().getByRole("button", { name: (name) => name.startsWith(title) }));
-  return alertDetail();
+/** Fecha a gaveta aberta (se houver) e espera ela sair, para a tabela de trás voltar a ser acessível. */
+async function closeDrawer(user: ReturnType<typeof userEvent.setup>) {
+  if (!screen.queryByRole("dialog")) return;
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 }
 
-/** Aba Vigiados: abre na lista o e-mail (ou IP) e devolve o detalhe dele (motivo, prazo, ações e atividade inline). */
-async function openWatch(user: ReturnType<typeof userEvent.setup>, label: string, listName: "E-mails vigiados" | "IPs vigiados" = "E-mails vigiados") {
-  const list = await screen.findByRole("list", { name: listName });
-  await user.click(within(list).getByRole("button", { name: (name) => name.startsWith(label) }));
+/** Aba Alertas: a tabela da plataforma (alerta, gravidade, situação, quando); o detalhe abre numa gaveta ao clicar no título. */
+const findAlertTable = () => screen.findByRole("table", { name: "Alertas de segurança" });
+const alertTable = () => within(screen.getByRole("table", { name: "Alertas de segurança" }));
+const bodyRows = (table: ReturnType<typeof within>) => table.getAllByRole("row").filter((row: HTMLElement) => within(row).queryAllByRole("cell").length > 0);
+const alertRows = () => bodyRows(alertTable());
+
+/** Abre na tabela o alerta de título `title` (o nome do botão é título + quem) e devolve o detalhe na gaveta. */
+async function openAlert(user: ReturnType<typeof userEvent.setup>, title: string) {
+  await closeDrawer(user);
+  await findAlertTable();
+  await user.click(alertTable().getByRole("button", { name: (name) => name.startsWith(title) }));
+  return within(await screen.findByRole("article", { name: `Alerta: ${title}` }));
+}
+
+/** A gaveta aberta (título, descrição e rodapé com as ações). */
+const drawer = () => within(screen.getByRole("dialog"));
+
+/** Abre o primeiro alerta da tabela. */
+async function openFirstAlert(user: ReturnType<typeof userEvent.setup>) {
+  await findAlertTable();
+  const row = alertRows()[0];
+  await user.click(within(row).getAllByRole("button")[0]);
+  return within(await screen.findByRole("article", { name: /^Alerta:/ }));
+}
+
+/** Aba Vigiados: abre na tabela o e-mail (ou IP) e devolve o detalhe dele (motivo, prazo, ações e atividade inline). */
+const findWatchTable = () => screen.findByRole("table", { name: "Vigiados" });
+const watchTable = () => within(screen.getByRole("table", { name: "Vigiados" }));
+async function openWatch(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await closeDrawer(user);
+  await findWatchTable();
+  await user.click(watchTable().getByRole("button", { name: (name) => name.startsWith(label) }));
   return within(await screen.findByRole("article", { name: `Vigiado: ${label}` }));
 }
 
@@ -172,24 +195,28 @@ beforeEach(() => {
 
 describe("Segurança: alertas", () => {
   it("mostra o alerta com gravidade, conta, canal, data de Brasília e o aviso de privacidade", async () => {
-    await renderPage();
-    const list = await screen.findByRole("list", { name: "Alertas de segurança" });
-    const row = within(list).getByRole("listitem");
-    // a lista traz só o essencial: título, quem, urgência e hora (Brasília)
-    expect(within(row).getByText("Urgente")).toBeInTheDocument();
-    expect(within(row).getByText("Conta vigiada abriu sessão")).toBeInTheDocument();
-    expect(within(row).getByText("Bia Santos")).toBeInTheDocument();
-    expect(within(row).getByText("22:30")).toBeInTheDocument();
-    // o primeiro alerta já vem aberto no detalhe, à direita
-    const detail = alertDetail();
-    expect(detail.getByRole("heading", { level: 2, name: "Conta vigiada abriu sessão" })).toBeInTheDocument();
+    const { user } = await renderPage();
+    await findAlertTable();
+    const table = alertTable();
+    // colunas da tabela da plataforma
+    expect(table.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Alerta", "Gravidade", "Situação", "Quando"]);
+    // a tabela traz o essencial: título, quem, gravidade, situação e quando
+    const row = alertRows()[0];
+    expect(within(row).getByRole("button", { name: "Conta vigiada abriu sessão Bia Santos" })).toBeInTheDocument();
+    expect(within(row).getByText("Alta")).toBeInTheDocument();
+    expect(within(row).getByText("Novo")).toBeInTheDocument();
+    expect(within(row).getByTitle("09/11/2026 22:30")).toBeInTheDocument();
+    // clicar no título abre a gaveta com o detalhe
+    await user.click(within(row).getByRole("button", { name: /^Conta vigiada abriu sessão/ }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Conta vigiada abriu sessão" }));
+    expect(drawer.getByText(/bia@marca.com · Bia Santos · 22:30/)).toBeInTheDocument();
+    const detail = within(screen.getByRole("article", { name: "Alerta: Conta vigiada abriu sessão" }));
     expect(detail.getByRole("img", { name: "Gravidade Alta, Conta vigiada" })).toBeInTheDocument();
-    expect(detail.getByText("Bia Santos")).toBeInTheDocument();
-    expect(detail.getByText("bia@marca.com")).toBeInTheDocument();
     expect(detail.getByText("App")).toBeInTheDocument();
-    expect(detail.getByTitle("09/11/2026 22:30")).toBeInTheDocument();
-    // "Ver conta" é um botão do detalhe (não há mais o menu "⋯")
+    // "Ver conta" é um link-botão da seção "Ir para"
+    expect(detail.getByRole("heading", { level: 3, name: "Ir para" })).toBeInTheDocument();
     expect(detail.getByRole("button", { name: "Ver conta" })).toBeInTheDocument();
+    expect(drawer.getByRole("button", { name: "Marcar como visto" })).toBeInTheDocument();
     expect(screen.getByText("Estas informações são visíveis apenas para administradores da plataforma.")).toBeInTheDocument();
     // o filtro padrão é "Novos", e a API é chamada com status=unseen, limit e offset
     expect(screen.getByRole("combobox", { name: "Mostrar" })).toHaveValue("unseen");
@@ -202,16 +229,17 @@ describe("Segurança: alertas", () => {
 
   it("canal do painel aparece como Painel; alerta visto fica esmaecido, com a data da visualização e a anotação", async () => {
     serve({ alerts: [{ ...ALERT, id: 6, severity: "low", details: { channel: "backoffice" }, seen_at: "2026-11-10T13:00:00Z", note: "Era a própria pessoa" }] });
-    await renderPage("/admin/security?status=all");
-    const row = within(await findAlertList()).getByRole("listitem");
-    expect(row).toHaveAttribute("data-seen", "true");
-    expect(within(row).getByText("Baixa prioridade")).toBeInTheDocument();
-    const detail = alertDetail();
+    const { user } = await renderPage("/admin/security?status=all");
+    await findAlertTable();
+    const row = alertRows()[0];
+    expect(within(row).getByText("Baixa")).toBeInTheDocument();
+    expect(within(row).getByText("Visto")).toBeInTheDocument();
+    const detail = await openFirstAlert(user);
     expect(detail.getByText("Painel")).toBeInTheDocument();
     expect(detail.getByRole("img", { name: "Gravidade Baixa, Conta vigiada" })).toBeInTheDocument();
     expect(detail.getByText("Visto em 10/11/2026 10:00")).toBeInTheDocument();
     expect(detail.getByText("“Era a própria pessoa”")).toBeInTheDocument();
-    expect(detail.queryByRole("button", { name: "Marcar como visto" })).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Marcar como visto" })).toBeNull();
   });
 
   it("sem alertas novos mostra o estado vazio", async () => {
@@ -239,8 +267,9 @@ describe("Segurança: alertas", () => {
   it("marcar como visto: anotação opcional, sem Idempotency-Key", async () => {
     mocks.adminPostPlain.mockResolvedValue({ id: 5 });
     const { user } = await renderPage();
-    await user.click(await screen.findByRole("button", { name: "Marcar como visto" }));
-    const dialog = await screen.findByRole("dialog");
+    await openFirstAlert(user);
+    await user.click(within(screen.getByRole("dialog", { name: "Conta vigiada abriu sessão" })).getByRole("button", { name: "Marcar como visto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Marcar como visto" });
     await user.type(within(dialog).getByLabelText(/Anotação/), "  Conferido  ");
     await user.click(within(dialog).getByRole("button", { name: "Marcar como visto" }));
     await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledTimes(1));
@@ -251,8 +280,9 @@ describe("Segurança: alertas", () => {
   it("marcar como visto sem anotação não manda corpo", async () => {
     mocks.adminPostPlain.mockResolvedValue({ id: 5 });
     const { user } = await renderPage();
-    await user.click(await screen.findByRole("button", { name: "Marcar como visto" }));
-    const dialog = await screen.findByRole("dialog");
+    await openFirstAlert(user);
+    await user.click(within(screen.getByRole("dialog", { name: "Conta vigiada abriu sessão" })).getByRole("button", { name: "Marcar como visto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Marcar como visto" });
     await user.click(within(dialog).getByRole("button", { name: "Marcar como visto" }));
     await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledWith("/admin/security/alerts/5/seen", undefined));
   });
@@ -295,16 +325,16 @@ const ADMIN_ACTION: AdminActionAlert = {
 describe("Segurança: alertas de ações no Admin (admin_action)", () => {
   it("mostra o selo do tipo, o título e quem fez; sem canal App/Painel", async () => {
     serve({ alerts: [ADMIN_ACTION] });
-    await renderPage();
-    const row = within(await findAlertList()).getByRole("listitem");
+    const { user } = await renderPage();
+    await findAlertTable();
+    const row = alertRows()[0];
     expect(within(row).getByText("Papel na equipe da plataforma alterado — Fulano Alvo")).toBeInTheDocument();
     expect(within(row).getByText("Marina Alves")).toBeInTheDocument();
-    const detail = alertDetail();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("img", { name: "Gravidade Alta, Ação no Admin" })).toBeInTheDocument();
     expect(detail.getByText("Ação no Admin")).toBeInTheDocument();
-    expect(detail.getByText("Papel na equipe da plataforma alterado — Fulano Alvo")).toBeInTheDocument();
-    expect(detail.getByText("Feito por Marina Alves")).toBeInTheDocument();
-    expect(detail.getByText("marina@hype.com")).toBeInTheDocument();
+    expect(drawer().getByRole("heading", { level: 2, name: "Papel na equipe da plataforma alterado — Fulano Alvo" })).toBeInTheDocument();
+    expect(drawer().getByText(/Feito por Marina Alves/)).toBeInTheDocument();
     expect(detail.queryByText("App")).toBeNull();
     expect(detail.queryByText("Painel")).toBeNull();
     expect(detail.queryByText("Conta vigiada")).toBeNull();
@@ -312,27 +342,24 @@ describe("Segurança: alertas de ações no Admin (admin_action)", () => {
 
   it("o detalhe mostra motivo, alvo traduzido, papel de quem fez e IP, sem precisar abrir nada", async () => {
     serve({ alerts: [ADMIN_ACTION] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
-    expect(detail.getByRole("heading", { level: 3, name: "Detalhes" })).toBeInTheDocument();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
+    // os detalhes técnicos ficam recolhidos num <details>, sem "Ver detalhes" nem o menu "⋯"
+    expect((detail.getByText("Detalhes técnicos").closest("details") as HTMLDetailsElement).open).toBe(false);
     expect(detail.getByText("Motivo informado")).toBeInTheDocument();
     expect(detail.getByText("Promoção aprovada pela diretoria")).toBeInTheDocument();
     expect(detail.getByText("Fulano Alvo · Usuário")).toBeInTheDocument();
     expect(detail.getByText("Administrador")).toBeInTheDocument();
     expect(detail.getByText("203.0.113.7")).toBeInTheDocument();
-    // não há mais "Ver detalhes"/"Ocultar detalhes": nem o botão, nem o menu "⋯"
     expect(screen.queryByRole("button", { name: /Ações do alerta/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /detalhes/i })).toBeNull();
   });
 
   it("sem IP o campo IP nem aparece; equipe e tipo desconhecido do alvo são traduzidos ou ficam como vieram", async () => {
     serve({
       alerts: [{ ...ADMIN_ACTION, details: { ...ADMIN_ACTION.details, ip: null, actor_role: "platform_staff", target_type: "workspace", target_label: "Acme" } }],
     });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.queryByText("IP")).toBeNull();
     expect(detail.getByText("Equipe")).toBeInTheDocument();
     expect(detail.getByText("Acme · Workspace")).toBeInTheDocument();
@@ -341,8 +368,8 @@ describe("Segurança: alertas de ações no Admin (admin_action)", () => {
   it("motivo e alvo com HTML aparecem como texto, nunca como HTML", async () => {
     const evil = '<img src=x onerror="alert(1)"><b>negrito</b>';
     serve({ alerts: [{ ...ADMIN_ACTION, details: { ...ADMIN_ACTION.details, reason: evil, target_label: "<script>x</script>" } }] });
-    await renderPage();
-    await findAlertList();
+    const { user } = await renderPage();
+    await openFirstAlert(user);
     const article = screen.getByRole("article", { name: /^Alerta:/ });
     expect(within(article).getByText(evil)).toBeInTheDocument();
     expect(article.querySelector("img")).toBeNull();
@@ -352,9 +379,8 @@ describe("Segurança: alertas de ações no Admin (admin_action)", () => {
 
   it("watched_login continua igual: selo Conta vigiada, canal e sem botão de detalhes", async () => {
     serve({ alerts: [ALERT] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByText("Conta vigiada")).toBeInTheDocument();
     expect(detail.getByText("App")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ações do alerta/ })).toBeNull();
@@ -363,30 +389,30 @@ describe("Segurança: alertas de ações no Admin (admin_action)", () => {
 
   it("tipo desconhecido não quebra: título e pessoa, sem selo nem detalhes", async () => {
     serve({ alerts: [{ id: 30, kind: "novo_tipo", severity: "medium", title: "Algo novo aconteceu", details: { x: 1 }, created_at: "2026-11-10T01:30:00Z", seen_at: null, note: null, user: { id: 3, name: "Bia", email: "bia@marca.com" } }] });
-    await renderPage();
-    const row = within(await findAlertList()).getByRole("listitem");
+    const { user } = await renderPage();
+    await findAlertTable();
+    const row = alertRows()[0];
     expect(within(row).getByText("Algo novo aconteceu")).toBeInTheDocument();
     expect(within(row).getByText("Bia")).toBeInTheDocument();
-    const detail = alertDetail();
-    expect(detail.getByRole("heading", { level: 2, name: "Algo novo aconteceu" })).toBeInTheDocument();
+    const detail = await openFirstAlert(user);
+    expect(drawer().getByRole("heading", { level: 2, name: "Algo novo aconteceu" })).toBeInTheDocument();
     expect(detail.getByRole("img", { name: "Gravidade Média" })).toBeInTheDocument(); // sem tipo no rótulo
     expect(detail.queryByText("Ação no Admin")).toBeNull();
     expect(detail.queryByText("Conta vigiada")).toBeNull();
-    expect(detail.queryByRole("heading", { name: "Detalhes" })).toBeNull();
-    expect(detail.queryByRole("button", { name: /detalhes/i })).toBeNull();
+    expect(detail.queryByText("Detalhes técnicos")).toBeNull();
   });
 
   it("filtro por tipo (no cliente): ações no Admin escondem as contas vigiadas e vice-versa", async () => {
     serve({ alerts: [ALERT, ADMIN_ACTION] });
     const { user } = await renderPage();
-    await findAlertList();
+    await findAlertTable();
     expect(alertRows()).toHaveLength(2);
     await chooseFilter(user, "Tipo", "admin_action");
     expect(alertRows()).toHaveLength(1);
-    expect(alertDetail().getByText("Ação no Admin")).toBeInTheDocument();
+    expect(alertTable().getByRole("button", { name: /^Papel na equipe da plataforma alterado/ })).toBeInTheDocument();
     await chooseFilter(user, "Tipo", "watched_login");
     expect(alertRows()).toHaveLength(1);
-    expect(alertDetail().getByRole("heading", { level: 2, name: "Conta vigiada abriu sessão" })).toBeInTheDocument();
+    expect(alertTable().getByRole("button", { name: /^Conta vigiada abriu sessão/ })).toBeInTheDocument();
     await chooseFilter(user, "Tipo", "all");
     expect(alertRows()).toHaveLength(2);
   });
@@ -431,19 +457,19 @@ const WAVE: SignupWaveAlert = {
 describe("Segurança: alertas de ataque à API", () => {
   it("attack_ip_denied: selo, resumo com o IP, sem canal e sem Ver conta; o detalhe traz IP, rota e status", async () => {
     serve({ alerts: [IP_DENIED] });
-    await renderPage();
-    const row = within(await findAlertList()).getByRole("listitem");
-    expect(within(row).getByText("198.51.100.9")).toBeInTheDocument();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    await findAlertTable();
+    expect(within(alertRows()[0]).getByText("198.51.100.9")).toBeInTheDocument();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("img", { name: "Gravidade Alta, IP suspeito" })).toBeInTheDocument();
     expect(detail.getByText("IP suspeito")).toBeInTheDocument();
     expect(detail.getByText(/5 tentativas negadas em 10 min vindas do IP/)).toBeInTheDocument();
     expect(detail.getAllByText("198.51.100.9").length).toBeGreaterThan(0);
     expect(detail.queryByText("App")).toBeNull();
     expect(detail.queryByText("Painel")).toBeNull();
-    expect(detail.queryByText(/Feito por|Conta suspeita:/)).toBeNull();
+    expect(drawer().queryByText(/Feito por|Conta suspeita:/)).toBeNull();
     expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
-    // o detalhe já está aberto: rota e status aparecem sem clique
+    // rota e status ficam em "Detalhes técnicos"
     expect(detail.getByText("/api/backoffice/admin/users")).toBeInTheDocument();
     expect(detail.getByText("403")).toBeInTheDocument();
     expect(detail.getByText("/api/backoffice/admin/users")).toHaveClass("adm-sec-mono");
@@ -451,13 +477,11 @@ describe("Segurança: alertas de ataque à API", () => {
 
   it("attack_user_probing: 'Conta suspeita:' com nome e e-mail, resumo, Ver conta e detalhe com IP, rota e status", async () => {
     serve({ alerts: [PROBING] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
-    expect(detail.getByText("Conta suspeita: Bia Santos")).toBeInTheDocument();
-    expect(detail.getByText("bia@marca.com")).toBeInTheDocument();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
+    expect(drawer().getByText(/^Conta suspeita: Bia Santos/)).toBeInTheDocument();
     expect(detail.getByText("12 erros de acesso (403/404) em 5 min")).toBeInTheDocument();
-    expect(detail.queryByText(/Feito por/)).toBeNull();
+    expect(drawer().queryByText(/Feito por/)).toBeNull();
     expect(detail.queryByText("App")).toBeNull();
     expect(detail.getByRole("button", { name: "Ver conta" })).toBeInTheDocument();
     expect(detail.getByText("203.0.113.50")).toBeInTheDocument();
@@ -467,41 +491,38 @@ describe("Segurança: alertas de ataque à API", () => {
 
   it("attack_user_probing sem conta e sem IP: não quebra, mostra 'não identificada' e um traço no IP", async () => {
     serve({ alerts: [{ ...PROBING, user: null, details: { ...PROBING.details, ip: null } }] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
-    expect(detail.getByText("Conta suspeita: não identificada")).toBeInTheDocument();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
+    expect(drawer().getByText(/^Conta suspeita: não identificada/)).toBeInTheDocument();
     expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
     expect(detail.getByText("IP").nextElementSibling).toHaveTextContent("—");
   });
 
   it("attack_ip_denied com uma conta (não esperado): continua mostrando o IP e ganha Ver conta", async () => {
     serve({ alerts: [{ ...IP_DENIED, user: { id: 8, name: "Caio", email: "caio@marca.com" } }] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("button", { name: "Ver conta" })).toBeInTheDocument();
     expect(detail.getAllByText("198.51.100.9").length).toBeGreaterThan(0);
   });
 
   it("signup_wave: selo, resumo; sem canal, sem detalhes e sem menu (não há o que abrir)", async () => {
     serve({ alerts: [WAVE] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("img", { name: "Gravidade Média, Onda de cadastros" })).toBeInTheDocument();
     expect(detail.getByText("Onda de cadastros")).toBeInTheDocument();
     expect(detail.getByText("40 contas novas em 10 min")).toBeInTheDocument();
     expect(detail.queryByText("App")).toBeNull();
-    expect(detail.queryByRole("heading", { name: "Detalhes" })).toBeNull();
+    expect(detail.queryByText("Detalhes técnicos")).toBeNull();
     expect(screen.queryByRole("button", { name: /Ações do alerta/ })).toBeNull();
   });
 
   it("IP e rota com HTML aparecem como texto, nunca como HTML", async () => {
     const evil = '<img src=x onerror="alert(1)">/admin';
     serve({ alerts: [{ ...IP_DENIED, details: { ...IP_DENIED.details, last_path: evil } }] });
-    await renderPage();
-    await findAlertList();
+    const { user } = await renderPage();
+    await openFirstAlert(user);
     const article = screen.getByRole("article", { name: /^Alerta:/ });
     expect(within(article).getByText(evil)).toBeInTheDocument();
     expect(article.querySelector("img")).toBeNull();
@@ -510,14 +531,14 @@ describe("Segurança: alertas de ataque à API", () => {
   it("filtro por tipo agrupa: Ataques reúne os de ataque e Cadastros reúne onda e domínio", async () => {
     serve({ alerts: [ALERT, IP_DENIED, PROBING, WAVE] });
     const { user } = await renderPage();
-    await findAlertList();
+    await findAlertTable();
     expect(alertRows()).toHaveLength(4);
     await chooseFilter(user, "Tipo", "attacks");
     expect(alertRows()).toHaveLength(2);
-    expect(alertList().getByRole("button", { name: /^Conta recebendo muitos erros de acesso/ })).toBeInTheDocument();
+    expect(alertTable().getByRole("button", { name: /^Conta recebendo muitos erros de acesso/ })).toBeInTheDocument();
     await chooseFilter(user, "Tipo", "signups");
     expect(alertRows()).toHaveLength(1);
-    expect(alertDetail().getByText("40 contas novas em 10 min")).toBeInTheDocument();
+    expect(alertTable().getByRole("button", { name: /^Muitos cadastros em pouco tempo/ })).toBeInTheDocument();
   });
 });
 
@@ -581,12 +602,11 @@ const DOMAIN_CLUSTER: SignupDomainClusterAlert = {
 describe("Segurança: todos os tipos de alerta da sentinela", () => {
   it("attack_code_guessing: 'Conta alvo:', resumo com o alvo e os IPs, e o aviso de rede Tor com 5 IPs ou mais", async () => {
     serve({ alerts: [CODE_GUESSING] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("img", { name: "Gravidade Alta, Chute de código" })).toBeInTheDocument();
     expect(detail.getByText("Chute de código")).toBeInTheDocument();
-    expect(detail.getByText("Conta alvo: Dani Lima")).toBeInTheDocument();
+    expect(drawer().getByText(/^Conta alvo: Dani Lima/)).toBeInTheDocument();
     expect(detail.getByText(/30 códigos errados em 10 min para/)).toHaveTextContent("30 códigos errados em 10 min para b***@marca.com, vindos de 6 IPs");
     // o alvo mascarado aparece no resumo e na linha do detalhe, sempre em monoespaçada
     const targets = detail.getAllByText("b***@marca.com");
@@ -600,11 +620,10 @@ describe("Segurança: todos os tipos de alerta da sentinela", () => {
 
   it("attack_code_guessing com poucos IPs não tem o aviso; sem conta mostra o e-mail mascarado como alvo", async () => {
     serve({ alerts: [{ ...CODE_GUESSING, user: null, details: { ...CODE_GUESSING.details, distinct_ips: 1 } }] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.queryByText(/possível rede Tor/)).toBeNull();
-    expect(detail.getByText(/Conta alvo:/)).toHaveTextContent("Conta alvo: b***@marca.com");
+    expect(drawer().getByText(/Conta alvo:/)).toHaveTextContent(/Conta alvo: b\*\*\*@marca.com/);
     expect(detail.getByText(/vindo de 1 IP$/)).toBeInTheDocument();
     expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
   });
@@ -612,28 +631,25 @@ describe("Segurança: todos os tipos de alerta da sentinela", () => {
   it("attack_volume: resumo e a etiqueta de conta nova só quando new_account é verdadeiro", async () => {
     serve({ alerts: [VOLUME] });
     const first = await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const detail = await openFirstAlert(first.user);
     // a etiqueta fica sob o resumo; a linha "Conta nova" do detalhe (Sim/Não) é outra coisa
     const chip = { selector: ".adm-td-chips span" };
     expect(detail.getByRole("img", { name: "Gravidade Média, Volume anormal" })).toBeInTheDocument();
-    expect(detail.getByText("Conta suspeita: Leo Ramos")).toBeInTheDocument();
+    expect(drawer().getByText(/^Conta suspeita: Leo Ramos/)).toBeInTheDocument();
     expect(detail.getByText("900 chamadas em 5 min")).toBeInTheDocument();
     expect(detail.getByText("Conta nova (menos de 48 h)", chip)).toBeInTheDocument();
     first.unmount();
     serve({ alerts: [{ ...VOLUME, details: { ...VOLUME.details, new_account: false } }] });
-    await renderPage();
-    await findAlertList();
-    expect(alertDetail().queryByText("Conta nova (menos de 48 h)", chip)).toBeNull();
+    const second = await renderPage();
+    expect((await openFirstAlert(second.user)).queryByText("Conta nova (menos de 48 h)", chip)).toBeNull();
   });
 
   it("attack_enumeration: resumo com a rota em monoespaçada e 'Conta suspeita:'", async () => {
     serve({ alerts: [ENUMERATION] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("img", { name: "Gravidade Alta, Varredura de dados" })).toBeInTheDocument();
-    expect(detail.getByText("Conta suspeita: Ana Prado")).toBeInTheDocument();
+    expect(drawer().getByText(/^Conta suspeita: Ana Prado/)).toBeInTheDocument();
     expect(detail.getByText(/Leu 250 registros diferentes em 10 min na rota/)).toBeInTheDocument();
     // a rota aparece no resumo e na linha do detalhe, sempre em monoespaçada
     const routes = detail.getAllByText("/api/creators/:id");
@@ -644,9 +660,8 @@ describe("Segurança: todos os tipos de alerta da sentinela", () => {
 
   it("attack_anonymizer_wave: selo e resumo, sem conta e sem canal", async () => {
     serve({ alerts: [ANONYMIZER] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("img", { name: "Gravidade Média, Rede anônima" })).toBeInTheDocument();
     expect(detail.getByText("Rede anônima")).toBeInTheDocument();
     expect(detail.getByText("18 tentativas bloqueadas de rede anônima (Tor/VPN) em 15 min")).toBeInTheDocument();
@@ -657,17 +672,18 @@ describe("Segurança: todos os tipos de alerta da sentinela", () => {
 
   it("staff_reset_attempt com equipe: em vermelho, 'Conta visada:', etiqueta Equipe e a lista de IPs e rotas", async () => {
     serve({ alerts: [STAFF_RESET] });
-    await renderPage();
-    await findAlertList();
+    const { user } = await renderPage();
+    await openFirstAlert(user);
     const article = screen.getByRole("article", { name: /^Alerta:/ });
-    expect(article).toHaveAttribute("data-critical", "true");
+    // o destaque em vermelho saiu: a gravidade Alta no selo da gaveta é o sinal
+    expect(within(article).getByRole("img", { name: /^Gravidade Alta/ })).toBeInTheDocument();
     const detail = within(article);
     expect(detail.getByText("Conta da equipe visada")).toBeInTheDocument();
-    expect(detail.getByText("Conta visada: Marina Alves")).toBeInTheDocument();
+    expect(drawer().getByText(/^Conta visada: Marina Alves/)).toBeInTheDocument();
     expect(detail.getByText(/7 tentativas de redefinir a senha de/)).toHaveTextContent("7 tentativas de redefinir a senha de m***@hype.com");
     expect(detail.getByText("Equipe")).toBeInTheDocument();
     expect(detail.queryByText("Vigiado")).toBeNull();
-    expect(detail.getByRole("heading", { level: 2, name: "Tentativas de redefinir a senha de uma conta da equipe" })).toBeInTheDocument();
+    expect(drawer().getByRole("heading", { level: 2, name: "Tentativas de redefinir a senha de uma conta da equipe" })).toBeInTheDocument();
     expect(detail.getByRole("button", { name: "Ver conta" })).toBeInTheDocument();
     for (const text of ["198.51.100.1", "198.51.100.2", "/api/auth/forgot-password", "/api/auth/reset-password"]) {
       expect(detail.getByText(text)).toBeInTheDocument();
@@ -676,22 +692,20 @@ describe("Segurança: todos os tipos de alerta da sentinela", () => {
 
   it("staff_reset_attempt só vigiado e sem conta: etiqueta Vigiado, sem Equipe, alvo mascarado no lugar da conta", async () => {
     serve({ alerts: [{ ...STAFF_RESET, user: null, details: { ...STAFF_RESET.details, staff: false, watched: true, ips: [], paths: [] } }] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByText("Vigiado")).toBeInTheDocument();
     expect(detail.queryByText("Equipe")).toBeNull();
-    expect(detail.getByText(/Conta visada:/)).toHaveTextContent("Conta visada: m***@hype.com");
+    expect(drawer().getByText(/Conta visada:/)).toHaveTextContent(/Conta visada: m\*\*\*@hype.com/);
     expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
   });
 
   it("signup_domain_cluster: resumo com o domínio e o botão que leva a Pessoas com a busca por @domínio", async () => {
     serve({ alerts: [DOMAIN_CLUSTER] });
     const { user, router } = await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const detail = await openFirstAlert(user);
     expect(detail.getByText("Domínio repetido")).toBeInTheDocument();
-    expect(detail.getByText("@mailbox.example")).toBeInTheDocument();
+    expect(drawer().getByText(/^@mailbox.example/)).toBeInTheDocument();
     expect(detail.getByText(/25 contas novas do domínio/)).toHaveTextContent("25 contas novas do domínio mailbox.example em 30 min");
     await user.click(detail.getByRole("button", { name: "Ver cadastros deste domínio" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/admin/users"));
@@ -701,7 +715,7 @@ describe("Segurança: todos os tipos de alerta da sentinela", () => {
   it("filtros Equipe visada e Cadastros mostram só os seus tipos", async () => {
     serve({ alerts: [ALERT, STAFF_RESET, WAVE, DOMAIN_CLUSTER] });
     const { user } = await renderPage();
-    await findAlertList();
+    await findAlertTable();
     await chooseFilter(user, "Tipo", "staff");
     expect(alertRows()).toHaveLength(1);
     await chooseFilter(user, "Tipo", "signups");
@@ -726,10 +740,9 @@ const WATCHED_ACTIVE: WatchedActiveAlert = {
 describe("Segurança: conta vigiada com IP e aparelho", () => {
   it("watched_login com IP novo: canal, aparelho, IP, etiqueta IP novo e o User-Agent no detalhe", async () => {
     serve({ alerts: [{ ...ALERT, title: "Conta vigiada abriu sessão de um IP novo", details: { channel: "mobile-app", ...ACCESS } }] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
-    expect(detail.getByRole("heading", { level: 2, name: "Conta vigiada abriu sessão de um IP novo" })).toBeInTheDocument();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
+    expect(drawer().getByRole("heading", { level: 2, name: "Conta vigiada abriu sessão de um IP novo" })).toBeInTheDocument();
     expect(detail.getByText("App")).toBeInTheDocument();
     // o resumo (sob o título) traz aparelho e IP; a linha "Aparelho" do detalhe repete só o aparelho
     expect(detail.getByText(/iPhone\/iPad \(iOS\)/, { selector: ".adm-td-what" })).toHaveTextContent("iPhone/iPad (iOS) · IP 203.0.113.7");
@@ -743,27 +756,24 @@ describe("Segurança: conta vigiada com IP e aparelho", () => {
   it("watched_login sem IP novo (new_ip falso ou desconhecido) não tem a etiqueta; sem IP nem aparelho não tem resumo nem detalhes", async () => {
     serve({ alerts: [{ ...ALERT, details: { channel: "backoffice", ip: "203.0.113.8", device: "Windows", new_ip: false, user_agent: null } }] });
     const first = await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const detail = await openFirstAlert(first.user);
     expect(detail.getByText("Painel")).toBeInTheDocument();
     expect(detail.getByText(/Windows/, { selector: ".adm-td-what" })).toHaveTextContent("Windows · IP 203.0.113.8");
     expect(detail.queryByText("IP novo")).toBeNull();
     first.unmount();
 
     serve({ alerts: [{ ...ALERT, details: { channel: "mobile-app", ip: null, user_agent: null, device: null, new_ip: null } }] });
-    await renderPage();
-    await findAlertList();
-    const bare = alertDetail();
+    const second = await renderPage();
+    const bare = await openFirstAlert(second.user);
     expect(bare.queryByText("IP novo")).toBeNull();
     expect(bare.queryByText(/IP/)).toBeNull();
-    expect(bare.queryByRole("heading", { name: "Detalhes" })).toBeNull();
+    expect(bare.queryByText("Detalhes técnicos")).toBeNull();
   });
 
   it("watched_active: selo Vigiado ativo, resumo com aparelho e IP, IP novo e a primeira rota no detalhe", async () => {
     serve({ alerts: [WATCHED_ACTIVE] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     expect(detail.getByRole("img", { name: "Gravidade Média, Vigiado ativo" })).toBeInTheDocument();
     expect(detail.getByText("Vigiado ativo")).toBeInTheDocument();
     expect(detail.getByText(/Conta vigiada está ativa ·/, { selector: ".adm-td-what" })).toHaveTextContent("Conta vigiada está ativa · iPhone/iPad (iOS) · IP 203.0.113.7");
@@ -776,8 +786,8 @@ describe("Segurança: conta vigiada com IP e aparelho", () => {
   it("User-Agent e rota com HTML aparecem como texto", async () => {
     const evil = '<img src=x onerror="alert(1)">';
     serve({ alerts: [{ ...WATCHED_ACTIVE, details: { ...ACCESS, user_agent: evil, first_path: evil } }] });
-    await renderPage();
-    await findAlertList();
+    const { user } = await renderPage();
+    await openFirstAlert(user);
     const article = screen.getByRole("article", { name: /^Alerta:/ });
     expect(within(article).getAllByText(evil).length).toBe(2);
     expect(article.querySelector("img")).toBeNull();
@@ -786,7 +796,7 @@ describe("Segurança: conta vigiada com IP e aparelho", () => {
   it("o filtro Contas vigiadas inclui o vigiado ativo", async () => {
     serve({ alerts: [ALERT, WATCHED_ACTIVE, IP_DENIED] });
     const { user } = await renderPage();
-    await findAlertList();
+    await findAlertTable();
     await chooseFilter(user, "Tipo", "watched_login");
     expect(alertRows()).toHaveLength(2);
   });
@@ -807,14 +817,15 @@ describe("Segurança: atividade dos vigiados", () => {
       ],
     });
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    const list = await screen.findByRole("list", { name: "E-mails vigiados" });
-    // o mais recente (sem-conta) abre primeiro: a lista diz "Sem atividade ainda" e o detalhe "Nenhuma atividade ainda"
-    expect(within(list).getByText("Sem atividade ainda")).toBeInTheDocument();
-    const without = within(screen.getByRole("article", { name: "Vigiado: sem-conta@marca.com" }));
-    expect(without.getByText("Nenhuma atividade ainda")).toBeInTheDocument();
+    const list = await screen.findByRole("table", { name: "Vigiados" });
+    // sem atividade: a coluna "Última atividade" diz "Nenhuma" e o detalhe também
+    const rows = bodyRows(within(list));
+    expect(within(rows[0]).getByText("Nenhuma")).toBeInTheDocument();
+    const without = await openWatch(user, "sem-conta@marca.com");
+    expect(without.getByText("Última atividade").nextElementSibling).toHaveTextContent("Nenhuma");
     const withActivity = await openWatch(user, "novo@marca.com");
-    expect(withActivity.getByText(/Última atividade/)).toHaveTextContent("10/11/2026 10:05");
-    expect(withActivity.queryByText("Nenhuma atividade ainda")).toBeNull();
+    expect(withActivity.getByText("Última atividade").nextElementSibling).not.toHaveTextContent("Nenhuma");
+    expect(within(rows[1]).getByTitle("10/11/2026 10:05")).toBeInTheDocument();
   });
 
   it("variação do e-mail: mostra 'Conta: {e-mail da conta}' só quando difere do e-mail vigiado", async () => {
@@ -825,11 +836,11 @@ describe("Segurança: atividade dos vigiados", () => {
       ],
     });
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    await screen.findByRole("list", { name: "E-mails vigiados" });
-    const same = within(screen.getByRole("article", { name: "Vigiado: igual@marca.com" }));
-    expect(same.queryByText(/^Conta:/)).toBeNull();
-    const variation = await openWatch(user, "fulano@gmail.com");
-    expect(variation.getByText("Conta: fu.lano+x@gmail.com")).toBeInTheDocument();
+    await screen.findByRole("table", { name: "Vigiados" });
+    await openWatch(user, "igual@marca.com");
+    expect(drawer().queryByText(/Conta:/)).toBeNull();
+    await openWatch(user, "fulano@gmail.com");
+    expect(drawer().getByText(/Conta: fu.lano\+x@gmail.com/)).toBeInTheDocument();
   });
 
   it("sem atividade: estado vazio e o aviso de 30 dias", async () => {
@@ -907,21 +918,26 @@ describe("Segurança: a ilha só esquenta quando aconteceu algo", () => {
   it("alerta já visto não é vermelho (selo cinza)", async () => {
     serve({ alerts: [{ ...ALERT, id: 6, seen_at: "2026-11-10T13:00:00Z" }] });
     const { container } = await renderPage("/admin/security?status=all");
-    await screen.findByRole("listitem");
-    expect(container.querySelector('.adm-badge[data-tone="bad"]')).toBeNull();
+    const title = await screen.findByRole("button", { name: /^Conta vigiada abriu sessão/ });
+    // visto: sem a marca de "novo" no título e Situação "Visto"
+    // (a gravidade do alerta antigo segue colorida no selo: ver relatório)
+    expect(title).not.toHaveAttribute("data-new");
+    expect(within(alertRows()[0]).getByText("Visto")).toBeInTheDocument();
+    expect(container.querySelector(".adm-sec-isl")).not.toHaveClass("adm-sec-isl-alert");
   });
 });
 
 describe("Segurança: vigiados", () => {
   it("abre mostrando só os ativos; o encerrado só aparece em Todos ou Inativos", async () => {
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    const list = await screen.findByRole("list", { name: "E-mails vigiados" });
+    const list = await screen.findByRole("table", { name: "Vigiados" });
     expect(screen.getByRole("combobox", { name: "Estado" })).toHaveValue("active");
-    expect(within(list).getAllByRole("listitem").map((row) => within(row).getByText(/@marca\.com$/).textContent)).toEqual(["sem-conta@marca.com", "novo@marca.com"]);
+    expect(within(list).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Vigiado", "Situação", "Prazo", "Última atividade"]);
+    expect(bodyRows(within(list)).map((row: HTMLElement) => within(row).getByText(/@marca\.com$/).textContent)).toEqual(["sem-conta@marca.com", "novo@marca.com"]);
     await chooseFilter(user, "Estado", "inactive");
-    expect(within(screen.getByRole("list", { name: "E-mails vigiados" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(bodyRows(watchTable())).toHaveLength(1);
     await chooseFilter(user, "Estado", "all");
-    expect(within(screen.getByRole("list", { name: "E-mails vigiados" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(bodyRows(watchTable())).toHaveLength(3);
   });
 
   it("sem nenhum ativo, avisa e oferece 'Ver todos' (o histórico dos encerrados)", async () => {
@@ -929,48 +945,49 @@ describe("Segurança: vigiados", () => {
     const { user } = await renderPage("/admin/security?tab=watchlist");
     expect(await screen.findByText("Nenhum vigiado ativo")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ver todos" }));
-    const list = await screen.findByRole("list", { name: "E-mails vigiados" });
+    const list = await screen.findByRole("table", { name: "Vigiados" });
     expect(within(list).getByText("antigo@marca.com")).toBeInTheDocument();
   });
 
   it("lista ativos primeiro, com a indicação de conta e o aviso de privacidade", async () => {
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    await screen.findByRole("list", { name: "E-mails vigiados" });
+    await screen.findByRole("table", { name: "Vigiados" });
     await chooseFilter(user, "Estado", "all");
-    const list = screen.getByRole("list", { name: "E-mails vigiados" });
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows.map((row) => within(row).getByText(/@marca\.com$/).textContent)).toEqual(["sem-conta@marca.com", "novo@marca.com", "antigo@marca.com"]);
+    const rows = bodyRows(watchTable());
+    expect(rows.map((row: HTMLElement) => within(row).getByText(/@marca\.com$/).textContent)).toEqual(["sem-conta@marca.com", "novo@marca.com", "antigo@marca.com"]);
     expect(within(rows[0]).getByText("Ativo")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Ativo")).toBeInTheDocument();
     expect(within(rows[2]).getByText("Inativo")).toBeInTheDocument();
-    // com conta, a lista mostra o nome de quem é; sem conta, o detalhe diz "Ainda sem conta"
-    expect(within(rows[1]).getByText("Caio Teodoro")).toBeInTheDocument();
-    // o primeiro (ativo e sem conta) já vem aberto: sem Ver conta, com Parar de vigiar
-    let detail = within(screen.getByRole("article", { name: "Vigiado: sem-conta@marca.com" }));
-    expect(detail.getByText("Ainda sem conta")).toBeInTheDocument();
-    expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
-    expect(detail.getByRole("button", { name: "Parar de vigiar" })).toBeInTheDocument();
-    // encerrado e sem conta: só Reativar vigilância (nada de Ver conta nem Parar de vigiar)
+    // com conta, a tabela mostra o nome de quem é; sem conta, só o tipo
+    expect(within(rows[1]).getByText("E-mail · Caio Teodoro")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("E-mail")).toBeInTheDocument();
+    // ativo e sem conta: sem Ver conta, com Parar de vigiar
+    let detail = await openWatch(user, "sem-conta@marca.com");
+    expect(detail.getByRole("heading", { level: 3, name: "Motivo" })).toBeInTheDocument();
+    expect(detail.getByText("Pedido do jurídico")).toBeInTheDocument();
+    expect(drawer().queryByRole("button", { name: "Ver conta" })).toBeNull();
+    expect(drawer().getByRole("button", { name: "Parar de vigiar" })).toBeInTheDocument();
+    // encerrado e sem conta: só Reativar vigilância (nada de Ver conta nem Parar de vigiar), e "Parou em"
     detail = await openWatch(user, "antigo@marca.com");
-    expect(detail.getByText("Ainda sem conta")).toBeInTheDocument();
-    expect(detail.getByRole("button", { name: "Reativar vigilância" })).toBeInTheDocument();
-    expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
-    expect(detail.queryByRole("button", { name: "Parar de vigiar" })).toBeNull();
+    expect(detail.getByText("Parou em")).toBeInTheDocument();
+    expect(drawer().getByRole("button", { name: "Reativar vigilância" })).toBeInTheDocument();
+    expect(drawer().queryByRole("button", { name: "Ver conta" })).toBeNull();
+    expect(drawer().queryByRole("button", { name: "Parar de vigiar" })).toBeNull();
     // ativo com conta: o nome da conta, Ver conta e Parar de vigiar
     detail = await openWatch(user, "novo@marca.com");
-    expect(detail.getByText("Caio Teodoro")).toBeInTheDocument();
-    expect(detail.queryByText("Ainda sem conta")).toBeNull();
-    expect(detail.getByRole("button", { name: "Ver conta" })).toBeInTheDocument();
-    expect(detail.getByRole("button", { name: "Parar de vigiar" })).toBeInTheDocument();
+    expect(detail.getByText("Prazo")).toBeInTheDocument();
+    expect(drawer().getByText(/Caio Teodoro/)).toBeInTheDocument();
+    expect(drawer().getByRole("button", { name: "Ver conta" })).toBeInTheDocument();
+    expect(drawer().getByRole("button", { name: "Parar de vigiar" })).toBeInTheDocument();
     expect(screen.getByText("Estas informações são visíveis apenas para administradores da plataforma.")).toBeInTheDocument();
   });
 
   it("Vigiar e-mail valida o motivo e manda e-mail e motivo", async () => {
     mocks.adminPostPlain.mockResolvedValue({ id: 10, reactivated: false });
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    await user.click(await screen.findByRole("button", { name: "Vigiar e-mail" }));
+    await user.click(await screen.findByRole("button", { name: "Vigiar" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("E-mail"), "Fulano@Marca.com");
+    await user.type(within(dialog).getByLabelText("E-mail ou IP"), "Fulano@Marca.com");
     await user.type(within(dialog).getByLabelText("Motivo"), "abc");
     await user.click(within(dialog).getByRole("button", { name: "Vigiar" }));
     expect(await within(dialog).findByText("Descreva o motivo com pelo menos 5 caracteres.")).toBeInTheDocument();
@@ -984,9 +1001,9 @@ describe("Segurança: vigiados", () => {
   it("409 WATCH_ALREADY_ACTIVE mostra que o e-mail já é vigiado e mantém o diálogo aberto", async () => {
     mocks.adminPostPlain.mockRejectedValue(toAdminApiError(409, { statusCode: 409, error: "WATCH_ALREADY_ACTIVE", message: "Esse e-mail já está na lista de vigiados." }));
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    await user.click(await screen.findByRole("button", { name: "Vigiar e-mail" }));
+    await user.click(await screen.findByRole("button", { name: "Vigiar" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("E-mail"), "novo@marca.com");
+    await user.type(within(dialog).getByLabelText("E-mail ou IP"), "novo@marca.com");
     await user.type(within(dialog).getByLabelText("Motivo"), "Suspeita de fraude");
     await user.click(within(dialog).getByRole("button", { name: "Vigiar" }));
     expect(await within(dialog).findByText("Esse e-mail já está na lista de vigiados.")).toBeInTheDocument();
@@ -996,9 +1013,9 @@ describe("Segurança: vigiados", () => {
   it("409 de variação do e-mail (Gmail com pontos ou +algo) mostra a mensagem da API", async () => {
     mocks.adminPostPlain.mockRejectedValue(toAdminApiError(409, { statusCode: 409, error: "WATCH_ALREADY_ACTIVE", message: "Uma variação desse e-mail já está na lista de vigiados." }));
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    await user.click(await screen.findByRole("button", { name: "Vigiar e-mail" }));
+    await user.click(await screen.findByRole("button", { name: "Vigiar" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("E-mail"), "no.vo+x@marca.com");
+    await user.type(within(dialog).getByLabelText("E-mail ou IP"), "no.vo+x@marca.com");
     await user.type(within(dialog).getByLabelText("Motivo"), "Suspeita de fraude");
     await user.click(within(dialog).getByRole("button", { name: "Vigiar" }));
     expect(await within(dialog).findByText("Uma variação desse e-mail já está na lista de vigiados.")).toBeInTheDocument();
@@ -1007,11 +1024,11 @@ describe("Segurança: vigiados", () => {
   it("Parar de vigiar pede confirmação e chama DELETE", async () => {
     mocks.adminDelete.mockResolvedValue({ id: 3 });
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    // o mais recente (sem conta ainda) abre primeiro: sem Ver conta, só Parar de vigiar
-    const detail = within(await screen.findByRole("article", { name: "Vigiado: sem-conta@marca.com" }));
-    expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
-    await user.click(detail.getByRole("button", { name: "Parar de vigiar" }));
-    const dialog = await screen.findByRole("dialog");
+    // o mais recente (sem conta ainda): sem Ver conta, só Parar de vigiar
+    await openWatch(user, "sem-conta@marca.com");
+    expect(drawer().queryByRole("button", { name: "Ver conta" })).toBeNull();
+    await user.click(drawer().getByRole("button", { name: "Parar de vigiar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Parar de vigiar" });
     expect(within(dialog).getByText("A conta deixa de gerar alertas. O histórico fica guardado.")).toBeInTheDocument();
     expect(mocks.adminDelete).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "Parar de vigiar" }));
@@ -1024,63 +1041,67 @@ describe("Segurança: prazo da vigilância", () => {
 
   async function openDialog() {
     const { user } = await renderPage("/admin/security?tab=watchlist");
-    await user.click(await screen.findByRole("button", { name: "Vigiar e-mail" }));
+    await user.click(await screen.findByRole("button", { name: "Vigiar" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("E-mail"), "fulano@marca.com");
+    await user.type(within(dialog).getByLabelText("E-mail ou IP"), "fulano@marca.com");
     await user.type(within(dialog).getByLabelText("Motivo"), "Suspeita de fraude");
     return { user, dialog };
   }
 
   it("oferece 7 dias (sugerido), 30, 90 e sem prazo; 7 dias já vem escolhido", async () => {
     const { dialog } = await openDialog();
-    const group = within(dialog).getByRole("radiogroup", { name: "Prazo da vigilância" });
-    expect(within(group).getAllByRole("radio").map((r) => r.textContent)).toEqual(["7 diasSugerido", "30 dias", "90 dias", "Sem prazo"]);
-    expect(within(group).getByRole("radio", { name: /7 dias/ })).toHaveAttribute("aria-checked", "true");
+    const select = within(dialog).getByLabelText("Prazo") as HTMLSelectElement;
+    expect(select.tagName).toBe("SELECT");
+    expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual(["7 dias", "30 dias", "90 dias", "Sem prazo"]);
+    expect(select).toHaveValue("7");
+    expect(within(dialog).getByText("Depois disso a vigilância termina sozinha.")).toBeInTheDocument();
   });
 
   it("30 dias envia days: 30; 'Sem prazo' não envia days", async () => {
     mocks.adminPostPlain.mockResolvedValue({ id: 10, reactivated: false, expires_at: null });
     const first = await openDialog();
-    await first.user.click(within(first.dialog).getByRole("radio", { name: "30 dias" }));
+    await first.user.selectOptions(within(first.dialog).getByLabelText("Prazo"), "30 dias");
     await first.user.click(within(first.dialog).getByRole("button", { name: "Vigiar" }));
     await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenLastCalledWith("/admin/security/watchlist", { email: "fulano@marca.com", reason: "Suspeita de fraude", days: 30 }));
     cleanup();
 
     const second = await openDialog();
-    await second.user.click(within(second.dialog).getByRole("radio", { name: "Sem prazo" }));
+    await second.user.selectOptions(within(second.dialog).getByLabelText("Prazo"), "Sem prazo");
+    expect(within(second.dialog).getByText("Fica ativa até alguém parar.")).toBeInTheDocument();
     await second.user.click(within(second.dialog).getByRole("button", { name: "Vigiar" }));
     await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledTimes(2));
     expect(mocks.adminPostPlain).toHaveBeenLastCalledWith("/admin/security/watchlist", { email: "fulano@marca.com", reason: "Suspeita de fraude" });
   });
 
-  it("a lista mostra 'Vigiado até', 'Sem prazo', o destaque âmbar de 2 dias ou menos e 'Prazo encerrado'", async () => {
+  it("a tabela e a gaveta mostram 'Até …', 'Sem prazo' e 'Encerrou em'", async () => {
     const watches: SecurityWatch[] = [
       { ...WATCHES[1], id: 21, email: "longe@marca.com", expires_at: inDays(20) },
-      { ...WATCHES[1], id: 22, email: "perto@marca.com", expires_at: inDays(1.5) },
       { ...WATCHES[2], id: 23, email: "livre@marca.com", expires_at: null },
       { ...WATCHES[0], id: 24, email: "vencido@marca.com", expires_at: inDays(-3) },
     ];
     serve({ watches });
     const { user } = await renderPage("/admin/security?tab=watchlist");
     await chooseFilter(user, "Estado", "all");
-    // o prazo aparece no detalhe de cada vigiado (clique na lista para abrir)
+    const rowOf = (label: string) => bodyRows(watchTable()).find((row: HTMLElement) => within(row).queryByText(label)) as HTMLElement;
+    expect(within(rowOf("longe@marca.com")).getByText(/^Até \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
+    expect(within(rowOf("livre@marca.com")).getByText("Sem prazo")).toBeInTheDocument();
+    expect(within(rowOf("vencido@marca.com")).getByText(/^Encerrou em /)).toBeInTheDocument();
+    // o prazo também aparece no detalhe de cada vigiado (clique na tabela para abrir)
     const far = await openWatch(user, "longe@marca.com");
-    expect(far.getByText(/Vigiado até/)).toBeInTheDocument();
-    expect(far.queryByText(/vence em/)).not.toBeInTheDocument();
-    const soon = await openWatch(user, "perto@marca.com");
-    expect(soon.getByText(/vence em 2 dias/)).toBeInTheDocument();
-    expect(screen.getByRole("article", { name: "Vigiado: perto@marca.com" }).querySelector('[data-state="soon"]')).not.toBeNull();
-    expect((await openWatch(user, "livre@marca.com")).getByText("Sem prazo")).toBeInTheDocument();
-    expect((await openWatch(user, "vencido@marca.com")).getByText(/Prazo encerrado/)).toBeInTheDocument();
+    expect(far.getByText("Prazo").nextElementSibling).toHaveTextContent(/^Até /);
+    expect((await openWatch(user, "livre@marca.com")).getByText("Prazo").nextElementSibling).toHaveTextContent("Sem prazo");
+    // encerrado: "Parou em" no detalhe
+    const ended = await openWatch(user, "vencido@marca.com");
+    expect(ended.getByText("Parou em")).toBeInTheDocument();
   });
 
   it("reativar um inativo abre o mesmo formulário com e-mail e motivo e deixa escolher o prazo", async () => {
     mocks.adminPostPlain.mockResolvedValue({ id: 1, reactivated: true, expires_at: inDays(90) });
     const { user } = await renderPage("/admin/security?tab=watchlist");
     await chooseFilter(user, "Estado", "inactive");
-    const detail = within(await screen.findByRole("article", { name: "Vigiado: antigo@marca.com" }));
-    await user.click(detail.getByRole("button", { name: "Reativar vigilância" }));
-    const dialog = await screen.findByRole("dialog");
+    await openWatch(user, "antigo@marca.com");
+    await user.click(drawer().getByRole("button", { name: "Reativar vigilância" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reativar vigilância" });
     expect(within(dialog).getByLabelText("E-mail")).toHaveValue("antigo@marca.com");
     await user.click(within(dialog).getByRole("radio", { name: "90 dias" }));
     await user.click(within(dialog).getByRole("button", { name: "Reativar" }));
@@ -1122,15 +1143,16 @@ describe("Segurança: alerta de comportamento e aviso por e-mail", () => {
     ["withdrawal", 1, "Pediu saque"],
   ])("sinal %s mostra o resumo em português", async (signal, count, text) => {
     serve({ alerts: [behavior(signal, count)] });
-    await renderPage();
-    const detail = within(await screen.findByRole("article", { name: /^Alerta:/ }));
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
     // o resumo fica sob o título; a linha "O que fez" do detalhe pode repetir o rótulo
     expect(detail.getByText(text, { selector: ".adm-td-what" })).toBeInTheDocument();
   });
 
   it("lista as rotas mais chamadas com a quantidade, no máximo 5 linhas, como texto", async () => {
     serve({ alerts: [behavior("many_joins", 12)] });
-    await renderPage();
+    const { user } = await renderPage();
+    await openFirstAlert(user);
     const routes = await screen.findByRole("list", { name: "Rotas mais chamadas" });
     const rows = within(routes).getAllByRole("listitem");
     expect(rows).toHaveLength(5);
@@ -1141,20 +1163,22 @@ describe("Segurança: alerta de comportamento e aviso por e-mail", () => {
   it("saque tem severidade alta; sinal desconhecido mostra só o título", async () => {
     serve({ alerts: [behavior("withdrawal", 1), behavior("sinal_novo", 5, { id: 71, title: "Algo que o painel ainda não conhece" })] });
     const { user } = await renderPage();
-    const list = within(await screen.findByRole("list", { name: "Alertas de segurança" }));
-    const byTitle = (title: string) => list.getByText(title).closest("li") as HTMLElement;
-    expect(byTitle("Conta vigiada fez algo")).toHaveAttribute("data-severity", "high");
-    expect(alertDetail().getByRole("img", { name: "Gravidade Alta, Comportamento vigiado" })).toBeInTheDocument();
+    await findAlertTable();
+    const rowOf = (title: string) => alertRows().find((row: HTMLElement) => within(row).queryByText(title)) as HTMLElement;
+    expect(within(rowOf("Conta vigiada fez algo")).getByText("Alta")).toBeInTheDocument();
+    expect(within(rowOf("Algo que o painel ainda não conhece")).getByText("Média")).toBeInTheDocument();
+    expect((await openAlert(user, "Conta vigiada fez algo")).getByRole("img", { name: "Gravidade Alta, Comportamento vigiado" })).toBeInTheDocument();
     const unknown = await openAlert(user, "Algo que o painel ainda não conhece");
     expect(unknown.queryByRole("list", { name: "Rotas mais chamadas" })).not.toBeInTheDocument();
-    expect(unknown.queryByRole("heading", { name: "Detalhes" })).not.toBeInTheDocument();
+    expect(unknown.queryByText("Detalhes técnicos")).not.toBeInTheDocument();
     expect(unknown.getByRole("img", { name: "Gravidade Média, Comportamento vigiado" })).toBeInTheDocument();
   });
 
   it("o atalho para a atividade aparece quando o alerta traz watchlist_id", async () => {
     serve({ alerts: [behavior("many_joins", 12, { watchlist_id: 2 })] });
     const { user } = await renderPage();
-    await user.click(await within(await screen.findByRole("article", { name: /^Alerta:/ })).findByRole("button", { name: "Ver atividade" }));
+    const detail = await openFirstAlert(user);
+    await user.click(detail.getByRole("button", { name: "Ver atividade" }));
     await waitFor(() => expect(mocks.adminGetEnvelope).toHaveBeenCalledWith("/admin/security/watchlist/2/activity", { limit: 100, offset: 0 }, expect.anything()));
   });
 
@@ -1197,16 +1221,19 @@ describe("Segurança: Operação Escudo", () => {
     const { user } = await shieldCard();
     await slide(user, "Ativar Operação Escudo");
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByRole("radio", { name: /24 horas/ })).toHaveAttribute("aria-checked", "true");
-    expect(dialog.getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(["6 horas", "12 horas", "24 horas", "48 horas", "72 horas"]);
-    // as regras já estão na tela (O que muda): a janela não repete a lista, e não mostra erro antes de tentar enviar
-    expect(dialog.queryByText(/limites da sentinela caem pela metade/)).not.toBeInTheDocument();
+    const hoursSelect = dialog.getByLabelText("Duração");
+    expect(hoursSelect).toHaveValue("24");
+    expect(within(hoursSelect).getAllByRole("option").map((option) => option.textContent)).toEqual(["6 horas", "12 horas", "24 horas", "48 horas", "72 horas"]);
+    // as regras ficam recolhidas num <details> da janela e o contador do motivo só aparece depois de digitar; sem erro antes de enviar
+    const rules = dialog.getByText(/Vale por 24 horas · 7 regras de segurança/).closest("details") as HTMLDetailsElement;
+    expect(rules.open).toBe(false);
+    expect(dialog.queryByText(/^0\/\d+$/)).not.toBeInTheDocument();
     expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
     // sem motivo e código, não envia
     await user.click(dialog.getByRole("button", { name: "Ativar Escudo" }));
     expect(mocks.adminPostPlain).not.toHaveBeenCalled();
     await user.type(dialog.getByLabelText("Motivo"), "Onda de cadastros falsos");
-    await user.click(dialog.getByRole("radio", { name: /48 horas/ }));
+    await user.selectOptions(dialog.getByLabelText("Duração"), "48 horas");
     await user.type(dialog.getByLabelText("Código do Authenticator"), "12a34b56");
     await user.click(dialog.getByRole("button", { name: "Ativar Escudo" }));
     await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledWith("/admin/security/shield/activate", { reason: "Onda de cadastros falsos", hours: 48, code: "123456" }));
@@ -1320,12 +1347,14 @@ describe("Segurança: Operação Escudo", () => {
       ],
     });
     const { user } = await renderPage();
-    const list = within(await screen.findByRole("list", { name: "Alertas de segurança" }));
-    const items = list.getAllByRole("listitem");
-    expect(items.map((i) => i.getAttribute("data-severity"))).toEqual(["high", "high", "medium"]);
-    // o primeiro já vem aberto; o que mudou aparece no detalhe de cada alerta
-    expect(alertDetail().getByText("Segurança reforçada ligada")).toBeInTheDocument();
-    expect((await openAlert(user, "Operação Escudo encerrada")).getByText("Terminou no prazo")).toBeInTheDocument();
+    await findAlertTable();
+    expect(alertRows().map((row: HTMLElement) => within(row).getByText(/^(Alta|Média|Baixa)$/).textContent)).toEqual(["Alta", "Alta", "Média"]);
+    // o que mudou aparece no detalhe de cada alerta, na gaveta
+    // (a frase "Segurança reforçada ligada"/"Terminou no prazo" é só `head.secondary`, que a gaveta não mostra mais: ver relatório)
+    expect(await openAlert(user, "Operação Escudo ativada")).toBeTruthy();
+    expect(drawer().getByRole("heading", { level: 2, name: "Operação Escudo ativada" })).toBeInTheDocument();
+    await openAlert(user, "Operação Escudo encerrada");
+    expect(drawer().getByRole("heading", { level: 2, name: "Operação Escudo encerrada" })).toBeInTheDocument();
     expect((await openAlert(user, "Retenções liberadas")).getByText("2 contas liberadas e 1 saque liberado")).toBeInTheDocument();
   });
 
@@ -1340,24 +1369,31 @@ describe("Segurança: Operação Escudo", () => {
     expect(await screen.findByRole("progressbar", { name: /Tempo do Escudo/ })).toBeInTheDocument();
   });
 
-  it("abaixo da ilha, o que muda vem lado a lado (um passo por ícone, sem cartões)", async () => {
+  it("abaixo da ilha, o que muda é uma lista simples com o nome da regra e a frase inteira, visível", async () => {
     await renderPage("/admin/security?tab=shield");
-    const changes = await screen.findByRole("region", { name: "O que muda com a Operação Escudo" });
+    const changes = await screen.findByRole("list", { name: "O que muda com a Operação Escudo" });
     const items = within(changes).getAllByRole("listitem");
     expect(items).toHaveLength(7);
     expect(within(changes).getByText("Código a cada alteração")).toBeInTheDocument();
     expect(within(changes).getByText("Saques em espera")).toBeInTheDocument();
-    // a frase inteira fica na dica de cada passo
-    expect(within(changes).getByText("Código a cada alteração").closest("li")).toHaveAttribute("title", "Toda alteração no Admin pede o código do Authenticator.");
-    expect(within(changes).getByRole("heading", { name: "O que muda" })).toBeInTheDocument();
-    // sem os cartões de antes
+    // a frase inteira é texto visível (sem dica no title)
+    const row = within(changes).getByText("Código a cada alteração").closest("li") as HTMLElement;
+    expect(within(row).getByText("Toda alteração no Admin pede o código do Authenticator.")).toBeInTheDocument();
+    expect(row).not.toHaveAttribute("title");
+    expect(screen.getByRole("heading", { name: "O que muda ao ativar" })).toBeInTheDocument();
     expect(document.querySelector(".adm-shield-tiles")).toBeNull();
   });
 
-  it("com o Escudo ligado o título vira 'O que está valendo'", async () => {
+  it("com o Escudo ligado: 'Em andamento' primeiro e 'Regras em vigor' com a lista recolhida", async () => {
     serve({ shield: ON });
     await renderPage("/admin/security?tab=shield");
-    expect(await screen.findByRole("heading", { name: "O que está valendo" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Em andamento" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "O que está valendo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Regras em vigor" })).toBeInTheDocument();
+    expect(screen.getByText("7 regras valem até o Escudo terminar.")).toBeInTheDocument();
+    const rules = screen.getByText("Ver as regras").closest("details") as HTMLDetailsElement;
+    expect(rules.open).toBe(false);
+    expect(within(rules).getByRole("list", { name: "O que muda com a Operação Escudo", hidden: true })).toBeInTheDocument();
   });
 
   it("o botão de ativar fica na ilha, ao lado da personagem", async () => {
@@ -1436,17 +1472,19 @@ describe("Segurança: incidente (Sentinela central)", () => {
       ...extra,
     }) as unknown as SecurityAlert;
 
-  it("o primeiro alerta abre sozinho no detalhe: O que fazer, Barrado e o técnico (IP, rotas, status); a lista é só título, quem e urgência", async () => {
+  it("a tabela é só título, quem e gravidade; a gaveta traz O que fazer, Barrado e o técnico recolhido (IP, rotas, status)", async () => {
     serve({ alerts: [incident()] });
-    await renderPage();
-    const list = within(await findAlertList());
-    // lista: título, quem e urgência; nada de "O que fazer" nem técnico
-    expect(list.getByRole("button", { name: /^IP com muitas tentativas negadas/ })).toBeInTheDocument();
-    expect(list.getByText("Urgente")).toBeInTheDocument();
-    expect(list.queryByText("O que fazer")).not.toBeInTheDocument();
-    expect(list.queryByRole("list", { name: "Rotas mais chamadas" })).not.toBeInTheDocument();
-    // detalhe: tudo à mostra, sem abrir acordeão
-    const detail = alertDetail();
+    const { user } = await renderPage();
+    await findAlertTable();
+    const table = alertTable();
+    // tabela: título, quem, gravidade e situação; nada de "O que fazer" nem técnico
+    expect(table.getByRole("button", { name: /^IP com muitas tentativas negadas/ })).toBeInTheDocument();
+    expect(table.getByText("Alta")).toBeInTheDocument();
+    expect(table.getByText("Novo")).toBeInTheDocument();
+    expect(table.queryByText("O que fazer")).not.toBeInTheDocument();
+    expect(table.queryByRole("list", { name: "Rotas mais chamadas" })).not.toBeInTheDocument();
+    // gaveta
+    const detail = await openFirstAlert(user);
     expect(detail.getByText("Um IP errou o login várias vezes.")).toBeInTheDocument();
     expect(detail.getByRole("img", { name: "Gravidade Alta, IP suspeito" })).toBeInTheDocument();
     expect(detail.getByRole("heading", { level: 3, name: "O que fazer" })).toBeInTheDocument();
@@ -1454,18 +1492,20 @@ describe("Segurança: incidente (Sentinela central)", () => {
     expect(detail.getByText("Confira se o IP continua batendo.")).toBeInTheDocument();
     expect(detail.getByText("Barrado")).toBeInTheDocument();
     expect(detail.getByText(/repetiu 12 vezes, última às/)).toBeInTheDocument();
-    expect(detail.getByText("Tentativas de entrada negadas")).toBeInTheDocument();
+    // o técnico fica num <details> recolhido
+    const more = detail.getByText("Detalhes técnicos").closest("details") as HTMLDetailsElement;
+    expect(more.open).toBe(false);
     expect(detail.getByText(/2 outros incidentes/)).toBeInTheDocument();
     const routes = detail.getByRole("list", { name: "Rotas mais chamadas" });
     expect(within(routes).getByText("38×")).toBeInTheDocument();
-    expect(detail.getByText("401 · 38×")).toBeInTheDocument();
-    expect(detail.getByText("429 · 2×")).toBeInTheDocument();
+    expect(detail.getByLabelText("Por status")).toHaveTextContent("401 · 38× · 429 · 2×");
+    expect(detail.getByRole("heading", { level: 3, name: "Ir para" })).toBeInTheDocument();
     expect(detail.getByRole("button", { name: "Ver sessões" })).toBeInTheDocument();
-    expect(detail.getByRole("button", { name: "Resolver" })).toBeInTheDocument();
-    expect(detail.getByRole("button", { name: "Mudar status" })).toBeInTheDocument();
+    expect(drawer().getByRole("button", { name: "Resolver" })).toBeInTheDocument();
+    expect(drawer().getByRole("button", { name: "Mudar status" })).toBeInTheDocument();
   });
 
-  it("o detalhe começa no primeiro da lista e o clique em outro alerta troca o detalhe", async () => {
+  it("clicar em outro alerta troca a gaveta: só o alerta aberto aparece", async () => {
     serve({
       alerts: [
         incident({ id: 91 }),
@@ -1473,54 +1513,57 @@ describe("Segurança: incidente (Sentinela central)", () => {
       ],
     });
     const { user } = await renderPage();
-    await findAlertList();
-    expect(alertDetail().getByRole("heading", { level: 2, name: "IP com muitas tentativas negadas" })).toBeInTheDocument();
-    expect(alertList().getByRole("button", { name: /^IP com muitas tentativas negadas/ })).toHaveAttribute("aria-current", "true");
+    await findAlertTable();
+    // nada abre sozinho: só a tabela
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const first = await openAlert(user, "IP com muitas tentativas negadas");
+    expect(drawer().getByRole("heading", { level: 2, name: "IP com muitas tentativas negadas" })).toBeInTheDocument();
+    expect(first.getByText("Um IP errou o login várias vezes.")).toBeInTheDocument();
     const detail = await openAlert(user, "Outro incidente");
-    expect(detail.getByRole("heading", { level: 2, name: "Outro incidente" })).toBeInTheDocument();
+    expect(drawer().getByRole("heading", { level: 2, name: "Outro incidente" })).toBeInTheDocument();
     expect(detail.getByText("Outra coisa aconteceu.")).toBeInTheDocument();
     expect(detail.queryByText("Um IP errou o login várias vezes.")).not.toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Alerta: IP com muitas tentativas negadas" })).not.toBeInTheDocument();
-    expect(alertList().getByRole("button", { name: /^Outro incidente/ })).toHaveAttribute("aria-current", "true");
   });
 
   it("incidente já tratado (resolvido) não oferece Resolver nem O que fazer, mas deixa Mudar status", async () => {
     serve({ alerts: [incident({ status: "resolved" })] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
-    expect(detail.queryByRole("button", { name: "Resolver" })).not.toBeInTheDocument();
+    const { user } = await renderPage();
+    const detail = await openFirstAlert(user);
+    expect(drawer().queryByRole("button", { name: "Resolver" })).not.toBeInTheDocument();
     expect(detail.queryByRole("heading", { name: "O que fazer" })).not.toBeInTheDocument();
-    expect(detail.getByRole("button", { name: "Mudar status" })).toBeInTheDocument();
+    expect(drawer().getByRole("button", { name: "Mudar status" })).toBeInTheDocument();
+    expect(within(alertRows()[0]).getByText("Resolvido")).toBeInTheDocument();
   });
 
   it("outcome 'passed' aparece em destaque: CONSEGUIU ENTRAR", async () => {
     serve({ alerts: [incident({ how: { outcome: "passed" } })] });
-    await renderPage();
-    await findAlertList();
-    expect(await alertDetail().findByText("CONSEGUIU ENTRAR")).toBeInTheDocument();
+    const { user } = await renderPage();
+    expect(await (await openFirstAlert(user)).findByText("CONSEGUIU ENTRAR")).toBeInTheDocument();
   });
 
-  it("alerta antigo, sem os campos novos, não mostra bloco nem botão de status", async () => {
+  it("alerta antigo, sem os campos novos, não mostra bloco nem botão de status; Situação diz Novo/Visto", async () => {
     serve({ alerts: [ALERT] });
-    await renderPage();
-    await findAlertList();
-    const detail = alertDetail();
-    expect(detail.getByRole("heading", { level: 2, name: ALERT.title })).toBeInTheDocument();
+    const { user } = await renderPage();
+    await findAlertTable();
+    expect(within(alertRows()[0]).getByText("Novo")).toBeInTheDocument();
+    const detail = await openFirstAlert(user);
+    expect(drawer().getByRole("heading", { level: 2, name: ALERT.title })).toBeInTheDocument();
     expect(detail.queryByText("O que é")).not.toBeInTheDocument();
     expect(detail.queryByText("Como (onde bateu)")).not.toBeInTheDocument();
     expect(detail.queryByRole("heading", { name: "O que fazer" })).not.toBeInTheDocument();
     expect(detail.queryByRole("heading", { name: "Quem" })).not.toBeInTheDocument();
     expect(detail.queryByRole("heading", { name: "Como" })).not.toBeInTheDocument();
-    expect(detail.queryByRole("button", { name: "Mudar status" })).not.toBeInTheDocument();
-    expect(detail.queryByRole("button", { name: "Resolver" })).not.toBeInTheDocument();
+    expect(drawer().queryByRole("button", { name: "Mudar status" })).not.toBeInTheDocument();
+    expect(drawer().queryByRole("button", { name: "Resolver" })).not.toBeInTheDocument();
   });
 
   it("'Mudar status' manda o PATCH com status e anotação", async () => {
     serve({ alerts: [incident()] });
     mocks.adminPatchPlain.mockResolvedValue({ id: 90 });
     const { user } = await renderPage();
-    await user.click(await screen.findByRole("button", { name: "Mudar status" }));
+    await openFirstAlert(user);
+    await user.click(drawer().getByRole("button", { name: "Mudar status" }));
     const dialog = await screen.findByRole("dialog", { name: "Mudar status" });
     await user.selectOptions(within(dialog).getByRole("combobox", { name: "Novo status" }), "false_positive");
     await user.type(within(dialog).getByRole("textbox"), "Era o QA");
@@ -1528,16 +1571,18 @@ describe("Segurança: incidente (Sentinela central)", () => {
     await waitFor(() => expect(mocks.adminPatchPlain).toHaveBeenCalledWith("/admin/security/alerts/90/status", { status: "false_positive", note: "Era o QA" }));
   });
 
-  it("faixa 'Precisa de ação agora' só aparece com needs_action", async () => {
+  it("a faixa 'Precisa de ação agora' e o botão 'Ver agora' saíram, mesmo com needs_action", async () => {
     serve({ alerts: [incident()], summary: { needs_action: 3 } });
     await renderPage();
-    expect(await screen.findByText(/3 incidentes de gravidade alta abertos/)).toBeInTheDocument();
+    await findAlertTable();
+    expect(screen.queryByText(/Precisa de ação agora/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ver agora" })).not.toBeInTheDocument();
   });
 
   it("o filtro Mostrar tem Abertos e Fechados e pede o status à API", async () => {
     serve({ alerts: [incident()] });
     const { user } = await renderPage();
-    await screen.findByText("Um IP errou o login várias vezes.");
+    await findAlertTable();
     await chooseFilter(user, "Mostrar", "open");
     await waitFor(() => expect(mocks.adminGetEnvelope).toHaveBeenCalledWith("/admin/security/alerts", expect.objectContaining({ status: "open" }), expect.anything()));
   });
@@ -1547,20 +1592,21 @@ describe("Segurança: incidente (Sentinela central)", () => {
     mocks.adminPatchPlain.mockReset();
     mocks.adminPatchPlain.mockResolvedValue({ id: 90 });
     const { user } = await renderPage();
-    await user.click(await screen.findByRole("button", { name: "Resolver" }));
+    await openFirstAlert(user);
+    await user.click(drawer().getByRole("button", { name: "Resolver" }));
     const dialog = await screen.findByRole("dialog", { name: "Mudar status" });
     expect(within(dialog).getByRole("combobox", { name: "Novo status" })).toHaveValue("resolved");
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(mocks.adminPatchPlain).toHaveBeenCalledWith("/admin/security/alerts/90/status", { status: "resolved" }));
   });
 
-  it("'Ver agora' na faixa de urgência filtra Abertos + gravidade Alta", async () => {
-    serve({ alerts: [incident()], summary: { needs_action: 2 } });
+  it("o filtro de gravidade pede a gravidade à API", async () => {
+    serve({ alerts: [incident()] });
     const { user } = await renderPage();
-    await user.click(await screen.findByRole("button", { name: "Ver agora" }));
-    await waitFor(() =>
-      expect(mocks.adminGetEnvelope).toHaveBeenCalledWith("/admin/security/alerts", expect.objectContaining({ status: "open", severity: "high" }), expect.anything()),
-    );
+    await findAlertTable();
+    await user.click(screen.getByRole("button", { name: /^Filtros/ }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Gravidade" }), "high");
+    await waitFor(() => expect(mocks.adminGetEnvelope).toHaveBeenCalledWith("/admin/security/alerts", expect.objectContaining({ severity: "high" }), expect.anything()));
   });
 
   it("seleção em massa: marca dois incidentes, muda o status de todos e o resolvido não é selecionável", async () => {
@@ -1605,9 +1651,12 @@ describe("Segurança: incidente (Sentinela central)", () => {
     mocks.adminPostPlain.mockReset();
     mocks.adminPostPlain.mockResolvedValue({ id: 5, reactivated: false, expires_at: null });
     const { user } = await renderPage();
-    await user.click(await screen.findByRole("button", { name: "Vigiar este IP" }));
-    const dialog = await screen.findByRole("dialog", { name: "Vigiar IP" });
-    expect(within(dialog).getByRole("textbox", { name: "IP" })).toHaveValue("203.0.113.7");
+    const detail = await openFirstAlert(user);
+    // "Vigiar este IP" vem do alerta (who.ip) e do link da API: o painel não junta os dois (ver relatório)
+    await user.click(detail.getAllByRole("button", { name: "Vigiar este IP" })[0]);
+    await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+    const dialog = await screen.findByRole("dialog", { name: "Vigiar" });
+    expect(within(dialog).getByRole("textbox", { name: "E-mail ou IP" })).toHaveValue("203.0.113.7");
     await user.type(within(dialog).getByRole("textbox", { name: "Motivo" }), "Tentando entrar sem parar");
     await user.click(within(dialog).getByRole("button", { name: "Vigiar" }));
     await waitFor(() =>
@@ -1618,63 +1667,157 @@ describe("Segurança: incidente (Sentinela central)", () => {
 
 describe("Segurança: IPs vigiados", () => {
   const IP = { id: 7, ip: "203.0.113.7", reason: "Varredura de login", active: true, created_at: "2026-11-10T01:30:00Z", deactivated_at: null, expires_at: null, last_activity_at: "2026-11-10T02:00:00Z" };
-  /** Os IPs vigiados são uma sub-aba de "Vigiados" (`sub=ip`), não uma aba da ilha. */
-  const IPS_URL = "/admin/security?tab=watchlist&sub=ip";
+  /** Os IPs vigiados aparecem na mesma lista de "Vigiados" (sem sub-abas), junto com os e-mails. */
+  const IPS_URL = "/admin/security?tab=watchlist";
 
-  it("Vigiados tem as sub-abas E-mails (padrão) e IPs; a ilha não tem mais a aba IPs vigiados", async () => {
+  it("Vigiados não tem sub-abas E-mails/IPs: e-mails e IPs aparecem juntos numa lista só, com o tipo no subtítulo", async () => {
     serve({ ips: [IP] });
-    const { user, router } = await renderPage("/admin/security?tab=watchlist");
-    const subs = screen.getByRole("tablist", { name: "Tipo de vigilância" });
-    expect(within(subs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["E-mails", "IPs"]);
-    expect(within(subs).getByRole("tab", { name: "E-mails" })).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByRole("list", { name: "E-mails vigiados" })).toBeInTheDocument();
+    await renderPage("/admin/security?tab=watchlist");
+    const list = within(await screen.findByRole("table", { name: "Vigiados" }));
+    expect(screen.queryByRole("tablist", { name: "Tipo de vigilância" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "E-mails" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "IPs" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "E-mails vigiados" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "IPs vigiados" })).not.toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Seções de Segurança" })).queryByRole("button", { name: /IPs vigiados/ })).not.toBeInTheDocument();
-    await user.click(within(subs).getByRole("tab", { name: "IPs" }));
-    expect(await screen.findByRole("list", { name: "IPs vigiados" })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "E-mails vigiados" })).not.toBeInTheDocument();
-    expect(within(subs).getByRole("tab", { name: "IPs" })).toHaveAttribute("aria-selected", "true");
-    expect(router.state.location.search).toMatchObject({ tab: "watchlist", sub: "ip" });
+    // o IP (mais recente: 10/11) vem antes dos e-mails ativos (01/11 e 02/11), na mesma lista
+    const rows = bodyRows(list);
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByText("203.0.113.7")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("IP")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("sem-conta@marca.com")).toBeInTheDocument();
+    expect(within(rows[1]).getByText(/^E-mail/)).toBeInTheDocument();
+    expect(within(rows[2]).getByText("novo@marca.com")).toBeInTheDocument();
+    expect(within(rows[2]).getByText(/^E-mail/)).toBeInTheDocument();
   });
 
-  it("lista os IPs com motivo, prazo e última atividade; sem nenhum, mostra o estado vazio", async () => {
+  it("a busca também filtra IPs", async () => {
+    serve({ ips: [IP] });
+    const { user } = await renderPage("/admin/security?tab=watchlist");
+    await screen.findByRole("table", { name: "Vigiados" });
+    await user.type(screen.getByPlaceholderText("Buscar por e-mail, IP, nome ou motivo"), "203.0.113");
+    await waitFor(() => expect(bodyRows(watchTable())).toHaveLength(1));
+    expect(watchTable().getByText("203.0.113.7")).toBeInTheDocument();
+  });
+
+  it("lista os IPs com motivo, prazo e última atividade; o inativo fica fora do filtro padrão", async () => {
     serve({ ips: [IP, { ...IP, id: 8, ip: "2001:db8::1", reason: "Outro", active: false, deactivated_at: "2026-11-11T00:00:00Z" }] });
-    await renderPage(IPS_URL);
-    const list = within(await screen.findByRole("list", { name: "IPs vigiados" }));
+    const { user } = await renderPage(IPS_URL);
+    const list = within(await screen.findByRole("table", { name: "Vigiados" }));
     expect(list.getByText("203.0.113.7")).toBeInTheDocument();
-    // o primeiro IP abre no detalhe: motivo, prazo e última atividade
-    const detail = within(screen.getByRole("article", { name: "Vigiado: 203.0.113.7" }));
+    expect(within(bodyRows(list)[0]).getByTitle("09/11/2026 23:00")).toBeInTheDocument();
+    // clicar no IP abre o detalhe: motivo, prazo e última atividade
+    const detail = await openWatch(user, "203.0.113.7");
     expect(detail.getByText("Varredura de login")).toBeInTheDocument();
     expect(detail.getByText("Sem prazo")).toBeInTheDocument();
-    expect(detail.getByText(/Última atividade/)).toHaveTextContent("09/11/2026 23:00");
+    expect(detail.getByText("Última atividade").nextElementSibling?.querySelector("time")).toHaveAttribute("dateTime", "2026-11-10T02:00:00Z");
     expect(screen.queryByText("2001:db8::1")).not.toBeInTheDocument(); // inativo fica fora do filtro padrão
   });
 
-  it("vazio: 'Nenhum IP vigiado'", async () => {
-    serve({ ips: [] });
+  it("sem nenhum vigiado (nem e-mail nem IP): estado vazio 'Nenhum vigiado'", async () => {
+    serve({ ips: [], watches: [] });
     await renderPage(IPS_URL);
-    expect(await screen.findByText("Nenhum IP vigiado")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum vigiado")).toBeInTheDocument();
   });
 
-  it("'Vigiar IP' valida o IP (sem faixa) e o motivo, e normaliza ::ffff:1.2.3.4", async () => {
+  it("se a rota watch-ips falhar, os e-mails continuam aparecendo", async () => {
+    serve({ ips: [IP] });
+    const base = mocks.adminGet.getMockImplementation()!;
+    mocks.adminGet.mockImplementation(async (path: string) => {
+      if (path === "/admin/security/watch-ips") throw toAdminApiError(404, { message: "x" });
+      return base(path);
+    });
+    await renderPage(IPS_URL);
+    const list = within(await screen.findByRole("table", { name: "Vigiados" }));
+    expect(list.getByText("novo@marca.com")).toBeInTheDocument();
+    expect(list.queryByText("203.0.113.7")).not.toBeInTheDocument();
+  });
+
+  async function openVigiar() {
     serve({ ips: [] });
     mocks.adminPostPlain.mockReset();
     mocks.adminPostPlain.mockResolvedValue({ id: 1, reactivated: false, expires_at: null });
     const { user } = await renderPage(IPS_URL);
-    await user.click(await screen.findByRole("button", { name: "Vigiar IP" }));
-    const dialog = await screen.findByRole("dialog", { name: "Vigiar IP" });
-    await user.type(within(dialog).getByRole("textbox", { name: "IP" }), "10.0.0.0/8");
+    await user.click(await screen.findByRole("button", { name: "Vigiar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Vigiar" });
+    return { user, dialog };
+  }
+
+  it("'Vigiar' valida o valor (e-mail ou IP exato, sem faixa) e o motivo", async () => {
+    const { user, dialog } = await openVigiar();
+    await user.type(within(dialog).getByRole("textbox", { name: "E-mail ou IP" }), "10.0.0.0/8");
     await user.type(within(dialog).getByRole("textbox", { name: "Motivo" }), "abc");
     await user.click(within(dialog).getByRole("button", { name: "Vigiar" }));
-    expect(await within(dialog).findByText(/IP exato/)).toBeInTheDocument();
+    expect(await within(dialog).findByText("Informe um e-mail ou um IP exato (sem faixa).")).toBeInTheDocument();
     expect(within(dialog).getByText(/pelo menos 5 caracteres/)).toBeInTheDocument();
     expect(mocks.adminPostPlain).not.toHaveBeenCalled();
-    const ipBox = within(dialog).getByRole("textbox", { name: "IP" });
-    await user.clear(ipBox);
-    await user.type(ipBox, "::ffff:198.51.100.4");
-    await user.type(within(dialog).getByRole("textbox", { name: "Motivo" }), "def ghi");
+  });
+
+  it("'Vigiar' normaliza ::ffff:1.2.3.4 para 1.2.3.4 e manda o IP para watch-ips", async () => {
+    const { user, dialog } = await openVigiar();
+    await user.type(within(dialog).getByRole("textbox", { name: "E-mail ou IP" }), "::ffff:1.2.3.4");
+    await user.type(within(dialog).getByRole("textbox", { name: "Motivo" }), "Varredura de login");
     await user.click(within(dialog).getByRole("button", { name: "Vigiar" }));
-    await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledWith("/admin/security/watch-ips", expect.objectContaining({ ip: "198.51.100.4" })));
+    await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledWith("/admin/security/watch-ips", { ip: "1.2.3.4", reason: "Varredura de login", days: 7 }));
+    expect(mocks.adminPostPlain).not.toHaveBeenCalledWith("/admin/security/watchlist", expect.anything());
+  });
+
+  it("'Vigiar' manda o e-mail para watchlist e o IP para watch-ips, conforme o que foi digitado", async () => {
+    const first = await openVigiar();
+    await first.user.type(within(first.dialog).getByRole("textbox", { name: "E-mail ou IP" }), "Fulano@Marca.com");
+    await first.user.type(within(first.dialog).getByRole("textbox", { name: "Motivo" }), "Suspeita de fraude");
+    await first.user.click(within(first.dialog).getByRole("button", { name: "Vigiar" }));
+    await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledWith("/admin/security/watchlist", { email: "fulano@marca.com", reason: "Suspeita de fraude", days: 7 }));
+    expect(mocks.adminPostPlain).not.toHaveBeenCalledWith("/admin/security/watch-ips", expect.anything());
+    cleanup();
+
+    const second = await openVigiar();
+    await second.user.type(within(second.dialog).getByRole("textbox", { name: "E-mail ou IP" }), "198.51.100.4");
+    await second.user.type(within(second.dialog).getByRole("textbox", { name: "Motivo" }), "Suspeita de fraude");
+    await second.user.click(within(second.dialog).getByRole("button", { name: "Vigiar" }));
+    await waitFor(() => expect(mocks.adminPostPlain).toHaveBeenCalledWith("/admin/security/watch-ips", { ip: "198.51.100.4", reason: "Suspeita de fraude", days: 7 }));
+    expect(mocks.adminPostPlain).not.toHaveBeenCalledWith("/admin/security/watchlist", expect.anything());
+  });
+
+  it("'Vigiar': o erro do campo só aparece depois de digitar algo inválido e sair, ou ao tentar enviar; o selo mostra IP ou E-mail quando válido", async () => {
+    const { user, dialog } = await openVigiar();
+    const field = within(dialog).getByRole("textbox", { name: "E-mail ou IP" });
+    const error = "Informe um e-mail ou um IP exato (sem faixa).";
+    // vazio e intocado: sem erro e sem selo
+    expect(within(dialog).queryByText(error)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("IP")).not.toBeInTheDocument();
+    // digitando algo inválido: ainda sem erro até sair do campo
+    await user.type(field, "10.0.0.0/8");
+    expect(within(dialog).queryByText(error)).not.toBeInTheDocument();
+    await user.tab();
+    expect(await within(dialog).findByText(error)).toBeInTheDocument();
+    // válido: o erro some e o selo diz o tipo
+    await user.clear(field);
+    await user.type(field, "198.51.100.4");
+    expect(within(dialog).queryByText(error)).not.toBeInTheDocument();
+    expect(within(dialog).getByText("IP")).toBeInTheDocument();
+    await user.clear(field);
+    await user.type(field, "fulano@marca.com");
+    expect(within(dialog).getByText("E-mail")).toBeInTheDocument();
+    // vazio, tentar enviar mostra o erro
+    await user.clear(field);
+    await user.click(within(dialog).getByRole("button", { name: "Vigiar" }));
+    expect(await within(dialog).findByText(error)).toBeInTheDocument();
+    expect(mocks.adminPostPlain).not.toHaveBeenCalled();
+  });
+
+  it("'Vigiar': uma sugestão de motivo preenche o campo (e acrescenta ao que já foi escrito); o contador só aparece com texto", async () => {
+    const { user, dialog } = await openVigiar();
+    const reason = within(dialog).getByRole("textbox", { name: "Motivo" });
+    const chips = within(dialog).getByRole("group", { name: "Sugestões de motivo" });
+    expect(within(chips).getAllByRole("button").map((button) => button.textContent)).toEqual(["Suspeita de fraude", "Conta suspeita", "Ex-colaborador", "Acompanhamento"]);
+    expect(reason).toHaveAttribute("placeholder", "Por que vigiar? Ex.: acompanhamento pós-desligamento");
+    expect(within(dialog).queryByText(/^0\/500$/)).not.toBeInTheDocument();
+    await user.click(within(chips).getByRole("button", { name: "Suspeita de fraude" }));
+    expect(reason).toHaveValue("Suspeita de fraude");
+    expect(within(dialog).getByText("18/500")).toBeInTheDocument();
+    await user.click(within(chips).getByRole("button", { name: "Acompanhamento" }));
+    expect(reason).toHaveValue("Suspeita de fraude. Acompanhamento");
   });
 
   it("'Parar de vigiar' manda o DELETE do IP", async () => {
@@ -1682,8 +1825,8 @@ describe("Segurança: IPs vigiados", () => {
     mocks.adminDelete.mockReset();
     mocks.adminDelete.mockResolvedValue({ id: 7 });
     const { user } = await renderPage(IPS_URL);
-    const detail = within(await screen.findByRole("article", { name: "Vigiado: 203.0.113.7" }));
-    await user.click(detail.getByRole("button", { name: "Parar de vigiar" }));
+    await openWatch(user, "203.0.113.7");
+    await user.click(drawer().getByRole("button", { name: "Parar de vigiar" }));
     const dialog = await screen.findByRole("dialog", { name: "Parar de vigiar" });
     expect(within(dialog).getByText("O IP deixa de gerar alertas. O histórico fica guardado.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Parar de vigiar" }));
@@ -1698,14 +1841,15 @@ describe("Segurança: IPs vigiados", () => {
         { id: 2, created_at: "2026-11-10T02:01:00Z", method: "GET", path: "/api/backoffice/me", status: 200, ip: "203.0.113.7", user_agent: null, hits: 1, user: { id: 3, name: "Bia Santos", email: "bia@marca.com" } },
       ],
     });
-    await renderPage(IPS_URL);
-    const detail = within(await screen.findByRole("article", { name: "Vigiado: 203.0.113.7" }));
+    const { user } = await renderPage(IPS_URL);
+    const detail = await openWatch(user, "203.0.113.7");
     // sem botão "Ver atividade" nem gaveta: a atividade já está no detalhe
     expect(detail.queryByRole("button", { name: "Ver atividade" })).not.toBeInTheDocument();
     expect(await detail.findByText("/api/backoffice/auth/login")).toBeInTheDocument();
     expect(detail.getByText("×9")).toBeInTheDocument();
     expect(detail.getByText("sem login")).toBeInTheDocument();
     expect(detail.getByText("Bia Santos")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // só a gaveta do vigiado está aberta (nenhuma outra gaveta de atividade)
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 });

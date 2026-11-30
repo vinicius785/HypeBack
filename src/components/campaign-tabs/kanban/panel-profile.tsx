@@ -1,6 +1,7 @@
 import { Av, I } from "@/components/prototype/ui";
 import { useInfluencerProfile } from "@/hooks/use-influencer-profile";
 import type { ExtendedInfluencer } from "../management-kanban-config";
+import { useCampaignReadOnly } from "../read-only-context";
 
 interface Props {
   inf: ExtendedInfluencer;
@@ -17,7 +18,9 @@ const ratingFmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigi
  * atalhos para o chat e o perfil completo. Avaliação e localização vêm do perfil completo (carregado sob demanda); o resto já está no cartão.
  */
 export function PanelProfile({ inf, influencerId, onProfile, onChat }: Props) {
-  const { data } = useInfluencerProfile(influencerId, 1);
+  // Só leitura (franquia): nada de buscar o perfil na API (o id vazio desliga a consulta) nem de chat/perfil completo.
+  const { readOnly } = useCampaignReadOnly();
+  const { data } = useInfluencerProfile(readOnly ? "" : influencerId, 1);
   const p = data?.influencer;
   const niche = p?.niche_name || inf.nicheName || null;
   const place =
@@ -59,6 +62,7 @@ export function PanelProfile({ inf, influencerId, onProfile, onChat }: Props) {
           </ul>
         </div>
       </div>
+      {readOnly ? null : (
       <div className="mgp-pbtns">
         <button type="button" className="btn out" onClick={onChat}>
           <I n="msg" cls="sm" />
@@ -69,6 +73,7 @@ export function PanelProfile({ inf, influencerId, onProfile, onChat }: Props) {
           Perfil completo
         </button>
       </div>
+      )}
     </aside>
   );
 }

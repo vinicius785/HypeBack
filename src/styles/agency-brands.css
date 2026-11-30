@@ -11,15 +11,6 @@
 
 @media (max-width: 560px) { .pv .agb-actions .btn { flex: 1; } }
 
-/* Indicadores (mesmo desenho da faixa do Início; clicáveis, como em Clientes). */
-.pv .stats .stat.clk { cursor: pointer; border-radius: 18px; padding: 14px 22px; transition: background .2s; }
-.pv .stats .stat.clk:hover { background: var(--bg); }
-.pv .stats .stat.clk.on { background: var(--bg); }
-.pv .stats .stat.clk.on small { color: var(--ink); font-weight: 600; }
-.pv .stats .stat.clk.zero b { color: var(--muted); }
-/* Sem contorno em nenhum estado (nem de foco): o selecionado, o sob o mouse e o focado se distinguem só pelo fundo. */
-.pv .stats .stat.clk, .pv .stats .stat.clk:focus, .pv .stats .stat.clk:focus-visible { outline: none; box-shadow: none; }
-.pv .stats .stat.clk:focus-visible { background: var(--bg); }
 @media (max-width: 720px) { .pv .stats:has(.stat.clk) { grid-template-columns: repeat(2, 1fr); row-gap: 10px; } .pv .stats .stat.clk { border-left: 0; padding: 10px 14px; } }
 
 /* Popover de filtros (a barra, o botão e os chips são do kit de página: page-kit.css). */

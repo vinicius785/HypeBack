@@ -14,6 +14,7 @@ export function ShieldCodeField({
   label = "Código do Authenticator",
   autoFocus,
   hideLabel,
+  inline,
 }: {
   value: string;
   onChange: (code: string) => void;
@@ -23,10 +24,15 @@ export function ShieldCodeField({
   autoFocus?: boolean;
   /** O rótulo vira só texto para leitor de tela (a janela já tem um título na etapa). */
   hideLabel?: boolean;
+  /** Rótulo à esquerda e o campo à direita, na mesma linha (janela de ativar). */
+  inline?: boolean;
 }) {
   const id = useId();
   return (
-    <div className="adm-field adm-shield-code">
+    <div
+      className="adm-field adm-shield-code"
+      data-inline={inline ? "true" : undefined}
+    >
       <label htmlFor={id} className={hideLabel ? "adm-sr" : undefined}>
         {label}
       </label>

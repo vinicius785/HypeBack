@@ -283,7 +283,7 @@ function RouteComponent() {
           showOverview && (
             <div className="fade">
               <div className="card">
-                <div className="stats" role="group" aria-label="O que precisa de você" style={{ ["--stat-n" as string]: personalStats.length }}>
+                <div className="stats home-stats" role="group" aria-label="O que precisa de você" style={{ ["--stat-n" as string]: personalStats.length }}>
                   {personalStats.map(([l, n, d]) => (
                     <button
                       key={l}
@@ -303,7 +303,7 @@ function RouteComponent() {
         ) : (
         <div className="fade">
             <div className="card">
-              <div className="stats">
+              <div className="stats home-stats">
                 {(
                   [
                     ["Total", stats.total, "campanhas no workspace"],
@@ -375,7 +375,6 @@ function RouteComponent() {
                   <div className="card-h">
                     <div>
                       <h2 id="metrics-heading">Métricas no workspace</h2>
-                      <p className="sub">Consolidado das campanhas acompanhadas</p>
                     </div>
                   </div>
                   <div className="big">
@@ -384,8 +383,8 @@ function RouteComponent() {
                       <b>{aggregateMetrics.reach ? <CountUp value={aggregateMetrics.reach} duration={1200} /> : "—"}</b>
                       <span className="big-src">
                         {campaignsWithReach > 0
-                          ? `Estimativa somada de ${campaignsWithReach} ${campaignsWithReach === 1 ? "campanha" : "campanhas"} com alcance medido.`
-                          : "Nenhuma campanha com alcance medido ainda."}
+                          ? `Soma de ${campaignsWithReach} ${campaignsWithReach === 1 ? "campanha" : "campanhas"}`
+                          : "Nenhuma campanha com alcance medido"}
                       </span>
                     </div>
                   </div>
@@ -395,20 +394,6 @@ function RouteComponent() {
                     onOpenCampaign={(id) => navigate({ to: "/campaigns/$campaignId", params: { campaignId: id } })}
                     onOpenCampaigns={() => navigate({ to: "/campaigns" })}
                   />
-                  <div className="msm">
-                    <div>
-                      <small>Engajamento médio</small>
-                      <b>{aggregateMetrics.engagement ? `${aggregateMetrics.engagement.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—"}</b>
-                    </div>
-                    <div>
-                      <small>Conteúdos publicados</small>
-                      <b>{aggregateMetrics.publishedContent}</b>
-                    </div>
-                    <div>
-                      <small>Influenciadores ativos</small>
-                      <b>{aggregateMetrics.activeInfluencers}</b>
-                    </div>
-                  </div>
                 </>
               )}
             </section>
@@ -472,7 +457,7 @@ function WorkspaceBrand({ name, photo }: { name: string; photo?: string }) {
   );
 }
 
-const RANKING_SIZE = 4;
+const RANKING_SIZE = 3;
 
 /** Campanhas que mais alcançaram: foto, nome, alcance e a fatia de cada uma no total, em lista (não há série no tempo). */
 function ReachRanking({
@@ -497,13 +482,11 @@ function ReachRanking({
     );
   }
   const sorted = [...series].sort((a, b) => b.value - a.value);
-  const sum = sorted.reduce((n, r) => n + r.value, 0) || 1;
   const top = sorted.slice(0, RANKING_SIZE);
-  const max = top[0].value || 1;
   return (
     <div className="rk">
       <div className="rk-h">
-        <b>Campanhas que mais alcançaram</b>
+        <b>Maior alcance</b>
         {sorted.length > RANKING_SIZE && (
           <button type="button" onClick={onOpenCampaigns}>
             Ver todas
@@ -518,13 +501,9 @@ function ReachRanking({
               <RankThumb banner={banners.get(r.id)} name={r.label} />
               <span className="rk-tx">
                 <b title={r.label}>{r.label}</b>
-                <span className="rk-bar" aria-hidden="true">
-                  <i style={{ width: `${Math.max((r.value / max) * 100, 4)}%` }} />
-                </span>
               </span>
               <span className="rk-v">
                 <b>{compact(r.value)}</b>
-                <small>{Math.round((r.value / sum) * 100)}%</small>
               </span>
             </button>
           </li>

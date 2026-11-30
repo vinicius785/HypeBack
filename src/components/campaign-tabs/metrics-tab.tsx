@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import type {
   CampaignTopCityRow,
   CampaignAudienceByAgeResponse,
@@ -14,6 +14,7 @@ import type {
   CampaignPhase,
 } from "@/shared/types";
 import "@/styles/prototype-metrics.css";
+import { useCampaignReadOnly, useCampaignTabId } from "./read-only-context";
 
 type MetricKey = "reach" | "views" | "inter";
 type RangeKey = "7" | "30" | "all";
@@ -186,6 +187,11 @@ interface MetricsTabProps {
   topCities?: CampaignTopCityRow[];
   audienceByAge?: CampaignAudienceByAgeResponse | null;
   tabAnalyticsLoading?: boolean;
+  /**
+   * Métricas por conteúdo já prontas (id do conteúdo → métricas). Em só leitura vêm daqui (ou do provider) e a aba não
+   * consulta `useCampaignContentsMetricsMap`; fora dele, quando ausente, a aba busca na API como sempre.
+   */
+  contentsMetrics?: Record<string, ContentMetrics>;
 }
 
 export function MetricsTab({
@@ -195,9 +201,13 @@ export function MetricsTab({
   topCities = [],
   audienceByAge = null,
   tabAnalyticsLoading = false,
+  contentsMetrics,
 }: MetricsTabProps) {
   const navigate = useNavigate();
-  const { campaignId } = useParams({ from: "/(private)/(app)/campaigns/$campaignId" });
+  const campaignId = useCampaignTabId();
+  // Só leitura (franquia): métricas prontas, nenhuma consulta e sem "Ver criador" (que abre o perfil interno).
+  const { readOnly, data: readOnlyData } = useCampaignReadOnly();
+  const providedMetrics = contentsMetrics ?? (readOnly ? readOnlyData.contentsMetrics : undefined);
   const [selected, setSelected] = useState<CampaignContent | null>(null);
   const [metric, setMetric] = useState<MetricKey>("reach");
   const [range, setRange] = useState<RangeKey>("30");
@@ -208,8 +218,8 @@ export function MetricsTab({
   const [phaseOpen, setPhaseOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const contentsMetricsQuery = useCampaignContentsMetricsMap(campaignId ?? "");
-  const metricsById = contentsMetricsQuery.data?.by_content_id ?? EMPTY_CONTENT_METRICS_MAP;
+  const contentsMetricsQuery = useCampaignContentsMetricsMap(campaignId ?? "", !readOnly && !providedMetrics);
+  const metricsById = providedMetrics ?? contentsMetricsQuery.data?.by_content_id ?? EMPTY_CONTENT_METRICS_MAP;
   const getM = (id: string): ContentMetrics | null => metricsById[id] ?? null;
 
   useEffect(() => {
@@ -963,6 +973,7 @@ export function MetricsTab({
                       Ver post
                     </button>
                   )}
+                  {readOnly ? null : (
                   <button
                     className="btn out"
                     onClick={() =>
@@ -975,6 +986,7 @@ export function MetricsTab({
                     <I n="user" cls="sm" />
                     Ver criador
                   </button>
+                  )}
                 </div>
               </div>
             </section>

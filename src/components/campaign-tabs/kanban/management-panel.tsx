@@ -28,6 +28,7 @@ import {
   recentHistory,
   rejectionReason,
 } from "./panel-nav";
+import { useCampaignReadOnly } from "../read-only-context";
 
 
 interface Props {
@@ -87,6 +88,8 @@ export function ManagementPanel({
   onReject,
   onReconsider,
 }: Props) {
+  // Só leitura (franquia): o painel mostra o criador, as redes, a negociação e o histórico, sem nenhuma decisão.
+  const { readOnly } = useCampaignReadOnly();
   const [collapsed, setCollapsed] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
   const histRef = useRef<HTMLDivElement>(null);
@@ -240,7 +243,7 @@ export function ManagementPanel({
           {negotiationInline ? <div className="mgp-neg">{negotiation}</div> : null}
 
           <div className="mgp-dec">
-            {isSelectionColumn(column) ? (
+            {readOnly ? null : isSelectionColumn(column) ? (
               <SelectionPanelActions
                 key={inf.id}
                 campaignId={campaignId}
@@ -276,7 +279,7 @@ export function ManagementPanel({
       </div>
 
       {/* Recusar/Reconsiderar ficam fora da grade (o resumo do perfil e os cartões das redes têm a mesma altura) */}
-      {rejected || !isSelectionColumn(column) ? (
+      {!readOnly && (rejected || !isSelectionColumn(column)) ? (
         <div className="mgp-btns mgp-btns-row">
           {rejected ? (
             <button type="button" className="btn out" onClick={onReconsider}>

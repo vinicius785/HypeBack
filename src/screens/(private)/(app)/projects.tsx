@@ -238,28 +238,7 @@ function ProjectsPage() {
       {header(hasAny || unavailable || error ? (newButton ?? undefined) : undefined)}
 
       {hasAny && !unavailable && !error ? (
-        <div className="fade">
-          <div className="card" role="group" aria-label="Resumo de projetos">
-            <div className="stats apj-stats">
-              <div className="stat">
-                <small>Projetos ativos</small>
-                <b>{kpis.active}</b>
-              </div>
-              <div className={`stat${kpis.atRisk > 0 ? " warn" : ""}`}>
-                <small>Em risco</small>
-                <b>{kpis.atRisk}</b>
-              </div>
-              <div className={`stat${kpis.overdueTasks > 0 ? " bad" : ""}`}>
-                <small>Tarefas atrasadas</small>
-                <b>{kpis.overdueTasks}</b>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {hasAny && !unavailable && !error ? (
-        <ProjectToolbar query={query} onQuery={setQuery} filters={filters} onFilters={setFilters} responsibles={responsibles} view={view} onView={setView} />
+        <ProjectToolbar query={query} onQuery={setQuery} filters={filters} onFilters={setFilters} responsibles={responsibles} view={view} onView={setView} counts={{ all: projects.length, active: kpis.active, atRisk: kpis.atRisk }} />
       ) : null}
 
       {body}

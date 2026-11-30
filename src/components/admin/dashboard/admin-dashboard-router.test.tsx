@@ -21,11 +21,12 @@ const api = vi.hoisted(() => ({
   adminGetEnvelope: vi.fn(),
   adminFeed: vi.fn(),
   adminList: vi.fn(),
+  adminGetStamped: vi.fn(),
 }));
 
 vi.mock("@/lib/admin/admin-client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/admin/admin-client")>();
-  return { ...actual, adminGet: api.adminGet, adminGetEnvelope: api.adminGetEnvelope, adminFeed: api.adminFeed, adminList: api.adminList };
+  return { ...actual, adminGet: api.adminGet, adminGetEnvelope: api.adminGetEnvelope, adminFeed: api.adminFeed, adminList: api.adminList, adminGetStamped: api.adminGetStamped };
 });
 
 import { readPeriodSearch } from "@/lib/admin/period";
@@ -84,6 +85,8 @@ beforeEach(() => {
     data: [],
     meta: { page: 1, per_page: 1, total: path === "/admin/campaigns" ? 460 : 10, total_pages: 1, applications: { today: 5, last_7_days: 21, month_to_date: 55 } },
   }));
+  // as seções de crescimento (Ao longo do tempo, Perfil) montam junto no jsdom; aqui não interessam
+  api.adminGetStamped.mockReset().mockImplementation(() => new Promise(() => {}));
   api.adminFeed.mockReset().mockResolvedValue({ data: EVENTS, meta: { next_cursor: null, has_more: false } });
 });
 
@@ -129,6 +132,15 @@ describe("Dashboard com o roteador real", () => {
     await waitFor(() => expect(overviewParams()).toEqual([{ from: "2026-09-01", to: "2026-09-15" }]));
   });
 
+  it("?tab= antigo na URL é ignorado: a página abre inteira, no período padrão", async () => {
+    const router = renderAt("/admin/dashboard?tab=creators");
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    await waitFor(() => expect(overviewParams()).toEqual([{ from: "2026-10-01", to: "2026-10-31" }]));
+    expect(screen.getByRole("button", { name: "Este mês", pressed: true })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/dashboard");
+  });
+
   it("período inválido na URL abre a tela no padrão (o roteador mantém a busca crua; a tela a revalida)", async () => {
     renderAt("/admin/dashboard?period=decada&from=2026-02-30");
     expect(await screen.findByRole("button", { name: "Este mês", pressed: true })).toBeInTheDocument();
@@ -138,13 +150,14 @@ describe("Dashboard com o roteador real", () => {
 
   it.each([
     ["Clientes", "Clientes", "/admin/workspaces", {}],
-    ["Clientes", "Ativos", "/admin/workspaces", { status: "active", activity: "active" }],
     ["Usuários", "Usuários", "/admin/users", {}],
     ["Criadores", "Criadores", "/admin/creators", { status: "active" }],
     ["Campanhas", "Publicadas", "/admin/campaigns", { status: "published" }],
   ] as const)("clicar em %s › %s abre %s com os filtros na busca", async (panel, label, path, search) => {
     const router = renderAt("/admin/dashboard");
-    const region = await screen.findByRole("region", { name: panel });
+    // os cartões das áreas moram dentro do Resumo.
+    const summary = await screen.findByRole("region", { name: "Resumo" });
+    const region = within(summary).getByRole("region", { name: panel });
     await waitFor(() => expect(within(region).getByRole("link", { name: `Ver ${label}` })).toBeInTheDocument());
     await userEvent.click(within(region).getByRole("link", { name: `Ver ${label}` }));
 
@@ -155,13 +168,13 @@ describe("Dashboard com o roteador real", () => {
 
   it("um alerta leva à rota do servidor com os filtros na busca; 'Ver todos' abre a atividade", async () => {
     const router = renderAt("/admin/dashboard");
-    const attention = await screen.findByRole("region", { name: /^Precisa de atenção/ });
+    const attention = await screen.findByRole("region", { name: "Precisa de atenção" });
     await userEvent.click(await within(attention).findByRole("link", { name: /Saques de criadores travados/ }));
     expect(await screen.findByTestId("destino")).toHaveTextContent("/admin/financial");
     expect(router.state.location.search).toEqual({ type: "withdrawal" });
 
     router.history.back();
-    const back = await screen.findByRole("region", { name: /^Precisa de atenção/ });
+    const back = await screen.findByRole("region", { name: "Precisa de atenção" });
     await userEvent.click(within(back).getByRole("link", { name: "Ver todos" }));
     expect(await screen.findByTestId("destino")).toHaveTextContent("/admin/activity");
   });
@@ -180,7 +193,7 @@ describe("Dashboard com o roteador real", () => {
     await waitFor(() => expect(router.history.location.href).toBe("/admin/dashboard?period=week"));
 
     const clients = screen.getByRole("region", { name: "Clientes" });
-    await userEvent.click(within(clients).getByRole("link", { name: "Ver Ativos" }));
+    await userEvent.click(within(clients).getByRole("link", { name: "Ver Clientes" }));
     expect(await screen.findByTestId("destino")).toHaveTextContent("/admin/workspaces");
 
     router.history.back();

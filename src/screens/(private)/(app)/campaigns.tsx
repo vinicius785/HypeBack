@@ -14,7 +14,6 @@ import {
   SelectControl,
   SortControl,
   ViewSwitcher,
-  type ViewOption,
 } from "@/components/page/page-kit";
 import { Modal } from "@/components/ui/modal";
 import { CampaignCard, CampaignRow } from "@/components/campaign-card";
@@ -28,6 +27,15 @@ import { getUploadUrl } from "@/lib/utils/api";
 import { discardCampaignDraft, listCampaignDrafts } from "@/lib/campaign-draft";
 import { LocalDraftCard } from "@/components/local-draft-card";
 import { getCampaignStatusValue } from "@/shared/utils/campaign-status";
+import {
+  FILTERS,
+  FILTER_LABEL,
+  SORT_OPTIONS,
+  VIEW_OPTIONS,
+  normalizeText,
+  type FilterKey,
+  type SortKey,
+} from "@/lib/campaign-list-config";
 
 export const Route = createFileRoute("/(private)/(app)/campaigns")({
   // `?brand=<id da marca>` abre a lista já filtrada (vem da página Marcas). `tab`, `openChat`, `focusCampaignUser` e
@@ -47,36 +55,6 @@ export const Route = createFileRoute("/(private)/(app)/campaigns")({
   },
   component: RouteComponent,
 });
-
-type FilterKey = "all" | "active" | "draft" | "finished";
-type SortKey = "recent" | "pending" | "name";
-
-const FILTER_LABEL: Record<FilterKey, string> = {
-  all: "Todas",
-  active: "Ativas",
-  draft: "Rascunhos",
-  finished: "Finalizadas",
-};
-
-const FILTERS: Record<FilterKey, (status: string) => boolean> = {
-  all: () => true,
-  active: (s) => s === "active" || s === "published",
-  draft: (s) => s === "draft",
-  finished: (s) => s === "finished" || s === "completed",
-};
-
-const SORT_LABEL: Record<SortKey, string> = {
-  recent: "Mais recentes",
-  pending: "Mais pendências",
-  name: "Nome (A–Z)",
-};
-
-const SORT_OPTIONS = (Object.keys(SORT_LABEL) as SortKey[]).map((k) => [k, SORT_LABEL[k]] as const);
-
-const VIEW_OPTIONS: ViewOption<"grid" | "list">[] = [
-  { id: "grid", icon: "grid", label: "Cartões" },
-  { id: "list", icon: "list", label: "Lista" },
-];
 
 const EMPTY_MESSAGES: Record<FilterKey, { title: string; description: string }> = {
   all: {
@@ -98,8 +76,7 @@ const EMPTY_MESSAGES: Record<FilterKey, { title: string; description: string }> 
   },
 };
 
-const normalize = (s: string) =>
-  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const normalize = normalizeText;
 
 function RouteComponent() {
   const location = useLocation();

@@ -10,7 +10,8 @@ import { AccountTypeCard } from "@/components/workspace-settings/account-type-ca
 import { apiErr } from "@/components/workspace-settings/constants";
 import { DangerTab } from "@/components/workspace-settings/danger-tab";
 import { SettingsSection } from "@/components/workspace-settings/settings-section";
-import { PageContainer, PageControls, PageHeader, PageTabs } from "@/components/page/page-kit";
+import { PageContainer, PageHeader } from "@/components/page/page-kit";
+import { SettingsHero } from "@/components/workspace-settings/settings-hero";
 import { DeleteModal } from "@/components/workspace-settings/delete-modal";
 import { InviteModal, type InvitePayload } from "@/components/workspace-settings/invite-modal";
 import { PermModal } from "@/components/workspace-settings/perm-modal";
@@ -46,6 +47,7 @@ export const Route = createFileRoute("/(private)/(app)/workspace/settings")({
 
 type Tab = "brand" | "team" | "adv";
 const TAB_IDS: readonly Tab[] = ["brand", "team", "adv"];
+
 
 const NON_PRIVILEGED: WorkspaceRole[] = ["member", "aprovador", "observador", "juridico", "financeiro", "analista", "cliente"];
 
@@ -309,14 +311,21 @@ function WorkspaceSettingsScreen() {
     <div className="pv">
       <PageContainer>
         <PageHeader title="Configurações" subtitle="Gerencie a identidade, os acessos e as configurações do seu workspace." />
-        <PageControls>
-          <PageTabs
-            ariaLabel="Seções das configurações"
-            value={active}
-            onChange={setTab}
-            items={tabs.map(([id, label]) => ({ id, label, count: id === "team" && !loadingMembers ? members.length : undefined }))}
-          />
-        </PageControls>
+        <SettingsHero
+          name={ws.name ?? ""}
+          photo={ws.photo}
+          isAgency={isAgencyWs}
+          nicheName={niches.find((n) => ws.niche_id != null && String(n.id) === String(ws.niche_id))?.name}
+        >
+        <nav className="st-rail" role="tablist" aria-orientation="vertical" aria-label="Seções das configurações">
+          {tabs.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={active === id} aria-label={label} className={active === id ? "on" : ""} onClick={() => setTab(id)}>
+              <span>{label}</span>
+              {id === "team" && !loadingMembers ? <em>{members.length}</em> : null}
+            </button>
+          ))}
+        </nav>
+        </SettingsHero>
 
         <div className="st-body">
           <div className="st-panel" hidden={active !== "brand"}>

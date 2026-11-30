@@ -7,7 +7,6 @@ import {
   AdminPage,
   AdminPageHeader,
   AdminSearchInput,
-  AdminTabs,
   type AdminFilterDef,
 } from "@/components/admin/platform";
 import { I } from "@/components/prototype/ui";
@@ -17,7 +16,7 @@ import {
   useCanUseSecurity,
   useSecuritySummary,
 } from "@/hooks/admin/use-admin-security";
-import type { SecurityAlertStatus, SecurityWatchIp } from "@/shared/admin-platform.types";
+import type { SecurityAlertStatus } from "@/shared/admin-platform.types";
 
 import { useShield, useShieldHeld } from "@/hooks/admin/use-admin-shield";
 import { Sentinel } from "./sentinel";
@@ -39,16 +38,14 @@ import {
   SECURITY_STATUSES,
   SECURITY_TABS,
   SEVERITY_FILTERS,
-  WATCH_KINDS,
   WATCH_FILTERS,
   type KindFilter,
   type SeverityFilter,
-  type WatchKind,
   type SecurityTab,
   type WatchFilter,
 } from "./security-labels";
-import { SecurityWatchlistTab } from "./security-watchlist-tab";
-import { SecurityWatchIpsTab, WatchIpDialog } from "./security-watch-ips";
+import { WatchDialog } from "./security-watch-dialog";
+import { SecurityWatchTab } from "./security-watch-tab";
 
 import "@/styles/admin-security.css";
 
@@ -123,8 +120,6 @@ export function SecurityPage() {
     "unseen",
     SECURITY_STATUSES,
   );
-  // Dentro de "Vigiados": e-mails ou IPs (`?sub=ip`).
-  const [watchKind, setWatchKind] = useAdminSearchParam<WatchKind>("sub", "email", WATCH_KINDS);
   const summary = useSecuritySummary();
   const shield = useShield();
   const held = useShieldHeld();
@@ -134,10 +129,8 @@ export function SecurityPage() {
     useState<WatchFilter>(DEFAULT_WATCH_FILTER);
   const [term, setTerm] = useState("");
   const [adding, setAdding] = useState(false);
-  // IPs vigiados: o formulário abre pela ilha ("Vigiar IP") ou pelo link "Vigiar este IP" de um alerta (já com o IP).
-  const [ipFilter, setIpFilter] = useState<WatchFilter>(DEFAULT_WATCH_FILTER);
-  const [ipDialog, setIpDialog] = useState<{ ip?: string } | null>(null);
-  const [ipReactivating, setIpReactivating] = useState<SecurityWatchIp | null>(null);
+  // O IP que o link "Vigiar este IP" de um alerta já deixa preenchido no formulário.
+  const [prefill, setPrefill] = useState<string | undefined>(undefined);
   const [confirmAll, setConfirmAll] = useState(false);
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
@@ -343,22 +336,6 @@ export function SecurityPage() {
                     </button>
                   }
                 />
-              ) : tab === "watchlist" && watchKind === "ip" ? (
-                <AdminFilterBar
-                  compact
-                  filters={WATCH_FILTER_DEFS}
-                  values={{ state: ipFilter }}
-                  onChange={(patch) => {
-                    if (patch.state !== undefined) setIpFilter(patch.state as WatchFilter);
-                  }}
-                  onClear={() => setIpFilter(DEFAULT_WATCH_FILTER)}
-                  trailing={
-                    <button type="button" className="adm-sec-tool" data-primary="true" onClick={() => setIpDialog({})}>
-                      <I n="plus" cls="sm" />
-                      Vigiar IP
-                    </button>
-                  }
-                />
               ) : (
                 <AdminFilterBar
                   compact
@@ -367,7 +344,7 @@ export function SecurityPage() {
                       value={term}
                       onSearch={setTerm}
                       label="Buscar vigiados"
-                      placeholder="Buscar por e-mail, nome ou motivo"
+                      placeholder="Buscar por e-mail, IP, nome ou motivo"
                     />
                   }
                   searchLabel="Buscar vigiados"
@@ -379,14 +356,9 @@ export function SecurityPage() {
                   }}
                   onClear={() => setWatchFilter(DEFAULT_WATCH_FILTER)}
                   trailing={
-                    <button
-                      type="button"
-                      className="adm-sec-tool"
-                      data-primary="true"
-                      onClick={() => setAdding(true)}
-                    >
+                    <button type="button" className="adm-sec-tool" data-primary="true" onClick={() => setAdding(true)}>
                       <I n="plus" cls="sm" />
-                      Vigiar e-mail
+                      Vigiar
                     </button>
                   }
                 />
@@ -400,12 +372,11 @@ export function SecurityPage() {
           <SecurityAlertsTab
             status={status}
             kind={kindFilter}
-            onWatchIp={(ip) => setIpDialog({ ip })}
-            severity={severityFilter}
-            onFocusUrgent={() => {
-              setStatus("open");
-              setSeverityFilter("high");
+            onWatchIp={(ip) => {
+              setPrefill(ip);
+              setAdding(true);
             }}
+            severity={severityFilter}
             confirmAll={confirmAll}
             onConfirmAllChange={setConfirmAll}
           />
@@ -414,36 +385,26 @@ export function SecurityPage() {
             <ShieldHeldSection />
           </SecurityShieldTab>
         ) : (
-          <>
-            <AdminTabs
-              tabs={[
-                { id: "email", label: "E-mails" },
-                { id: "ip", label: "IPs" },
-              ]}
-              value={watchKind}
-              onChange={setWatchKind}
-              ariaLabel="Tipo de vigilância"
-              idPrefix="sec-watch"
-            />
-            {watchKind === "ip" ? (
-              <SecurityWatchIpsTab filter={ipFilter} onShowAll={() => setIpFilter("all")} reactivating={ipReactivating} onReactivatingChange={setIpReactivating} />
-            ) : (
-              <SecurityWatchlistTab
-                filter={watchFilter}
-                term={term}
-                adding={adding}
-                onAddingChange={setAdding}
-                onShowAll={() => setWatchFilter("all")}
-                onClearFilters={() => {
-                  setWatchFilter(DEFAULT_WATCH_FILTER);
-                  setTerm("");
-                }}
-              />
-            )}
-          </>
+          <SecurityWatchTab
+            filter={watchFilter}
+            term={term}
+            onShowAll={() => setWatchFilter("all")}
+            onClearFilters={() => {
+              setWatchFilter(DEFAULT_WATCH_FILTER);
+              setTerm("");
+            }}
+          />
         )}
       </div>
-      {ipDialog ? <WatchIpDialog initialIp={ipDialog.ip} onClose={() => setIpDialog(null)} /> : null}
+      {adding ? (
+        <WatchDialog
+          initialValue={prefill}
+          onClose={() => {
+            setAdding(false);
+            setPrefill(undefined);
+          }}
+        />
+      ) : null}
       {shieldDialog === "activate" ? (
         <ActivateDialog onClose={() => setShieldDialog(null)} />
       ) : null}

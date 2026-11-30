@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { SocialHandle } from "@/components/social-handle";
 import {
@@ -94,6 +94,7 @@ import { isShipmentColumn } from "./shared/shipment-panel-actions";
 import { isScriptColumn } from "./shared/script-panel-actions";
 import { isSelectionColumn } from "./shared/selection-panel-actions";
 import type { CampaignPhaseForCost } from "./shared/prices-utils";
+import { useCampaignReadOnly, useCampaignTabId } from "./read-only-context";
 
 /** Ancestral que rola a página (o conteúdo do app rola num contêiner próprio); `null` = a janela. */
 function scrollParentOf(el: HTMLElement): HTMLElement | null {
@@ -256,11 +257,11 @@ export function ManagementTab({
     () => getVisibleKanbanColumns(paymentType, participants),
     [paymentType, participants],
   );
-  const { campaignId } = useParams({
-    from: "/(private)/(app)/campaigns/$campaignId",
-  });
+  const campaignId = useCampaignTabId();
+  // Só leitura (franquia): sem arrastar, sem zona de recusa, sem chat, sem mudar status e sem as ações do painel.
+  const { readOnly } = useCampaignReadOnly();
   const navigate = useNavigate();
-  const { data: niches = [] } = useNiches();
+  const { data: niches = [] } = useNiches({ enabled: !readOnly });
   const [influencersState, setInfluencersState] = useState<
     ExtendedInfluencer[]
   >([]);
@@ -271,6 +272,7 @@ export function ManagementTab({
 
   /** Abre a gaveta de mensagens do topo já na conversa deste criador. */
   const openChat = (inf: ExtendedInfluencer) => {
+    if (readOnly) return;
     if (inf.user_id == null || String(inf.user_id).trim() === "") {
       toast.error("Este criador ainda não tem conversa disponível.");
       return;
@@ -289,7 +291,7 @@ export function ManagementTab({
   }, [openChatInfluencerId]);
 
   useEffect(() => {
-    if (!openChatInfluencerId) return;
+    if (!openChatInfluencerId || readOnly) return;
     if (openChatHandledKeyRef.current === openChatInfluencerId) return;
     if (isLoading) return;
 
@@ -467,8 +469,13 @@ export function ManagementTab({
   }, [focusCampaignUserId, influencersState]);
 
   // Hooks para mutations
-  const { mutate: updateStatus, isPending: isUpdatingStatus } =
+  const { mutate: mutateStatus, isPending: isUpdatingStatus } =
     useUpdateInfluencerStatus(campaignId);
+  // Em só leitura nenhuma mudança de status chega à API (a mutation nunca é disparada).
+  const updateStatus: typeof mutateStatus = (...args) => {
+    if (readOnly) return;
+    mutateStatus(...args);
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -478,6 +485,8 @@ export function ManagementTab({
     }),
     useSensor(KeyboardSensor),
   );
+  // Só leitura: o quadro não tem sensores, então nenhum cartão pode ser arrastado.
+  const noSensors = useSensors();
 
   const isCampaignUser = (_id: string) => true;
 
@@ -658,6 +667,7 @@ export function ManagementTab({
   const getSocialNetworkLabel = (network?: string) => getNetworkLabel(network, network || "N/A");
 
   const handleDragStart = (event: DragStartEvent) => {
+    if (readOnly) return;
     setActiveId(event.active.id as string);
   };
 
@@ -694,7 +704,7 @@ export function ManagementTab({
     const { active, over } = event;
     setActiveId(null);
 
-    if (!over) return;
+    if (!over || readOnly) return;
 
     const activeId = active.id as string;
     const overId = over.id as string;
@@ -972,6 +982,7 @@ export function ManagementTab({
   const columnById = new Map(kanbanColumns.map((c) => [c.id, c]));
 
   const handleCardAction = (inf: ExtendedInfluencer, column: string) => {
+    if (readOnly) return;
     // Etapa Seleção: a ação acontece no painel lateral do card.
     if (isSelectionColumn(column) || isScriptColumn(column) || isShipmentColumn(column) || isContentColumn(column)) {
       setPanelId(idToString(inf.id));
@@ -986,6 +997,7 @@ export function ManagementTab({
   };
 
   const openProfile = (inf: ExtendedInfluencer) => {
+    if (readOnly) return;
     const userId =
       inf.user_id != null && String(inf.user_id).trim() !== ""
         ? String(inf.user_id)
@@ -1108,6 +1120,7 @@ export function ManagementTab({
     onChat: openChat,
     onProfile: openProfile,
     onReject: (inf) => {
+      if (readOnly) return;
       setSelectedInfluencer(inf);
       setIsRejectModalOpen(true);
     },
@@ -1466,6 +1479,7 @@ export function ManagementTab({
                   onProfile={() => openProfile(shownInfluencer)}
                   onStageAction={() => handleCardAction(shownInfluencer, getCurrentStatus(shownInfluencer))}
                   onReject={() => {
+                    if (readOnly) return;
                     setSelectedInfluencer(shownInfluencer);
                     setIsRejectModalOpen(true);
                   }}
@@ -1483,7 +1497,7 @@ export function ManagementTab({
               )}
               <div className="kbw" ref={kbwRef}>
                 <DndContext
-                  sensors={sensors}
+                  sensors={readOnly ? noSensors : sensors}
                   collisionDetection={closestCorners}
                   // As colunas vazias se expandem ao começar o arrasto: as áreas de soltar mudam de lugar, então são medidas sempre.
                   measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
@@ -1548,7 +1562,7 @@ export function ManagementTab({
                       );
                     })}
                   </div>
-                  {activeId && draggedInf && canDropOnRejectZone(getCurrentStatus(draggedInf)) ? <RejectDropZone /> : null}
+                  {!readOnly && activeId && draggedInf && canDropOnRejectZone(getCurrentStatus(draggedInf)) ? <RejectDropZone /> : null}
                   <DragOverlay>
                     {activeId && draggedInf ? (
                       <DragOverlayCard
@@ -1566,7 +1580,7 @@ export function ManagementTab({
       </div>
 
       {/* Modal do influenciador */}
-      {isModalOpen && selectedInfluencer && (
+      {!readOnly && isModalOpen && selectedInfluencer && (
         <Modal
           title={`${selectedInfluencer.name} - Detalhes`}
           onClose={() => {
@@ -1820,7 +1834,7 @@ export function ManagementTab({
 
 
       {/* Modal de Rejeição */}
-      {selectedInfluencer && isRejectModalOpen && (
+      {!readOnly && selectedInfluencer && isRejectModalOpen && (
         <Modal
           title="Recusar influenciador"
           onClose={() => {
@@ -1894,7 +1908,7 @@ export function ManagementTab({
           </div>
         </Modal>
       )}
-      {profileUserId ? (
+      {!readOnly && profileUserId ? (
         <div className="mgv-prof">
           <InfluencerProfileDrawer influencerId={profileUserId} onClose={() => setProfileUserId(null)} />
         </div>

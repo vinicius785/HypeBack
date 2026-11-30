@@ -10,6 +10,7 @@ import {
 import type { RawCampaignScriptResponse } from "@/shared/types";
 
 import { RejectionModal } from "./rejection-modal";
+import { useCampaignReadOnly } from "../read-only-context";
 
 /** Colunas do quadro cuja ação acontece aqui (etapa Roteiros). */
 export const SCRIPT_COLUMNS = ["script_pending", "script_correction"] as const;
@@ -28,7 +29,7 @@ interface ScriptPanelActionsProps {
  * Roteiros do criador no painel lateral do card: lê o texto enviado e aprova ou
  * pede ajuste (com feedback), sem sair do quadro.
  */
-export function ScriptPanelActions({
+function ScriptPanelActionsInner({
   campaignId,
   influencerId,
   influencer,
@@ -138,4 +139,13 @@ export function ScriptPanelActions({
       />
     </div>
   );
+}
+
+/**
+ * Ações do painel nesta etapa. Em modo só leitura (franquia) não renderiza nada: nem as consultas da etapa nem as
+ * decisões (aprovar, recusar, enviar…) existem ali.
+ */
+export function ScriptPanelActions(props: ScriptPanelActionsProps) {
+  const { readOnly } = useCampaignReadOnly();
+  return readOnly ? null : <ScriptPanelActionsInner {...props} />;
 }

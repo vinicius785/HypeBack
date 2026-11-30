@@ -1,3 +1,4 @@
+import "@/styles/team-dialogs.css";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
@@ -90,7 +91,7 @@ export function InviteModal({ pending, canManagePermissions, forceNew, isAgency 
 
   return (
     <WkModal
-      cls="wkm wki"
+      cls="wkm wki wkx"
       sub="Equipe"
       title="Adicionar membro"
       bodyCls="wkm-b wkn-b"

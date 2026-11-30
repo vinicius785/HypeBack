@@ -22,6 +22,7 @@ import {
   fmtBRL,
   type CampaignPhaseForCost,
 } from "./prices-utils";
+import { useCampaignReadOnly } from "../read-only-context";
 
 /** Colunas do quadro cuja ação acontece aqui (etapa Seleção). */
 export const SELECTION_COLUMNS = [
@@ -61,7 +62,7 @@ interface SelectionPanelActionsProps {
  * Ações da etapa Seleção dentro do painel lateral do card: curadoria, aprovação
  * (com reserva de saldo) e recusa, por perfil/rede do criador.
  */
-export function SelectionPanelActions({
+function SelectionPanelActionsInner({
   campaignId,
   influencerId,
   column,
@@ -398,4 +399,13 @@ export function SelectionPanelActions({
       })}
     </div>
   );
+}
+
+/**
+ * Ações do painel nesta etapa. Em modo só leitura (franquia) não renderiza nada: nem as consultas da etapa nem as
+ * decisões (aprovar, recusar, enviar…) existem ali.
+ */
+export function SelectionPanelActions(props: SelectionPanelActionsProps) {
+  const { readOnly } = useCampaignReadOnly();
+  return readOnly ? null : <SelectionPanelActionsInner {...props} />;
 }

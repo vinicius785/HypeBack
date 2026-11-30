@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SocialHandle } from "@/components/social-handle";
-import { useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { Av, I } from "@/components/prototype/ui";
@@ -23,6 +22,7 @@ import {
   type InfluencerOption,
 } from "./contracts/send-contract-modal";
 import { TemplatePreviewModal } from "./contracts/template-preview-modal";
+import { useCampaignReadOnly, useCampaignTabId } from "./read-only-context";
 
 interface ContractsTabProps {
   /**
@@ -69,6 +69,7 @@ const TYPE_LABEL: Record<NonNullable<CampaignContract["contract_type"]>, string>
 };
 
 const SELECTABLE: ContractStatus[] = ["pending", "sent", "viewed"];
+const EMPTY_CONTRACTS: CampaignContract[] = [];
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -134,9 +135,9 @@ const norm = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function ContractsTab({ influencers = [] }: ContractsTabProps) {
-  const { campaignId } = useParams({
-    from: "/(private)/(app)/campaigns/$campaignId",
-  });
+  const campaignId = useCampaignTabId();
+  // Só leitura (franquia): as linhas vêm prontas do provider, sem consultas da campanha nem enviar/reenviar/baixar/selecionar.
+  const { readOnly, data: readOnlyData } = useCampaignReadOnly();
 
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -148,11 +149,10 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
   const allRef = useRef<HTMLInputElement>(null);
 
-  const {
-    data: contracts = [],
-    isLoading,
-    refetch,
-  } = useCampaignContracts(campaignId || "", {});
+  const contractsQuery = useCampaignContracts(readOnly ? "" : campaignId || "", {});
+  const { refetch } = contractsQuery;
+  const contracts = readOnly ? (readOnlyData.contracts ?? EMPTY_CONTRACTS) : (contractsQuery.data ?? EMPTY_CONTRACTS);
+  const isLoading = readOnly ? false : contractsQuery.isLoading;
 
   const { mutate: resend, isPending: isResending } = useResendContract(
     campaignId || "",
@@ -161,7 +161,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
     campaignId || "",
   );
   const { data: templates = [], isLoading: isLoadingTemplates } =
-    useContractTemplates();
+    useContractTemplates({ enabled: !readOnly });
 
   const usernameByUserId = useMemo(() => {
     const map = new Map<string, string>();
@@ -217,7 +217,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   const pct = total ? Math.round((signedCount / total) * 100) : 0;
 
   const selectableIds = visibleRows
-    .filter((c) => SELECTABLE.includes(effStatus(c)))
+    .filter((c) => !readOnly && SELECTABLE.includes(effStatus(c)))
     .map((c) => c.campaign_user_id);
   const nSel = selectableIds.filter((id) => checked.has(id)).length;
   const hasSelectable = selectableIds.length > 0;
@@ -256,7 +256,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   };
 
   const handleResend = (contract: CampaignContract) => {
-    if (!contract.id) return;
+    if (!contract.id || readOnly) return;
     resend(contract.id, {
       onSuccess: () => {
         toast.success("Contrato reenviado.");
@@ -288,7 +288,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   };
 
   const handleDownload = (contract: CampaignContract) => {
-    if (!contract.id) return;
+    if (!contract.id || readOnly) return;
     if (contract.signed_file_url) {
       window.open(contract.signed_file_url, "_blank", "noopener");
       return;
@@ -309,6 +309,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
 
   /** Ação primária da linha: Enviar (pending), Baixar (signed) ou Reenviar. */
   const rowAction = (c: CampaignContract) => {
+    if (readOnly) return;
     const s = effStatus(c);
     if (s === "pending") openSendModal(c.campaign_user_id);
     else if (s === "signed") handleDownload(c);
@@ -391,14 +392,16 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                       autoComplete="off"
                     />
                   </label>
-                  <button
-                    className="round"
-                    onClick={handleViewTemplate}
-                    aria-label="Ver modelo"
-                    title="Ver modelo"
-                  >
-                    <I n="file" cls="sm" />
-                  </button>
+                  {readOnly ? null : (
+                    <button
+                      className="round"
+                      onClick={handleViewTemplate}
+                      aria-label="Ver modelo"
+                      title="Ver modelo"
+                    >
+                      <I n="file" cls="sm" />
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="gscroll">
@@ -434,12 +437,12 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                       <span></span>
                       <span>Influenciador</span>
                       <span>Status</span>
-                      <span className="r">Ação</span>
+                      <span className="r">{readOnly ? "" : "Ação"}</span>
                     </div>
                     <div className={`ctlist gt ${hasSelectable ? "" : "nocb"}`}>
                       {visibleRows.map((r) => {
                         const s = effStatus(r);
-                        const can = SELECTABLE.includes(s);
+                        const can = !readOnly && SELECTABLE.includes(s);
                         const id = r.campaign_user_id;
                         return (
                           <div
@@ -476,6 +479,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                               {STATUS_LABEL[s]}
                             </span>
                             <span className="cra">
+                              {readOnly ? null : (
                               <button
                                 className="gact"
                                 disabled={(s === "signed" && isDownloading) || (s !== "pending" && s !== "signed" && isResending)}
@@ -484,6 +488,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                                 {s === "signed" && <I n="download" cls="sm" />}
                                 {s === "pending" ? "Enviar" : s === "signed" ? "Baixar" : "Reenviar"}
                               </button>
+                              )}
                             </span>
                           </div>
                         );
@@ -493,7 +498,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                 )}
               </div>
               <div id="ctbar">
-                {nChecked > 0 && (
+                {nChecked > 0 && !readOnly && (
                   <div className="gbar">
                     <span className="gbc">{nChecked}</span>
                     <b>selecionado{nChecked > 1 ? "s" : ""}</b>
@@ -559,7 +564,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                 username={usernameOf(selectedRow)}
                 network={networkOf(selectedRow)}
                 onClose={() => setSelectedId(null)}
-                onAction={() => rowAction(selectedRow)}
+                onAction={readOnly ? undefined : () => rowAction(selectedRow)}
                 onView={() => setDetail(selectedRow)}
               />
             )}
@@ -567,7 +572,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
         </div>
       </div>
 
-      {sendModalOpen && (
+      {sendModalOpen && !readOnly && (
         <SendContractModal
           campaignId={campaignId || ""}
           influencers={sendCandidates}
@@ -577,7 +582,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
         />
       )}
 
-      {templatesModalOpen && (
+      {templatesModalOpen && !readOnly && (
         <TemplatePreviewModal
           templates={templates}
           onClose={() => setTemplatesModalOpen(false)}
@@ -590,11 +595,15 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
           username={usernameOf(detail)}
           network={networkOf(detail)}
           onClose={() => setDetail(null)}
-          onResend={() => {
-            handleResend(detail);
-            setDetail(null);
-          }}
-          onDownload={() => handleDownload(detail)}
+          onResend={
+            readOnly
+              ? undefined
+              : () => {
+                  handleResend(detail);
+                  setDetail(null);
+                }
+          }
+          onDownload={readOnly ? undefined : () => handleDownload(detail)}
           isResending={isResending}
           isDownloading={isDownloading}
         />
@@ -619,7 +628,8 @@ function ContractSide({
   username?: string;
   network?: string;
   onClose: () => void;
-  onAction: () => void;
+  /** Sem `onAction` (só leitura): não há enviar, reenviar nem baixar. */
+  onAction?: () => void;
   onView: () => void;
 }) {
   const s = effStatus(row);
@@ -711,10 +721,12 @@ function ContractSide({
         ))}
       </section>
       <div className="drw-b">
-        <button className="btn" onClick={onAction}>
-          <I n={s === "pending" ? "send" : s === "signed" ? "download" : "refresh"} cls="sm" />
-          {s === "pending" ? "Enviar contrato" : s === "signed" ? "Baixar assinado" : "Reenviar"}
-        </button>
+        {onAction ? (
+          <button className="btn" onClick={onAction}>
+            <I n={s === "pending" ? "send" : s === "signed" ? "download" : "refresh"} cls="sm" />
+            {s === "pending" ? "Enviar contrato" : s === "signed" ? "Baixar assinado" : "Reenviar"}
+          </button>
+        ) : null}
         {!isPendingRow(row) && (
           <button className="btn out" onClick={onView}>
             Ver contrato
@@ -754,17 +766,19 @@ function ContractDetailModal({
   username?: string;
   network?: string;
   onClose: () => void;
-  onResend: () => void;
-  onDownload: () => void;
+  /** Sem `onResend`/`onDownload` (só leitura): o modal só mostra os dados. */
+  onResend?: () => void;
+  onDownload?: () => void;
   isResending: boolean;
   isDownloading: boolean;
 }) {
-  const showDownload = contract.status === "signed";
+  const showDownload = !!onDownload && contract.status === "signed";
   const showResend =
-    contract.status === "sent" ||
+    !!onResend &&
+    (contract.status === "sent" ||
     contract.status === "viewed" ||
     contract.status === "rejected" ||
-    contract.status === "expired";
+    contract.status === "expired");
 
   return (
     <Modal

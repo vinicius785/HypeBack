@@ -121,6 +121,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Clica no "i" de uma linha e devolve o balão (renderizado num portal, fora da linha). */
+async function openInfo(title: string): Promise<HTMLElement> {
+  await userEvent.click(screen.getByRole("button", { name: `Como é calculado: ${title}` }));
+  const pop = document.body.querySelector<HTMLElement>(".adm-pop");
+  expect(pop).not.toBeNull();
+  return pop!;
+}
+
 describe("Saúde: alertas", () => {
   it("agrupa por gravidade (crítico, atenção, informativo) com a contagem em texto simples e mostra título e contagem", async () => {
     renderHealth();
@@ -139,43 +147,50 @@ describe("Saúde: alertas", () => {
     expect(order.indexOf("Alertas: Atenção")).toBeLessThan(order.indexOf("Alertas: Informativo"));
   });
 
-  it("como no Dashboard, a linha diz a gravidade em texto pequeno; não há selo nem tipo", async () => {
+  it("a linha do alerta é simples: título, contagem com unidade e a seta; sem selo, tipo, ícone nem gravidade (o grupo já a diz)", async () => {
     renderHealth();
     const card = await screen.findByRole("article", { name: "Comprometido diverge das reservas" });
-    expect(within(card).getByText("Crítico")).toHaveAttribute("data-severity", "critical");
+    expect(within(card).queryByText("Crítico")).not.toBeInTheDocument();
     expect(within(card).queryByText("Alerta")).not.toBeInTheDocument();
     expect(card.querySelector(".adm-badge")).toBeNull();
+    // o único ícone é a seta do fim da linha (nada de ícone da gravidade)
+    expect(card.querySelectorAll("svg")).toHaveLength(1);
+    expect(within(card).getByRole("heading", { level: 4, name: "Comprometido diverge das reservas" })).toBeInTheDocument();
+    expect(within(card).getByText("7")).toBeInTheDocument();
+    expect(within(card).getByText("ocorrências")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /Ver todos/ }).querySelector("svg")).not.toBeNull();
   });
 
-  it("descrição, exemplos, regra e origem ficam recolhidos em 'Como é calculado'; à vista, título, contagem e a seta que leva à lista", async () => {
+  it("não há 'Como é calculado' recolhido na linha: o 'i' ao lado abre um balão com descrição, exemplos, regra e origem", async () => {
     renderHealth();
     const card = await screen.findByRole("article", { name: "Comprometido diverge das reservas" });
-    const details = card.querySelector("details")!;
-    expect(details).not.toHaveAttribute("open");
-    expect(within(details).getByText("Como é calculado", { selector: "summary" })).toBeInTheDocument();
-    expect(within(details).getByText("Regra")).toBeInTheDocument();
-    expect(within(details).getByText("workspace_balances.committed_cents diferente da soma das reservas do ledger")).toBeInTheDocument();
-    expect(within(details).getByText("Origem")).toBeInTheDocument();
-    expect(within(details).getByText("workspace_balances, balance_entries")).toBeInTheDocument();
-    expect(within(details).getByText(/Exemplos/)).toBeInTheDocument();
-    // em primeiro plano (fora do detalhe): título, contagem e a linha que leva à lista
-    expect(within(card).getByRole("heading", { level: 4, name: "Comprometido diverge das reservas" }).closest("details")).toBeNull();
-    expect(within(card).getByRole("link", { name: /Ver todos/ }).closest("details")).toBeNull();
-    expect(within(card).getByText("7").closest("details")).toBeNull();
+    expect(card.querySelector("details")).toBeNull();
+    expect(document.body.querySelector(".adm-pop")).toBeNull();
+    const info = within(card).getByRole("button", { name: "Como é calculado: Comprometido diverge das reservas" });
+    expect(info).toHaveAttribute("aria-expanded", "false");
 
-    await userEvent.click(within(details).getByText("Como é calculado"));
-    expect(details).toHaveAttribute("open");
+    const pop = await openInfo("Comprometido diverge das reservas");
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    expect(within(pop).getByText("Regra:")).toBeInTheDocument();
+    expect(within(pop).getByText("workspace_balances.committed_cents diferente da soma das reservas do ledger")).toBeInTheDocument();
+    expect(within(pop).getByText("Origem:")).toBeInTheDocument();
+    expect(within(pop).getByText("workspace_balances, balance_entries")).toBeInTheDocument();
+    expect(within(pop).getByText(/Exemplos/)).toBeInTheDocument();
+    // em primeiro plano (fora do balão): título, contagem e a linha que leva à lista
+    expect(pop.contains(within(card).getByText("7"))).toBe(false);
+    expect(pop.contains(within(card).getByRole("link", { name: /Ver todos/ }))).toBe(false);
   });
 
-  it("mostra os exemplos (só rótulos): os que têm tela viram link, e a linha leva à lista", async () => {
+  it("mostra os exemplos (só rótulos) no balão: os que têm tela viram link, e a linha leva à lista", async () => {
     renderHealth();
     const card = await screen.findByRole("article", { name: "Comprometido diverge das reservas" });
-    const sample = within(card).getByRole("link", { name: /Café Serra Verde/ });
+    const pop = await openInfo("Comprometido diverge das reservas");
+    const sample = within(pop).getByRole("link", { name: /Café Serra Verde/, hidden: true });
     expect(sample).toHaveAttribute("href", "/admin/workspaces/7a1e0000-0000-4000-8000-000000000002");
-    expect(within(card).getByText("R$ 250,00 de diferença")).toBeInTheDocument();
+    expect(within(pop).getByText("R$ 250,00 de diferença")).toBeInTheDocument();
     // cobrança não tem página própria: texto, não link
-    expect(within(card).getByText("Cobrança pay_8a7b").closest("a")).toBeNull();
-    expect(within(card).getByText(/Exemplos \(2 de 7\)/)).toBeInTheDocument();
+    expect(within(pop).getByText("Cobrança pay_8a7b").closest("a")).toBeNull();
+    expect(within(pop).getByText(/Exemplos \(2 de 7\)/)).toBeInTheDocument();
 
     const all = within(card).getByRole("link", { name: /Ver todos/ });
     expect(all.getAttribute("href")).toContain("/admin/workspaces");
@@ -196,19 +211,20 @@ describe("Saúde: alertas", () => {
 });
 
 describe("Saúde: sugestões", () => {
-  it("ficam numa seção própria (sem selo 'Sugestão'), com o limite da regra recolhido em 'Como é calculado'", async () => {
+  it("ficam numa seção própria (sem selo 'Sugestão'), com a gravidade em texto pequeno e o limite da regra no balão do 'i'", async () => {
     renderHealth();
     const row = await screen.findByRole("listitem", { name: "Workspaces sem atividade" });
     expect(within(row).queryByText("Sugestão")).not.toBeInTheDocument();
     expect(row.querySelector(".adm-badge")).toBeNull();
-    const details = row.querySelector("details")!;
-    expect(details).not.toHaveAttribute("open");
-    expect(within(details).getByText("Limite e regra")).toBeInTheDocument();
-    expect(within(details).getByText(/Sem campanha nem aporte há 30 dias ou mais/)).toBeInTheDocument();
-    expect(within(details).getByText("Origem")).toBeInTheDocument();
+    expect(row.querySelector("details")).toBeNull();
     expect(within(row).getByText("Informativo")).toHaveAttribute("data-severity", "info");
-    expect(within(row).getByText("12").closest("details")).toBeNull();
+    expect(within(row).getByText("12")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: /Ver todos/ }).getAttribute("href")).toContain("inactive=");
+
+    const pop = await openInfo("Workspaces sem atividade");
+    expect(within(pop).getByText("Limite e regra:")).toBeInTheDocument();
+    expect(within(pop).getByText(/Sem campanha nem aporte há 30 dias ou mais/)).toBeInTheDocument();
+    expect(within(pop).getByText("Origem:")).toBeInTheDocument();
   });
 
   it("alerta e sugestão não se misturam: a sugestão não aparece entre os alertas e vice-versa", async () => {
@@ -220,7 +236,7 @@ describe("Saúde: sugestões", () => {
     expect(screen.queryByRole("listitem", { name: "Comprometido diverge das reservas" })).not.toBeInTheDocument();
   });
 
-  it("os exemplos da sugestão ficam no 'Como é calculado'", async () => {
+  it("os exemplos da sugestão ficam no balão do 'i'", async () => {
     respond([
       makeAlert({
         id: "sug-2",
@@ -234,8 +250,9 @@ describe("Saúde: sugestões", () => {
     ]);
     renderHealth();
     const row = await screen.findByRole("listitem", { name: "Workspaces sem atividade" });
-    const sample = within(row).getByRole("link", { name: /Café Serra Verde/ });
-    expect(sample.closest("details")).not.toBeNull();
+    expect(within(row).queryByRole("link", { name: /Café Serra Verde/ })).not.toBeInTheDocument();
+    const pop = await openInfo("Workspaces sem atividade");
+    expect(within(pop).getByRole("link", { name: /Café Serra Verde/, hidden: true })).toBeInTheDocument();
   });
 
   it("nenhuma sugestão: diz isso", async () => {

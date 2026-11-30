@@ -13,6 +13,7 @@ import {
 import type { RawCampaignContentResponse } from "@/shared/types";
 
 import { ContentPreview } from "./content-preview";
+import { useCampaignReadOnly } from "../read-only-context";
 
 /** Colunas do quadro cuja ação acontece aqui (etapa Conteúdo). */
 export const CONTENT_COLUMNS = ["pending_approval", "in_correction", "content_approved"] as const;
@@ -35,7 +36,7 @@ interface ContentPanelActionsProps {
  * Conteúdos do criador no painel lateral do card: vê o post, aprova ou pede
  * ajuste (feedback do vídeo e da legenda), sem sair do quadro.
  */
-export function ContentPanelActions({
+function ContentPanelActionsInner({
   campaignId,
   influencerId,
   highlightContentId,
@@ -194,4 +195,13 @@ export function ContentPanelActions({
       )}
     </div>
   );
+}
+
+/**
+ * Ações do painel nesta etapa. Em modo só leitura (franquia) não renderiza nada: nem as consultas da etapa nem as
+ * decisões (aprovar, recusar, enviar…) existem ali.
+ */
+export function ContentPanelActions(props: ContentPanelActionsProps) {
+  const { readOnly } = useCampaignReadOnly();
+  return readOnly ? null : <ContentPanelActionsInner {...props} />;
 }

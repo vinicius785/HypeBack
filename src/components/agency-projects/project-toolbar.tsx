@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { FilterButton, FilterChips, PageControls, PageToolbar, SearchInput, SortControl, ViewSwitcher, type ViewOption } from "@/components/page/page-kit";
+import { FilterButton, FilterChips, PageControls, PageTabs, PageToolbar, SearchInput, SortControl, ViewSwitcher, type ViewOption } from "@/components/page/page-kit";
 
 import {
   PROJECT_HEALTH_FILTER_LABEL,
@@ -51,24 +51,31 @@ interface ProjectToolbarProps {
   onFilters: (f: ProjectFilters) => void;
   /** Quem aparece como responsável nos projetos (lista do filtro "Responsável"). */
   responsibles: readonly ResponsibleOption[];
+  /** Contagens das abas Todos, Ativos e Em risco; sem elas a barra não mostra abas. */
+  counts?: { all: number; active: number; atRisk: number };
 }
 
 /**
  * Busca, Filtros (popover com contador: Status, Saúde, Responsável) e Ordenar na barra do kit de páginas, com os
  * filtros ativos como chips que se removem um a um.
  */
-export function ProjectToolbar({ query, onQuery, filters, onFilters, responsibles, view, onView }: ProjectToolbarProps) {
+export function ProjectToolbar({ query, onQuery, filters, onFilters, responsibles, view, onView, counts }: ProjectToolbarProps) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   const activeCount = countActiveProjectFilters(filters);
   const reset = () => onFilters(clearProjectFilters(filters));
   const responsibleName = responsibles.find((r) => r.id === filters.responsible)?.name;
 
+  // As abas (Todos, Ativos, Em risco) mexem em Status e Saúde: o chip que repete a aba escolhida não aparece.
+  const tab = filters.health === "em_risco" && filters.status === "all" ? "risk" : filters.health === "all" && filters.status === "ativo" ? "active" : filters.health === "all" && filters.status === "all" ? "all" : "";
+  const tabOwnsStatus = Boolean(counts) && (tab === "active" || tab === "risk");
+  const tabOwnsHealth = Boolean(counts) && tab === "risk";
+
   const chips = [
-    ...(filters.status !== "all"
+    ...(filters.status !== "all" && !tabOwnsStatus
       ? [{ id: "status", label: `Status: ${PROJECT_STATUS_FILTER_LABEL[filters.status]}`, onRemove: () => onFilters({ ...filters, status: "all" }) }]
       : []),
-    ...(filters.health !== "all"
+    ...(filters.health !== "all" && !tabOwnsHealth
       ? [{ id: "health", label: `Saúde: ${PROJECT_HEALTH_FILTER_LABEL[filters.health]}`, onRemove: () => onFilters({ ...filters, health: "all" }) }]
       : []),
     ...(filters.responsible !== "all"
@@ -78,6 +85,22 @@ export function ProjectToolbar({ query, onQuery, filters, onFilters, responsible
 
   return (
     <PageControls>
+      {counts ? (
+        <PageTabs
+          ariaLabel="Situação dos projetos"
+          value={tab}
+          onChange={(id) => {
+            if (id === "active") onFilters({ ...filters, status: "ativo", health: "all" });
+            else if (id === "risk") onFilters({ ...filters, status: "all", health: "em_risco" });
+            else onFilters({ ...filters, status: "all", health: "all" });
+          }}
+          items={[
+            { id: "all", label: "Todos", count: counts.all },
+            { id: "active", label: "Ativos", count: counts.active },
+            { id: "risk", label: "Em risco", count: counts.atRisk },
+          ]}
+        />
+      ) : null}
       <PageToolbar>
         <SearchInput value={query} onChange={onQuery} placeholder="Buscar por projeto, descrição ou responsável" label="Buscar projeto" />
 

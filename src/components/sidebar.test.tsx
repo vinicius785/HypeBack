@@ -116,6 +116,7 @@ describe("WORKSPACE_NAV (clientes)", () => {
           ["Marcas", "/brands"],
           ["Projetos", "/projects"],
           ["Campanhas", "/campaigns"],
+          ["Franquias", "/franchise"],
           ["Criadores", "/creators"],
           ["Lives", "/lives"],
         ],
@@ -123,6 +124,9 @@ describe("WORKSPACE_NAV (clientes)", () => {
       ["Financeiro", [["Financeiro", "/financial"]]],
       ["Administração", [["Backoffice", "/admin/dashboard"]]],
     ]);
+    // Franquias só existe para a marca-mãe com vínculo ativo ou para a unidade da rede (e com a flag ligada): nos demais o item nem aparece.
+    const franchise = WORKSPACE_NAV.flatMap((g) => g.items).find((i) => i.label === "Franquias");
+    expect(franchise?.franchise).toBe(true);
     const backoffice = WORKSPACE_NAV.flatMap((g) => g.items).find((i) => i.label === "Backoffice");
     expect(backoffice?.platformStaffOnly).toBe(true);
     // Marcas só existe para agência: nos demais workspaces o item nem aparece.

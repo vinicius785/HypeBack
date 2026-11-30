@@ -1,28 +1,21 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 
 import {
   adminToast,
   AdminDialog,
-  AdminEmptyState,
-  AdminErrorState,
-  AdminListSkeleton,
-  AdminSection,
 } from "@/components/admin/platform";
-import { useSecurityWatchIps, useStopWatchingIp, useWatchIp } from "@/hooks/admin/use-admin-security";
+import { useWatchIp } from "@/hooks/admin/use-admin-security";
 import { describeAdminError } from "@/lib/admin/admin-errors";
 import type { SecurityWatchIp } from "@/shared/admin-platform.types";
 
 import {
   DEFAULT_WATCH_DAYS,
-  DEFAULT_WATCH_FILTER,
   normalizeIp,
   REASON_MAX,
   REASON_MIN,
   WATCH_DURATIONS,
   WATCH_IP_NOTE,
-  type WatchFilter,
 } from "./security-labels";
-import { WatchTriage, type WatchItem } from "./security-watch-triage";
 
 import "@/styles/admin-security.css";
 
@@ -143,73 +136,5 @@ export function WatchIpDialog({ onClose, initialIp, initialReason }: { onClose: 
         </div>
       ) : null}
     </AdminDialog>
-  );
-}
-
-/** Aba "IPs vigiados": os IPs sob vigilância (ativos primeiro). O filtro e o "Vigiar IP" ficam na ilha da tela. */
-export function SecurityWatchIpsTab({
-  filter,
-  onShowAll,
-  reactivating,
-  onReactivatingChange,
-}: {
-  filter: WatchFilter;
-  onShowAll: () => void;
-  reactivating: SecurityWatchIp | null;
-  onReactivatingChange: (watch: SecurityWatchIp | null) => void;
-}) {
-  const query = useSecurityWatchIps();
-  const stop = useStopWatchingIp();
-
-  const all = useMemo(() => (query.data ? sortWatchIps(query.data) : []), [query.data]);
-  const list = useMemo(() => all.filter((watch) => filter === "all" || (filter === "active" ? watch.active : !watch.active)), [all, filter]);
-  const items: WatchItem[] = useMemo(
-    () =>
-      list.map((watch) => ({
-        id: watch.id,
-        label: watch.ip,
-        mono: true,
-        reason: watch.reason,
-        active: watch.active,
-        createdAt: watch.created_at,
-        deactivatedAt: watch.deactivated_at,
-        expiresAt: watch.expires_at,
-        lastActivityAt: watch.last_activity_at,
-      })),
-    [list],
-  );
-
-  let body;
-  if (query.isLoading) body = <AdminListSkeleton variant="rows" rows={3} ariaLabel="Carregando IPs vigiados…" />;
-  else if (query.error) body = <AdminErrorState compact error={query.error} onRetry={() => void query.refetch()} retrying={query.isRefetching} />;
-  else if (all.length === 0) {
-    body = <AdminEmptyState compact icon="eye" title="Nenhum IP vigiado" description="Use “Vigiar IP”, na ilha, ou o link “Vigiar este IP” de um alerta." />;
-  } else if (list.length === 0 && filter === DEFAULT_WATCH_FILTER) {
-    body = (
-      <AdminEmptyState
-        compact
-        icon="eye"
-        title="Nenhum IP vigiado ativo"
-        description="Todos os IPs da lista já foram encerrados. O histórico está em “Todos”."
-        action={
-          <button type="button" className="btn out adm-btn-sm" onClick={onShowAll}>
-            Ver todos
-          </button>
-        }
-      />
-    );
-  } else if (list.length === 0) {
-    body = <AdminEmptyState compact icon="search" title="Nada encontrado" description="Nenhum IP combina com o filtro." />;
-  } else {
-    body = <WatchTriage kind="ip" items={items} onStop={(id) => stop.mutateAsync(id)} onReactivate={(item) => onReactivatingChange(all.find((watch) => watch.id === item.id) ?? null)} />;
-  }
-
-  return (
-    <>
-      <AdminSection flush title="IPs que estamos vigiando" description={WATCH_IP_NOTE}>
-        {body}
-      </AdminSection>
-      {reactivating ? <WatchIpDialog initialIp={reactivating.ip} initialReason={reactivating.reason} onClose={() => onReactivatingChange(null)} /> : null}
-    </>
   );
 }

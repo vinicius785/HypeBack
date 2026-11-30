@@ -16,22 +16,12 @@ import {
 import { useAdminActivityFeed } from "@/hooks/admin/use-admin-activity";
 import { ADMIN_TIME_ZONE, formatDateTime } from "@/lib/admin/format";
 import { ACTIVITY_KIND_LABEL } from "@/lib/admin/labels";
-import type { AdminActivityEvent, AdminActivityKind, AdminDateRange } from "@/shared/admin-platform.types";
+import type { AdminActivityEvent, AdminDateRange } from "@/shared/admin-platform.types";
 
 import { civilDayOf, formatTimeOfDay } from "./activity-format";
 import { ACTIVITY_KINDS, isAuditTargetType, TARGET_ID_MAX_LENGTH, type ActivityFilters } from "./activity-search";
 
 import "@/styles/admin-activity.css";
-
-/** Ícones do mapa `I` (os mesmos do menu do Admin onde existem): um por tipo, todos neutros e decorativos. */
-const KIND_ICON: Record<AdminActivityKind, string> = {
-  admin_action: "gear",
-  workspace_created: "box",
-  campaign_created: "mega",
-  charge_paid: "banknote",
-  member_joined: "user",
-  withdrawal_paid: "wallet",
-};
 
 /** Para onde leva o alvo de um evento, quando a tela dele existe. */
 function targetLink(target: AdminActivityEvent["target"]): AdminLinkTarget | undefined {
@@ -101,9 +91,9 @@ function ActivityItem({ event }: { event: AdminActivityEvent }) {
 
   return (
     <AdminTimelineItem
-      icon={KIND_ICON[event.kind] ?? "clock"}
       title={event.title}
       meta={meta}
+      defaultOpen
       time={formatTimeOfDay(event.occurred_at)}
       dateTime={event.occurred_at}
       timeTitle={`${formatDateTime(event.occurred_at)}, horário de São Paulo`}
@@ -138,15 +128,11 @@ export function ActivityFeed({ filters, period, filtered, onClearFilters }: Acti
 
   return (
     <div className="adm-act-stack adm-act-feed">
-      <AdminSection
-        title="Linha do tempo"
-        description={
-          <>
-            Não é um registro completo: mostra só alguns tipos de evento.{" "}
-            <AdminInfoPopover prefix="Como ler" label="Linha do tempo">{TIMELINE_HELP}</AdminInfoPopover>
-          </>
-        }
-      >
+      <AdminSection>
+        <p className="adm-act-note">
+          Não é um registro completo: mostra só alguns tipos de evento.{" "}
+          <AdminInfoPopover prefix="Como ler" label="Linha do tempo">{TIMELINE_HELP}</AdminInfoPopover>
+        </p>
         {query.isLoading ? (
           <AdminListSkeleton variant="timeline" rows={6} ariaLabel="Carregando atividades…" />
         ) : query.error && rows.length === 0 ? (

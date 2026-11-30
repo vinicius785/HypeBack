@@ -59,12 +59,12 @@ export function useContractStatus(campaignId: string, contractId: string) {
 // Templates / variáveis / defaults
 // ---------------------------------------------------------------------------
 
-export function useContractTemplates() {
+export function useContractTemplates(options?: { enabled?: boolean }) {
   const workspaceId = useWorkspaceQueryKey();
   return useQuery({
     queryKey: withWorkspaceKey(["contract-templates"], workspaceId),
     queryFn: () => getContractTemplates(),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options?.enabled ?? true),
     staleTime: 5 * 60 * 1000,
   });
 }

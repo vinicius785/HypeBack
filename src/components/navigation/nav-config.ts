@@ -29,6 +29,12 @@ export interface NavItem {
   platformAdminOnly?: boolean;
   /** Só aparece quando o workspace selecionado é de agência (`account_type = agency`); o backend responde 403 nos demais. */
   agencyOnly?: boolean;
+  /**
+   * Franquias: aparece para a marca-mãe com vínculo ativo ("Franquias") e para a unidade da rede, com o vínculo ativo ou o convite por
+   * responder ("Minha rede", o rótulo muda no `useNavSections`). A flag `FRANCHISE_ENABLED` também precisa estar ligada; a API segue
+   * sendo a barreira.
+   */
+  franchise?: boolean;
   /** Área interna da agência: não aparece para o Cliente (papel `cliente`), que só acompanha as campanhas das marcas dele. */
   teamOnly?: boolean;
   /** Atalho fixo da barra inferior do celular; o resto fica na gaveta "Mais". */
@@ -59,8 +65,9 @@ export const WORKSPACE_NAV: readonly NavSection[] = [
     items: [
       { id: "brands", label: "Marcas", icon: "box", href: "/brands", permission: "campaigns_read", agencyOnly: true, teamOnly: true },
       // Tarefas e entregas do time da agência; reaproveita as permissões de campanha (ver `docs/agency-projects-spec.md`).
-      { id: "projects", label: "Projetos", icon: "list", href: "/projects", permission: "campaigns_read", agencyOnly: true, teamOnly: true },
+      { id: "projects", label: "Projetos", icon: "navprojects", href: "/projects", permission: "campaigns_read", agencyOnly: true, teamOnly: true },
       { id: "campaigns", label: "Campanhas", icon: "mega", href: "/campaigns", permission: "campaigns_read", pinned: true, badge: "activeCampaigns" },
+      { id: "franchise", label: "Franquias", icon: "navbrands", href: "/franchise", franchise: true },
       { id: "creators", label: "Criadores", icon: "users", href: "/creators", permission: "catalog_read", pinned: true, teamOnly: true },
       { id: "lives", label: "Lives", icon: "video", href: "/lives", permission: "community_lives_read" },
     ],
@@ -105,7 +112,7 @@ export const PLATFORM_NAV: readonly NavSection[] = [
   {
     id: "visao-geral",
     label: "Visão geral",
-    items: [{ id: "dashboard", label: "Dashboard", icon: "chart", href: "/admin/dashboard", pinned: true }],
+    items: [{ id: "dashboard", label: "Dashboard", icon: "navdash", href: "/admin/dashboard", pinned: true }],
   },
   {
     id: "gestao",
@@ -114,24 +121,24 @@ export const PLATFORM_NAV: readonly NavSection[] = [
       { id: "people", label: "Pessoas", icon: "users", href: groupHref("people"), pinned: true },
       { id: "campaigns", label: "Campanhas", icon: "mega", href: "/admin/campaigns" },
       { id: "financial", label: "Financeiro", icon: "banknote", href: "/admin/financial", pinned: true },
-      { id: "community", label: "Comunidade", icon: "msg", href: "/admin/groups" },
+      { id: "community", label: "Comunidade", icon: "navchat", href: "/admin/groups" },
     ],
   },
   {
     id: "operacao",
     label: "Operação",
     items: [
-      { id: "support", label: "Atendimento", icon: "flag", href: "/admin/support" },
+      { id: "support", label: "Atendimento", icon: "navsupport", href: "/admin/support" },
       { id: "notifications", label: "Notificações", icon: "bell", href: "/admin/notifications" },
-      { id: "popups", label: "Pop-ups", icon: "phone", href: "/admin/popups" },
-      { id: "monitoring", label: "Monitoramento", icon: "clock", href: "/admin/activity" },
+      { id: "popups", label: "Pop-ups", icon: "navpopup", href: "/admin/popups" },
+      { id: "monitoring", label: "Monitoramento", icon: "navmonitor", href: "/admin/activity" },
     ],
   },
   {
     id: "administracao",
     label: "Administração",
     items: [
-      { id: "security", label: "Segurança", icon: "lock", href: "/admin/security", platformAdminOnly: true, badge: "securityAlerts" },
+      { id: "security", label: "Segurança", icon: "navsec", href: "/admin/security", platformAdminOnly: true, badge: "securityAlerts" },
     ],
   },
 ];

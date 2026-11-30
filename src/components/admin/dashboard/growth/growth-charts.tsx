@@ -236,6 +236,8 @@ export interface LineSeries {
   key: string;
   label: string;
   values: readonly number[];
+  /** Cor da linha: "good" (verde) ou "bad" (vermelho). Sem tom, vale o traço (cheio, tracejado…). */
+  tone?: "good" | "bad";
 }
 
 /**
@@ -263,23 +265,42 @@ export function LineChart({
   const x = (i: number) => PAD.left + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
   const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
   const step = n > 8 ? Math.ceil(n / 8) : 1;
+  // Os números em cima de cada ponto: todos quando cabem; com muitos pontos, de tantos em tantos, mais o maior e o último.
+  const valueStep = n > 16 ? Math.ceil(n / 12) : 1;
+  const showValue = (s: LineSeries, i: number) => {
+    const v = s.values[i] ?? 0;
+    if (s.tone === "bad" && v === 0) return false; // zeros da linha vermelha só poluem o eixo
+    return valueStep === 1 || i % valueStep === 0 || i === n - 1 || v === Math.max(...s.values);
+  };
 
   return (
     <figure className="adm-gr-chart">
       <svg viewBox={`0 0 ${COL_W} ${COL_H}`} role="img" aria-labelledby={id} focusable="false">
         <title id={id}>{label}</title>
         <line x1={PAD.left} x2={COL_W - PAD.right} y1={PAD.top + innerH} y2={PAD.top + innerH} className="adm-gr-axis" />
-        <text x={PAD.left} y={PAD.top - 8} className="adm-gr-val">
-          {format(max)}
-        </text>
         {series.map((s, si) => (
-          <g key={s.key} className="adm-gr-line" data-series={si}>
+          <g key={s.key} className="adm-gr-line" data-series={si} data-tone={s.tone}>
             <polyline points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" />
             {s.values.map((v, i) => (
               <circle key={i} cx={x(i)} cy={y(v)} r={3}>
                 <title>{`${s.label}, ${xTitles?.[i] ?? xLabels[i]}: ${format(v)}`}</title>
               </circle>
             ))}
+            {s.values.map((v, i) =>
+              showValue(s, i) ? (
+                <text
+                  key={`v${i}`}
+                  x={x(i)}
+                  y={y(v) - 9}
+                  textAnchor="middle"
+                  className="adm-gr-vtxt"
+                  data-tone={s.tone}
+                  aria-hidden="true"
+                >
+                  {format(v)}
+                </text>
+              ) : null,
+            )}
           </g>
         ))}
         {xLabels.map((text, i) =>
@@ -294,7 +315,7 @@ export function LineChart({
         <ul className="adm-gr-legend">
           {series.map((s, si) => (
             <li key={s.key}>
-              <svg width="26" height="10" aria-hidden="true" className="adm-gr-line" data-series={si}>
+              <svg width="26" height="10" aria-hidden="true" className="adm-gr-line" data-series={si} data-tone={s.tone}>
                 <line x1="1" y1="5" x2="25" y2="5" />
               </svg>
               {s.label}
@@ -325,6 +346,81 @@ export function LineChart({
           ))}
         </tbody>
       </table>
+    </figure>
+  );
+}
+
+// ───────────────────────── pizza ─────────────────────────
+
+export interface PieSlice {
+  key: string;
+  label: string;
+  value: number;
+  /** Posição na paleta (0 a 5); sem ela vale a ordem da fatia. */
+  tone?: number;
+}
+
+/** "<1%" para fatias pequenas (em vez de 0%), inteiro nas demais. */
+function percentText(value: number, total: number): string {
+  if (total <= 0) return "—";
+  const pct = (value / total) * 100;
+  return pct > 0 && pct < 1 ? "<1%" : `${Math.round(pct)}%`;
+}
+
+const PIE_R = 42;
+const PIE_C = 2 * Math.PI * PIE_R;
+
+/** Pizza (rosca) com a legenda ao lado: cada fatia com nome, quantidade e porcentagem. As cores seguem a ordem das fatias. */
+export function PieChart({ slices, label }: { slices: readonly PieSlice[]; label: string }) {
+  const id = useId();
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  let offset = 0;
+  return (
+    <figure className="adm-gr-pie">
+      <svg viewBox="0 0 100 100" role="img" aria-labelledby={id} focusable="false">
+        <title id={id}>{label}</title>
+        <circle cx="50" cy="50" r={PIE_R} className="adm-gr-pie-bg" />
+        <text x="50" y="50" textAnchor="middle" className="adm-gr-pie-total">
+          {formatInt(total)}
+        </text>
+        <text x="50" y="62" textAnchor="middle" className="adm-gr-pie-sub">
+          criadores
+        </text>
+        {total > 0
+          ? slices.map((slice, i) => {
+              const length = (slice.value / total) * PIE_C;
+              const arc = (
+                <circle
+                  key={slice.key}
+                  cx="50"
+                  cy="50"
+                  r={PIE_R}
+                  className="adm-gr-pie-slice"
+                  data-i={(slice.tone ?? i) % 6}
+                  strokeDasharray={`${length} ${PIE_C - length}`}
+                  strokeDashoffset={-offset}
+                  transform="rotate(-90 50 50)"
+                >
+                  <title>{`${slice.label}: ${slice.value}`}</title>
+                </circle>
+              );
+              offset += length;
+              return arc;
+            })
+          : null}
+      </svg>
+      <ul className="adm-gr-pie-legend">
+        {slices.map((slice, i) =>
+          slice.value > 0 ? (
+            <li key={slice.key}>
+              <i data-i={(slice.tone ?? i) % 6} aria-hidden="true" />
+              <span>{slice.label}</span>
+              <em>{formatInt(slice.value)}</em>
+              <b>{percentText(slice.value, total)}</b>
+            </li>
+          ) : null,
+        )}
+      </ul>
     </figure>
   );
 }

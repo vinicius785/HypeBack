@@ -115,55 +115,6 @@ function BrandsPage() {
   };
 
   // Indicadores clicáveis: cada um aplica o filtro que ele conta; tocar de novo volta ao padrão.
-  const isOn = (
-    status: BrandFilters["status"],
-    campaigns: BrandFilters["campaigns"],
-  ) => filters.status === status && filters.campaigns === campaigns;
-  const pick = (
-    status: BrandFilters["status"],
-    campaigns: BrandFilters["campaigns"],
-  ) =>
-    setFilters((f) =>
-      isOn(status, campaigns)
-        ? { ...DEFAULT_BRAND_FILTERS, sort: f.sort }
-        : { ...f, status, campaigns },
-    );
-
-  const kpis = [
-    {
-      key: "active",
-      label: "Ativas",
-      value: stats.active,
-      hint: stats.active === 0 ? "nenhuma em operação" : "em operação",
-      status: "active",
-      campaigns: "all",
-    },
-    {
-      key: "archived",
-      label: "Arquivadas",
-      value: stats.archived,
-      hint: "fora de operação",
-      status: "archived",
-      campaigns: "all",
-    },
-    {
-      key: "with",
-      label: "Com campanhas",
-      value: stats.withCampaigns,
-      hint: "marcas ativas vinculadas",
-      status: "active",
-      campaigns: "with",
-    },
-    {
-      key: "without",
-      label: "Sem campanhas",
-      value: stats.withoutCampaigns,
-      hint: "marcas ativas sem vínculo",
-      status: "active",
-      campaigns: "without",
-    },
-  ] as const;
-
   return wrap(
     <>
       <PageHeader
@@ -180,33 +131,12 @@ function BrandsPage() {
       />
 
       {hasAny ? (
-        <div className="fade">
-          <div className="card" role="group" aria-label="Resumo de marcas">
-            <div className="stats">
-              {kpis.map((k) => (
-                <button
-                  key={k.key}
-                  type="button"
-                  className={`stat clk${isOn(k.status, k.campaigns) ? " on" : ""}${k.value === 0 ? " zero" : ""}`}
-                  aria-pressed={isOn(k.status, k.campaigns)}
-                  onClick={() => pick(k.status, k.campaigns)}
-                >
-                  <small>{k.label}</small>
-                  <b>{k.value}</b>
-                  <span className="d">{k.hint}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {hasAny ? (
         <BrandToolbar
           query={query}
           onQuery={setQuery}
           filters={filters}
           onFilters={setFilters}
+          counts={{ active: stats.active, archived: stats.archived, all: brands.length }}
         />
       ) : null}
 

@@ -22,16 +22,6 @@
 .pv .apj-tone-muted { background: var(--bg); color: var(--muted); }
 .pv .apj-tone-dark { background: var(--ink); color: #fff; }
 
-/* ---------- Indicadores da lista (três, não clicáveis) ---------- */
-.pv .apj-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.pv .apj-stats .stat.warn b { color: var(--apj-warn-ink); }
-.pv .apj-stats .stat.bad b { color: var(--danger); }
-@media (max-width: 720px) {
-  .pv .apj-stats .stat { padding: 4px 12px; }
-  .pv .apj-stats .stat b { font-size: 32px; }
-  .pv .apj-stats .stat small { font-size: 12.5px; }
-}
-
 /* ---------- Popover de filtros (barra, botão e chips são do kit de página) ---------- */
 .pv .bt-pop { min-width: 300px; max-width: min(380px, calc(100vw - 24px)); padding: 14px; display: flex; flex-direction: column; gap: 14px; }
 .pv .bt-grp { border: 0; margin: 0; padding: 0; min-width: 0; }
