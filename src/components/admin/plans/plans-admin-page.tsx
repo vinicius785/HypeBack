@@ -112,40 +112,70 @@ function PlanDialog({ audience, plan, onClose }: { audience: AdminPlanAudience; 
       tone="neutral"
       eyebrow={audience === "workspace" ? "Planos de marcas" : "Planos de criadores"}
       title={plan ? `Editar ${plan.name}` : "Novo plano"}
+      wide
       reason={false}
       confirmLabel={plan ? "Salvar" : "Criar plano"}
       pending={pending}
       pendingLabel="Salvando…"
       error={error}
       confirmDisabled={!valid}
-      dirty={name !== (plan?.name ?? "") || code !== (plan?.code ?? "")}
+      dirty={name !== (plan?.name ?? "") || code !== (plan?.code ?? "") || active !== (plan?.active ?? true)}
       onConfirm={() => void submit()}
       onClose={onClose}
     >
-      <div className="adm-plan-form">
-        <label className="adm-plan-field">
-          <span>Nome</span>
-          <input
-            className="adm-input"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              if (!plan) setCode(slug(event.target.value));
-            }}
-            placeholder="Ex.: Pro"
-          />
-        </label>
-        {plan ? null : (
+      <div className="adm-pform">
+        <div className="adm-pform-id">
+          <div className="adm-pform-icon" aria-disabled="true" title="Aguarda a API aceitar o ícone do plano">
+            <span aria-hidden="true">{(name.trim()[0] ?? "?").toUpperCase()}</span>
+            <small>Ícone / selo</small>
+          </div>
+          <div className="adm-pform-name">
+            <label className="adm-plan-field">
+              <span>Nome</span>
+              <input
+                className="adm-input"
+                value={name}
+                maxLength={40}
+                autoFocus
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (!plan) setCode(slug(event.target.value));
+                }}
+                placeholder="Ex.: Pro"
+              />
+            </label>
+            <label className="adm-plan-field">
+              <span>Código interno</span>
+              <input className="adm-input adm-mono" value={code} readOnly={!!plan} onChange={(event) => setCode(slug(event.target.value))} placeholder="pro" />
+              <small>{plan ? "Não muda depois de criado (a API ainda não permite)." : "Identifica o plano na API. Só letras minúsculas, números e _."}</small>
+            </label>
+          </div>
+        </div>
+
+        <fieldset className="adm-pform-soon" disabled>
+          <legend>Em breve</legend>
           <label className="adm-plan-field">
-            <span>Código</span>
-            <input className="adm-input" value={code} onChange={(event) => setCode(slug(event.target.value))} placeholder="pro" />
-            <small>Identifica o plano na API e não muda depois.</small>
+            <span>Preço</span>
+            <span className="adm-pform-price">
+              <em>R$</em>
+              <input className="adm-input" inputMode="decimal" placeholder="0,00" aria-label="Preço do plano" />
+              <em>/ mês</em>
+            </span>
           </label>
-        )}
+          <label className="adm-plan-field">
+            <span>Ícone, selo ou insígnia</span>
+            <span className="adm-pform-drop">Arraste uma imagem ou escolha um arquivo</span>
+          </label>
+          <small>Preço e ícone aguardam a API aceitar esses campos; já está pedido.</small>
+        </fieldset>
+
         {plan && !plan.is_default ? (
-          <label className="adm-plan-check">
+          <label className="adm-plan-check adm-pform-active">
             <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
-            <span>Plano ativo</span>
+            <span>
+              <b>Plano ativo</b>
+              <small>Desativado, ele deixa de aparecer para novas concessões.</small>
+            </span>
           </label>
         ) : null}
       </div>
