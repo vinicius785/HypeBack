@@ -4,6 +4,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { useWorkspaceContext, useWorkspacePermissions } from "@/contexts/workspace-context";
 import { useCampaigns } from "@/hooks/use-campaigns";
 import { useFranchiseAccess } from "@/hooks/use-franchise";
+import { useWorkspacePlan } from "@/hooks/use-workspace-plan";
+import { planAllows } from "@/shared/services/workspace-plan";
 import { useIsClientRole } from "@/hooks/use-is-client-role";
 import { useSecuritySummary } from "@/hooks/admin/use-admin-security";
 import { isPlatformAdmin, isPlatformStaff } from "@/lib/utils/platform-admin";
@@ -26,6 +28,8 @@ export function useNavSections(scope: NavScope = "workspace") {
   const isAgency = selectedWorkspace?.account_type === "agency";
   const isClient = useIsClientRole();
   const { isFranchisor, isUnit } = useFranchiseAccess();
+  // O plano do workspace (configurado em Admin > Planos) decide quais itens aparecem; só vale no workspace do cliente.
+  const plan = useWorkspacePlan().data;
 
   // O número de campanhas ativas é do workspace: no Admin nem se busca (nem com o workspace suspenso, que
   // recusa toda chamada).
@@ -61,6 +65,7 @@ export function useNavSections(scope: NavScope = "workspace") {
           if (item.platformAdminOnly && !showPlatformAdmin) return false;
           if (item.agencyOnly && !isAgency) return false;
           if (item.franchise && !isFranchisor && !isUnit) return false;
+          if (scope === "workspace" && item.planAnyOf && !item.planAnyOf.some((key) => planAllows(plan, key))) return false;
           if (item.teamOnly && isClient) return false;
           if (item.permission && !permissions[item.permission]) return false;
           return true;

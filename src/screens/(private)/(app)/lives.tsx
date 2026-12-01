@@ -17,6 +17,7 @@ import {
   compact,
 } from "@/components/lives/live-card";
 import { useCommunityGroups } from "@/hooks/use-community-groups";
+import { usePlanFeature } from "@/hooks/use-workspace-plan";
 import { useCancelLive, useEndLive, useLives } from "@/hooks/use-lives";
 import { useWorkspacePermissions } from "@/contexts/workspace-context";
 import type { Live, LiveStatusFilter } from "@/shared/types";
@@ -64,7 +65,11 @@ function RouteComponent() {
   const navigate = useNavigate();
   const permissions = useWorkspacePermissions();
   const canWrite = permissions.community_lives_write;
-  const [section, setSection] = useState<"lives" | "groups">("lives");
+  // O que o plano do workspace inclui (Admin > Planos): Lives e Grupos são funcionalidades separadas.
+  const planLives = usePlanFeature("lives_campanha");
+  const planGroups = usePlanFeature("comunidade_grupo_campanha");
+  const [chosen, setSection] = useState<"lives" | "groups">("lives");
+  const section: "lives" | "groups" = chosen === "groups" ? (planGroups ? "groups" : "lives") : planLives ? "lives" : "groups";
   const [activeTab, setActiveTab] = useState<LiveStatusFilter>("live");
   const [confirmId, setConfirmId] = useState<string | null>(null);
   // Campanha aberta na seção Grupos ("" = visão geral de todas).
@@ -165,6 +170,18 @@ function RouteComponent() {
       </div>
     </div>
   );
+
+  if (!planLives && !planGroups) {
+    return wrap(
+      <div className="ov-empty big lvx-em">
+        <span>
+          <I n="lock" />
+        </span>
+        <b>A Comunidade não está no seu plano</b>
+        <small>Lives e grupos por campanha ficam disponíveis em planos que incluem essas funcionalidades.</small>
+      </div>,
+    );
+  }
 
   if (section === "lives" && !permissions.community_lives_read) {
     return wrap(
@@ -344,6 +361,8 @@ function RouteComponent() {
       </div>
       <div className="tools fade lvtl cmg-bar">
         <div className="seg cmg-sec" role="tablist" aria-label="Seção da comunidade">
+          {planLives ? (
+            <>
           <button type="button" role="tab" aria-selected={section === "lives"} className={section === "lives" ? "on" : ""} onClick={() => setSection("lives")}>
             Lives
           </button>
@@ -369,10 +388,14 @@ function RouteComponent() {
             </div>
             </div>
           </div>
-          <button type="button" role="tab" aria-selected={section === "groups"} className={section === "groups" ? "on" : ""} onClick={() => setSection("groups")}>
-            Grupos
-          </button>
-          {permissions.campaigns_read ? (
+            </>
+          ) : null}
+          {planGroups ? (
+            <button type="button" role="tab" aria-selected={section === "groups"} className={section === "groups" ? "on" : ""} onClick={() => setSection("groups")}>
+              Grupos
+            </button>
+          ) : null}
+          {planGroups && permissions.campaigns_read ? (
             <div className={`cmg-x${section === "groups" ? " open" : ""}`} aria-hidden={section !== "groups"}>
               <div className="cmg-xi">
               <CommunityCampaignPicker value={groupsCampaign} onChange={setGroupsCampaign} rows={groups.rows} tabIndex={section === "groups" ? 0 : -1} />
