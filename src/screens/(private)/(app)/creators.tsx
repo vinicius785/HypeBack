@@ -70,7 +70,7 @@ export const Route = createFileRoute("/(private)/(app)/creators")({
 
 /** Recortes da página: Todos (catálogo), Meu elenco (agência: aceitos e convites pendentes), Favoritos (listas salvas). */
 type Segment = "all" | "roster" | "favorites";
-type FilterKey = "net" | "niche" | "uf" | "gen" | "fol" | "eng";
+type FilterKey = "net" | "niche" | "uf" | "bairro" | "gen" | "fol" | "eng";
 type Opt = [value: string, label: string];
 
 interface CatalogFilters {
@@ -78,6 +78,8 @@ interface CatalogFilters {
   net: string;
   niche: string;
   uf: string;
+  /** Bairro do endereço cadastrado (texto livre; a API compara por "contém"). */
+  bairro: string;
   gen: string;
   fol: string;
   eng: string;
@@ -90,6 +92,7 @@ const EMPTY_FILTERS: CatalogFilters = {
   net: "all",
   niche: "",
   uf: "",
+  bairro: "",
   gen: "",
   fol: "",
   eng: "",
@@ -102,12 +105,13 @@ const CONTENT_OPTS: Opt[] = [
   ["ugc", "UGC"],
 ];
 
-const FILTER_KEYS: FilterKey[] = ["net", "niche", "uf", "gen", "fol", "eng"];
+const FILTER_KEYS: FilterKey[] = ["net", "niche", "uf", "bairro", "gen", "fol", "eng"];
 
 const FILTER_LABEL: Record<FilterKey, string> = {
   net: "Rede",
   niche: "Nicho",
   uf: "Estado",
+  bairro: "Bairro",
   gen: "Gênero",
   fol: "Seguidores",
   eng: "Engajamento",
@@ -123,7 +127,7 @@ const UFS: Opt[] = [
   ["SE", "Sergipe"], ["TO", "Tocantins"],
 ];
 
-const STATIC_OPTS: Record<Exclude<FilterKey, "niche">, Opt[]> = {
+const STATIC_OPTS: Record<Exclude<FilterKey, "niche" | "bairro">, Opt[]> = {
   net: [
     ["all", "Todas as redes"],
     ["instagram", "Instagram"],
@@ -189,7 +193,7 @@ function parseOrder(order: string): {
 // "Perto de mim" — geolocalização do admin via Geolocation API
 // ---------------------------------------------------------------------------
 
-const RADIUS_OPTIONS = [10, 25, 50, 100, 200];
+const RADIUS_OPTIONS = [2, 5, 10, 25, 50, 100, 200];
 
 const DEFAULT_RADIUS_KM = 50;
 
@@ -256,6 +260,7 @@ interface FilterDraft {
   net: string;
   niche: string;
   uf: string;
+  bairro: string;
   gen: string;
   fol: string;
   eng: string;
@@ -339,7 +344,7 @@ function FiltersDrawer({
 
   const clear = () => {
     setGeoError("");
-    setDraft({ net: "all", niche: "", uf: "", gen: "", fol: "", eng: "", near: null, radius: DEFAULT_RADIUS_KM });
+    setDraft({ net: "all", niche: "", uf: "", bairro: "", gen: "", fol: "", eng: "", near: null, radius: DEFAULT_RADIUS_KM });
   };
 
   const n = draftCount(draft);
@@ -403,6 +408,18 @@ function FiltersDrawer({
                 ))}
               </select>
               <I n="chev" cls="sm" />
+            </label>
+
+            <label className="cf-ci">
+              <I n="search" cls="sm" />
+              <span className="sr-only">Bairro</span>
+              <input
+                value={draft.bairro}
+                onChange={(e) => set("bairro", e.target.value)}
+                maxLength={100}
+                placeholder="Bairro (ex.: Vila Mariana)"
+                autoComplete="off"
+              />
             </label>
 
             <div className="cf-near">
@@ -651,7 +668,6 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
   const [mapLocating, setMapLocating] = useState(false);
   const [mapGeoError, setMapGeoError] = useState("");
-  const [mapCityOpen, setMapCityOpen] = useState(false);
   // Criador aberto no mapa (`user.id`): o resumo aparece sobre o próprio mapa.
   const [mapSelectedId, setMapSelectedId] = useState<number | null>(null);
 
@@ -677,6 +693,7 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
       social_network: filters.net !== "all" ? filters.net : undefined,
       niche: filters.niche ? Number(filters.niche) : undefined,
       state: filters.uf || undefined,
+      neighborhood: filters.bairro || undefined,
       followers_min: range?.min,
       followers_max: range?.max,
       gender: filters.gen || undefined,
@@ -700,7 +717,7 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
 
   const optsFor = useCallback(
     (k: FilterKey): Opt[] =>
-      k === "niche" ? nicheOpts : k === "net" ? [...STATIC_OPTS.net, ["ugc", "Conteúdo UGC"]] : STATIC_OPTS[k],
+      k === "niche" ? nicheOpts : k === "bairro" ? [] : k === "net" ? [...STATIC_OPTS.net, ["ugc", "Conteúdo UGC"]] : STATIC_OPTS[k],
     [nicheOpts],
   );
 
@@ -791,7 +808,7 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
   const openProfile = (userId: number) => setProfileId(String(userId));
 
   const applyDraft = (d: FilterDraft) => {
-    setFilters((prev) => ({ ...prev, net: d.net, niche: d.niche, uf: d.uf, gen: d.gen, fol: d.fol, eng: d.eng }));
+    setFilters((prev) => ({ ...prev, net: d.net, niche: d.niche, uf: d.uf, bairro: d.bairro.trim(), gen: d.gen, fol: d.fol, eng: d.eng }));
     if (nearMeLocation && !d.near) removeNearMe();
     else setNearMeLocation(d.near);
     setRadiusKm(d.radius);
@@ -901,39 +918,25 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
 
           {view === "map" ? (
             <div className="crmap cx-map">
+              <div className="cx-maptools">
+                <CityPicker mode="place" onPick={pickMapCity} />
+                <button type="button" className="cx-maploc" disabled={mapLocating} onClick={enableNearFromMap}>
+                  <I n="locate" cls="sm" />
+                  {mapLocating ? "Localizando…" : "Minha localização"}
+                </button>
+              </div>
+              {mapGeoError && (
+                <small className="cf-err" role="alert">
+                  {mapGeoError}
+                </small>
+              )}
               {!nearMeLocation ? (
                 <div className="cx-mapem">
                   <span>
                     <I n="map" />
                   </span>
                   <b>Descubra criadores por região</b>
-                  <p>Veja no mapa quem está perto de você ou numa cidade que você escolher. Seus filtros e a busca continuam valendo.</p>
-                  <div className="cx-mapopts">
-                    <button type="button" className="cx-mapopt" disabled={mapLocating} onClick={enableNearFromMap}>
-                      <i>
-                        <I n="locate" />
-                      </i>
-                      <b>{mapLocating ? "Localizando…" : "Usar minha localização"}</b>
-                      <small>Mostra quem está perto deste navegador</small>
-                    </button>
-                    <button type="button" className={`cx-mapopt${mapCityOpen ? " on" : ""}`} aria-expanded={mapCityOpen} onClick={() => setMapCityOpen((v) => !v)}>
-                      <i>
-                        <I n="search" />
-                      </i>
-                      <b>Buscar outra cidade ou região</b>
-                      <small>Digite o nome da cidade</small>
-                    </button>
-                  </div>
-                  {mapCityOpen && (
-                    <div className="cx-mapcity">
-                      <CityPicker onPick={pickMapCity} />
-                    </div>
-                  )}
-                  {mapGeoError && (
-                    <small className="cf-err" role="alert">
-                      {mapGeoError}
-                    </small>
-                  )}
+                  <p>Busque uma cidade, bairro ou endereço, ou use sua localização, para ver quem está por perto. Seus filtros e a busca continuam valendo.</p>
                 </div>
               ) : (
                 <>
@@ -1071,6 +1074,7 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
             net: filters.net,
             niche: filters.niche,
             uf: filters.uf,
+            bairro: filters.bairro,
             gen: filters.gen,
             fol: filters.fol,
             eng: filters.eng,
