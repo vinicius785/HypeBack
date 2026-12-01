@@ -10,13 +10,13 @@ const ids = (tabs: Array<{ id: string }>) => tabs.map((t) => t.id);
 describe("abas da campanha", () => {
   it("o time de uma marca vê tudo, inclusive a Gestão, mas não Tarefas (só agência)", () => {
     expect(ids(campaignTabsFor(ALL, false, false))).toEqual([
-      "dashboard", "selection", "management", "groups", "contracts", "metrics",
+      "dashboard", "selection", "management", "contracts", "metrics",
     ]);
   });
 
   it("o time de uma agência também vê Tarefas, com o Kanban", () => {
     expect(ids(campaignTabsFor(ALL, false, true))).toEqual([
-      "dashboard", "selection", "management", "tasks", "groups", "contracts", "metrics",
+      "dashboard", "selection", "management", "tasks", "contracts", "metrics",
     ]);
   });
 

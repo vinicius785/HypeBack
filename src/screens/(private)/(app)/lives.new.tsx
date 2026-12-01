@@ -8,11 +8,16 @@ import { uploadLiveThumbnail } from "@/shared/services/lives";
 import { useWorkspacePermissions } from "@/contexts/workspace-context";
 
 export const Route = createFileRoute("/(private)/(app)/lives/new")({
+  // `modo` vem do botão que a pessoa clicou na Comunidade: "Agendar live" ou "Transmitir agora".
+  validateSearch: (search: Record<string, unknown>): { modo?: "agendar" | "agora" } => ({
+    modo: search.modo === "agendar" || search.modo === "agora" ? search.modo : undefined,
+  }),
   component: RouteComponent,
 });
 
 function RouteComponent() {
   const navigate = useNavigate();
+  const { modo } = Route.useSearch();
   const permissions = useWorkspacePermissions();
   const createMutation = useCreateLive();
 
@@ -65,6 +70,7 @@ function RouteComponent() {
 
   return (
     <LiveForm
+      initialMode={modo === "agendar" ? "schedule" : "now"}
       submitLabel="Criar live"
       submittingLabel="Criando..."
       isSubmitting={createMutation.isPending}

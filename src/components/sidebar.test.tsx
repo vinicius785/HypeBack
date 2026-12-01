@@ -118,7 +118,7 @@ describe("WORKSPACE_NAV (clientes)", () => {
           ["Campanhas", "/campaigns"],
           ["Franquias", "/franchise"],
           ["Criadores", "/creators"],
-          ["Lives", "/lives"],
+          ["Comunidade", "/lives"],
         ],
       ],
       ["Financeiro", [["Financeiro", "/financial"]]],
@@ -143,7 +143,7 @@ describe("WORKSPACE_NAV (clientes)", () => {
     const perm = (label: string) => WORKSPACE_NAV.flatMap((g) => g.items).find((i) => i.label === label)?.permission;
     expect(perm("Campanhas")).toBe("campaigns_read");
     expect(perm("Criadores")).toBe("catalog_read");
-    expect(perm("Lives")).toBe("community_lives_read");
+    expect(perm("Comunidade")).toBe("community_lives_read");
     expect(perm("Financeiro")).toBe("financial_read");
     expect(perm("Início")).toBeUndefined();
   });
@@ -178,7 +178,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     render(<Sidebar />);
     expect(screen.getByRole("button", { name: /Acme/ })).toHaveAttribute("aria-haspopup", "listbox");
     const items = within(nav());
-    for (const label of ["Início", "Campanhas", "Criadores", "Lives", "Financeiro"]) {
+    for (const label of ["Início", "Campanhas", "Criadores", "Comunidade", "Financeiro"]) {
       expect(items.getByRole("button", { name: label })).toBeInTheDocument();
     }
     for (const group of ["Workspace", "Gestão de campanhas", "Financeiro"]) {
@@ -208,7 +208,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     expect(within(nav()).queryByRole("button", { name: "Projetos" })).not.toBeInTheDocument();
   });
 
-  it("Cliente da agência vê só Início e Campanhas: nada de Marcas, Projetos, Criadores, Lives nem Financeiro", () => {
+  it("Cliente da agência vê só Início e Campanhas: nada de Marcas, Projetos, Criadores, Comunidade nem Financeiro", () => {
     ctx.accountType = "agency";
     ctx.role = "cliente";
     // O papel cliente só tem leitura de campanhas (o servidor não dá catálogo, lives nem financeiro).
@@ -218,7 +218,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     const items = within(nav());
     expect(items.getByRole("button", { name: "Início" })).toBeInTheDocument();
     expect(items.getByRole("button", { name: /Campanhas/ })).toBeInTheDocument();
-    for (const hidden of ["Marcas", "Projetos", "Criadores", "Lives", "Financeiro", "Backoffice"]) {
+    for (const hidden of ["Marcas", "Projetos", "Criadores", "Comunidade", "Financeiro", "Backoffice"]) {
       expect(items.queryByRole("button", { name: hidden })).not.toBeInTheDocument();
     }
   });
@@ -237,7 +237,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     const items = within(nav());
     const group = items.getByRole("group", { name: "Administração" });
     expect(within(group).getAllByRole("button")).toHaveLength(1);
-    for (const label of ["Workspaces", "Usuários", "Saúde da plataforma", "Atividades", "Comunidade"]) {
+    for (const label of ["Workspaces", "Usuários", "Saúde da plataforma", "Atividades"]) {
       expect(items.queryByRole("button", { name: label })).not.toBeInTheDocument();
     }
     await userEvent.click(within(group).getByRole("button", { name: "Backoffice" }));
@@ -265,7 +265,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     expect(items.queryByRole("button", { name: "Financeiro" })).not.toBeInTheDocument();
     expect(items.queryByRole("group", { name: "Financeiro" })).not.toBeInTheDocument();
     expect(items.queryByRole("button", { name: "Criadores" })).not.toBeInTheDocument();
-    expect(items.queryByRole("button", { name: "Lives" })).not.toBeInTheDocument();
+    expect(items.queryByRole("button", { name: "Comunidade" })).not.toBeInTheDocument();
     expect(within(items.getByRole("group", { name: "Gestão de campanhas" })).getAllByRole("button")).toHaveLength(1);
   });
 
@@ -298,10 +298,10 @@ describe("Sidebar (escopo da plataforma, no layout do Admin)", () => {
     expect(ctx.selectWorkspace).not.toHaveBeenCalled();
   });
 
-  it("não mostra os itens do workspace (Início, Lives…), só o Admin em quatro grupos", () => {
+  it("não mostra os itens do workspace (Início…), só o Admin em quatro grupos", () => {
     render(<Sidebar scope="platform" />);
     const items = within(screen.getByRole("navigation", { name: "Navegação do Admin" }));
-    for (const label of ["Início", "Lives", "Backoffice"]) expect(items.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    for (const label of ["Início", "Backoffice"]) expect(items.queryByRole("button", { name: label })).not.toBeInTheDocument();
     expect(items.getAllByRole("button")).toHaveLength(11);
     for (const group of ["Visão geral", "Gestão da plataforma", "Operação", "Administração"]) {
       expect(items.getByRole("group", { name: group })).toBeInTheDocument();

@@ -40,7 +40,7 @@ import {
   type GroupEntryValue,
 } from "./group-entry-options";
 
-const GROUPS_KEY = (campaignId: string) => ["campaign-community-groups", campaignId] as const;
+export const GROUPS_KEY = (campaignId: string) => ["campaign-community-groups", campaignId] as const;
 
 /** 404: o grupo foi excluído ou desvinculado; some da lista, então basta recarregá-la. */
 function isGroupGone(error: Error): boolean {
@@ -211,17 +211,6 @@ export function GroupsTab({ campaignId, canWrite }: GroupsTabProps) {
               addNonce={addTarget?.groupId === group.id ? addTarget.nonce : 0}
             />
           ))}
-          {canWrite && (
-            <div className="pv">
-              <section className="gnew more">
-                <div className="gnew-i">
-                  <b>Criar novo grupo</b>
-                  <p>Outro grupo privado vinculado a esta campanha.</p>
-                </div>
-                {createForm}
-              </section>
-            </div>
-          )}
         </>
       )}
     </>
@@ -509,6 +498,10 @@ function CampaignGroupPanel({
     ["failed", "Com falha"],
   ];
   const posts = postsQuery.data?.data ?? [];
+  // "As minhas" (do lado direito): as de quem está logado; sem o id da mensagem, cai na origem das publicações antigas.
+  const me = queryClient.getQueryData<{ id?: number | string }>(["get-current-user"]);
+  const isMine = (post: { author_id?: string; origin: string }) =>
+    post.author_id !== undefined && me?.id !== undefined ? post.author_id === String(me.id) : post.origin === "backoffice";
   // A API devolve do mais novo para o mais antigo; o chat lê de cima para baixo, com a última mensagem embaixo.
   const chat = useMemo(
     () => [...posts].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()),
@@ -543,65 +536,6 @@ function CampaignGroupPanel({
               <div className="gcard-id">
                 <h3 title={group.name}>{group.name}</h3>
                 <small>Grupo privado da campanha</small>
-              </div>
-              <div className={`cfw bcd-menu gcard-menu${menuOpen ? " open" : ""}`} ref={menuRef}>
-                <button
-                  type="button"
-                  className="bcd-dots"
-                  aria-label={`Configurar o grupo ${group.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  onClick={() => setMenuOpen((v) => !v)}
-                >
-                  <I n="more" />
-                </button>
-                {menuOpen ? (
-                  <div className="cfm right gm" role="menu">
-                    <p className="gm-h">Entrada: {entryLabel.toLowerCase()}</p>
-                    {canWrite ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="gm-it"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setEditing(true);
-                        }}
-                      >
-                        <I n="gear" cls="sm" />
-                        Editar grupo
-                      </button>
-                    ) : null}
-                    <hr />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="gm-it"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        void copyLink();
-                      }}
-                    >
-                      <I n="link" cls="sm" />
-                      Copiar link do convite
-                    </button>
-                    {canWrite ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="gm-it"
-                        disabled={coverMutation.isPending}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          coverInputRef.current?.click();
-                        }}
-                      >
-                        <I n="image" cls="sm" />
-                        {coverMutation.isPending ? "Enviando capa…" : group.cover_url ? "Alterar capa" : "Adicionar capa"}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
               </div>
             </div>
             <input
@@ -663,6 +597,65 @@ function CampaignGroupPanel({
                   Adicionar
                 </button>
               ) : null}
+              <div className={`cfw bcd-menu gcard-menu${menuOpen ? " open" : ""}`} ref={menuRef}>
+                <button
+                  type="button"
+                  className="bcd-dots"
+                  aria-label={`Configurar o grupo ${group.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((v) => !v)}
+                >
+                  <I n="more" />
+                </button>
+                {menuOpen ? (
+                  <div className="cfm right gm" role="menu">
+                    <p className="gm-h">Entrada: {entryLabel.toLowerCase()}</p>
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="gm-it"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setEditing(true);
+                        }}
+                      >
+                        <I n="gear" cls="sm" />
+                        Editar grupo
+                      </button>
+                    ) : null}
+                    <hr />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="gm-it"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void copyLink();
+                      }}
+                    >
+                      <I n="link" cls="sm" />
+                      Copiar link do convite
+                    </button>
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="gm-it"
+                        disabled={coverMutation.isPending}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          coverInputRef.current?.click();
+                        }}
+                      >
+                        <I n="image" cls="sm" />
+                        {coverMutation.isPending ? "Enviando capa…" : group.cover_url ? "Alterar capa" : "Adicionar capa"}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
 
@@ -857,7 +850,7 @@ function CampaignGroupPanel({
                 return (
                   <div key={post.id} className="gmsg-w">
                     {newDay ? <p className="gday">{day}</p> : null}
-                    <div className="gmsg">
+                    <div className={`gmsg${isMine(post) ? " mine" : ""}`}>
                       <div className={`gmsg-b${hasMedia ? " has-att" : ""}`}>
                         {hasMedia ? (
                           <div className={`gatt n${post.image_url ? 1 : 2}`}>
@@ -871,7 +864,7 @@ function CampaignGroupPanel({
                       </div>
                       <small title={formatPostDate(post.created_at)}>
                         {post.author_name} · {chatTime(post.created_at)}
-                        {post.origin === "backoffice" ? " · Plataforma" : ""}
+                        {isMine(post) ? " · Você" : ""}
                       </small>
                     </div>
                   </div>

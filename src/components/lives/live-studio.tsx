@@ -11,6 +11,7 @@ import {
 
 import { Mic, MicOff, MonitorUp, Settings, VideoOff } from "lucide-react";
 
+import { ControlBar } from "@/components/lives/live-control";
 import { I } from "@/components/prototype/ui";
 import type { BroadcasterCredentials } from "@/shared/types";
 
@@ -449,8 +450,10 @@ export function LiveStudio({
           </div>
         )}
 
+      </div>
+
         {showSettings && (
-          <div className="lvs-set">
+          <div className="lvs-set lvk-set">
             <h4>Configurações de áudio e vídeo</h4>
 
             <DeviceSelect
@@ -529,51 +532,15 @@ export function LiveStudio({
           </div>
         )}
 
-        {/* Controles do estúdio */}
-        <div className="lvs-bt">
-          <button
-            type="button"
-            className={`lvs-b${micOn ? " on" : ""}`}
-            onClick={toggleMic}
-            title={micOn ? "Microfone" : "Mudo"}
-            aria-label={micOn ? "Microfone" : "Mudo"}
-          >
-            {micOn ? <Mic className="ico" aria-hidden /> : <MicOff className="ico" aria-hidden />}
-          </button>
-          <button
-            type="button"
-            className={`lvs-b${camOn ? " on" : ""}`}
-            onClick={toggleCam}
-            title={camOn ? "Câmera" : "Sem câmera"}
-            aria-label={camOn ? "Câmera" : "Sem câmera"}
-          >
-            {camOn ? <I n="video" cls="sm" /> : <VideoOff className="ico" aria-hidden />}
-          </button>
-          <button
-            type="button"
-            className={`lvs-b${screenOn ? " on" : ""}`}
-            onClick={toggleScreen}
-            title={screenOn ? "Parar tela" : "Compartilhar tela"}
-            aria-label={screenOn ? "Parar tela" : "Compartilhar tela"}
-          >
-            <MonitorUp className="ico" aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={`lvs-b${showSettings ? " on" : ""}`}
-            onClick={() => setShowSettings((open) => !open)}
-            title="Configurações de áudio"
-            aria-label="Configurações de áudio"
-          >
-            <Settings className="ico" aria-hidden />
-          </button>
-          {onEnd && (
-            <button type="button" className="lvs-end" onClick={onEnd}>
-              Encerrar
-            </button>
-          )}
-        </div>
-      </div>
+        <ControlBar
+          items={[
+            { label: micOn ? "Silenciar" : "Ativar mic", aria: micOn ? "Microfone" : "Mudo", icon: micOn ? <Mic className="ico" aria-hidden /> : <MicOff className="ico" aria-hidden />, on: micOn, onClick: toggleMic },
+            { label: camOn ? "Parar câmera" : "Ligar câmera", aria: camOn ? "Câmera" : "Sem câmera", icon: camOn ? <I n="video" /> : <VideoOff className="ico" aria-hidden />, on: camOn, onClick: toggleCam },
+            { label: screenOn ? "Parar tela" : "Apresentar", aria: screenOn ? "Parar tela" : "Compartilhar tela", icon: <MonitorUp className="ico" aria-hidden />, on: screenOn, onClick: toggleScreen },
+            { label: "Configurações", aria: "Configurações de áudio", icon: <Settings className="ico" aria-hidden />, on: showSettings, onClick: () => setShowSettings((open) => !open) },
+            ...(onEnd ? [{ label: "Encerrar", icon: <I n="x" />, danger: true, onClick: onEnd }] : []),
+          ]}
+        />
     </div>
   );
 }

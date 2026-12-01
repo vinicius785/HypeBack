@@ -69,7 +69,7 @@ export const WORKSPACE_NAV: readonly NavSection[] = [
       { id: "campaigns", label: "Campanhas", icon: "mega", href: "/campaigns", permission: "campaigns_read", pinned: true, badge: "activeCampaigns" },
       { id: "franchise", label: "Franquias", icon: "navbrands", href: "/franchise", franchise: true },
       { id: "creators", label: "Criadores", icon: "users", href: "/creators", permission: "catalog_read", pinned: true, teamOnly: true },
-      { id: "lives", label: "Lives", icon: "video", href: "/lives", permission: "community_lives_read" },
+      { id: "lives", label: "Comunidade", icon: "navchat", href: "/lives", permission: "community_lives_read" },
     ],
   },
   {

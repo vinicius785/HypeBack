@@ -1,5 +1,5 @@
 /**
- * Contrato HTTP das publicações no grupo da campanha (escopo workspace).
+ * Contrato HTTP do chat do grupo da campanha (escopo workspace): as mensagens vão para `/messages`, não para `/posts`.
  *
  * Diferente do escopo admin, aqui o header `Workspace-Id` é obrigatório — sem
  * ele o backend rejeita a requisição.
@@ -36,14 +36,15 @@ function lastCall() {
 const page = {
   data: [
     {
-      id: "post-1",
-      content: "Bem-vindos!",
-      origin: "backoffice",
+      id: "msg-1",
+      text: "Bem-vindos!",
       created_at: "2026-08-27T12:00:00.000Z",
-      author_name: "Equipe Hype",
+      image_url: null,
+      attachments: null,
+      author: { id: "9", name: "Equipe Hype" },
     },
   ],
-  meta: { page: 1, per_page: 5, total: 1, total_pages: 1 },
+  meta: { next_cursor: null, has_more: false },
 };
 
 describe("listCampaignGroupPosts", () => {
@@ -62,12 +63,14 @@ describe("listCampaignGroupPosts", () => {
 
     const { url, init } = lastCall();
     expect(url).toBe(
-      "https://api.test/api/backoffice/campaigns/camp-1/community-groups/group-abc/posts?page=1&per_page=5",
+      "https://api.test/api/backoffice/campaigns/camp-1/community-groups/group-abc/messages?limit=5",
     );
     expect((init.headers as Record<string, string>)["Workspace-Id"]).toBe(
       "workspace-9",
     );
-    expect(result).toEqual({ ...page, data: page.data.map((post) => ({ ...post, attachments: [] })) });
+    expect(result.data).toEqual([
+      { id: "msg-1", content: "Bem-vindos!", image_url: null, attachments: [], origin: "app", created_at: "2026-08-27T12:00:00.000Z", author_name: "Equipe Hype", author_id: "9" },
+    ]);
   });
 
   it("escapa o id do grupo na URL", async () => {
@@ -76,7 +79,7 @@ describe("listCampaignGroupPosts", () => {
       per_page: 5,
     });
 
-    expect(lastCall().url).toContain("/community-groups/group%2Fabc/posts");
+    expect(lastCall().url).toContain("/community-groups/group%2Fabc/messages");
   });
 
   it("propaga a mensagem de erro do backend", async () => {
@@ -104,19 +107,16 @@ describe("createCampaignGroupPost", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("publica com conteúdo e client_request_id de idempotência", async () => {
+  it("manda a mensagem para o chat (text), sem client_request_id", async () => {
     await createCampaignGroupPost("camp-1", "group-abc", "Aviso da campanha");
 
     const { url, init } = lastCall();
     expect(url).toBe(
-      "https://api.test/api/backoffice/campaigns/camp-1/community-groups/group-abc/posts",
+      "https://api.test/api/backoffice/campaigns/camp-1/community-groups/group-abc/messages",
     );
     expect(init.method).toBe("POST");
     const body = JSON.parse(init.body as string);
-    expect(body.content).toBe("Aviso da campanha");
-    expect(body.client_request_id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    );
+    expect(body).toEqual({ text: "Aviso da campanha" });
   });
 });
 
@@ -148,26 +148,26 @@ describe("anexos nas publicações do grupo", () => {
     expect(plain).not.toHaveProperty("image_url");
 
     await createCampaignGroupPost("camp-1", "group-abc", "", { imageUrl: "https://cdn.test/a.png", attachments: ["https://cdn.test/a.pdf"] });
-    expect(JSON.parse(String(lastCall().init.body))).toMatchObject({
-      content: "",
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
       image_url: "https://cdn.test/a.png",
       attachments: ["https://cdn.test/a.pdf"],
     });
   });
 
-  it("na listagem, `attachments` sempre vira lista de URLs (aceita objeto com url e campo ausente)", async () => {
+  it("na listagem, `attachments` sempre vira lista de URLs (aceita objeto com url e campo nulo)", async () => {
     globalThis.fetch = vi.fn(async () =>
       jsonResponse({
         data: [
-          { id: "1", content: "a", origin: "backoffice", created_at: "2026-11-09T12:00:00Z", author_name: "A", attachments: ["https://cdn.test/a.pdf"] },
-          { id: "2", content: "b", origin: "backoffice", created_at: "2026-11-09T12:00:00Z", author_name: "A", attachments: [{ url: "https://cdn.test/b.pdf" }], image_url: "https://cdn.test/b.png" },
-          { id: "3", content: "c", origin: "backoffice", created_at: "2026-11-09T12:00:00Z", author_name: "A" },
+          { id: "1", text: "a", created_at: "2026-11-09T12:00:00Z", author: { id: "1", name: "A" }, attachments: [{ url: "https://cdn.test/a.pdf", name: "a.pdf" }] },
+          { id: "2", text: "b", created_at: "2026-11-09T12:00:00Z", author: { id: "1", name: "A" }, attachments: ["https://cdn.test/b.pdf"], image_url: "https://cdn.test/b.png" },
+          { id: "3", text: null, created_at: "2026-11-09T12:00:00Z", author: { id: "1", name: "A" }, attachments: null },
         ],
-        meta: { page: 1, per_page: 5, total: 3, total_pages: 1 },
+        meta: { next_cursor: null, has_more: false },
       }),
     ) as unknown as typeof fetch;
     const result = await listCampaignGroupPosts("camp-1", "group-abc", { page: 1, per_page: 5 });
     expect(result.data.map((p) => p.attachments)).toEqual([["https://cdn.test/a.pdf"], ["https://cdn.test/b.pdf"], []]);
     expect(result.data[1].image_url).toBe("https://cdn.test/b.png");
+    expect(result.data[2].content).toBe("");
   });
 });
