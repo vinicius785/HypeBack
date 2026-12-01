@@ -11,3 +11,6 @@
 .pv .fnx-tgm { margin-left: 8px; font-size: 11px; font-weight: 600; background: var(--bg); border-radius: 99px; padding: 3px 9px; color: rgba(5,5,5,.7); white-space: nowrap; }
 .pv .fnx-ch > div { min-width: 0; }
 .pv .fnx-ch b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Filtro do extrato por campanha. */
+.pv .fnx-camp { margin-left: 10px; height: 36px; max-width: 240px; border: 1.5px solid var(--line); border-radius: 99px; background: #fff; padding: 0 14px; font: inherit; font-size: 13.5px; cursor: pointer; }

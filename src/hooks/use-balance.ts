@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getWorkspaceBalance, topUpWorkspace } from "@/shared/services/balance";
 import { getWorkspaceId } from "@/lib/utils/api";
 
+import { retryFinancialRead } from "./use-balance-movements";
+
 export const BALANCE_QUERY_KEYS = {
   workspace: (id: string) => ["balance", "workspace", id] as const,
 };
@@ -13,7 +15,7 @@ export function useWorkspaceBalance() {
     queryFn: () => getWorkspaceBalance(workspaceId),
     enabled: !!workspaceId,
     staleTime: 30_000,
-    retry: 1,
+    retry: retryFinancialRead,
   });
 }
 

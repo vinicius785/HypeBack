@@ -23,6 +23,8 @@ export interface ExtendedInfluencer extends Omit<Influencer, "id" | "user_id"> {
   isExternal?: boolean;
   /** Candidatura impulsionada pelo criador (selo "Impulsionada"). */
   boosted?: boolean;
+  /** Recado do criador ao se inscrever. */
+  applicationMessage?: string;
   socialNetwork?: string;
   social_networks?: Array<{
     id: number | string;
@@ -211,6 +213,7 @@ export function participantToExtended(p: CampaignManagementParticipant): Extende
     status: (p.status || "applications") as Influencer["status"],
     isExternal: p.is_external === true,
     boosted: p.boosted === true,
+    applicationMessage: p.application_message ?? undefined,
     price_negotiation: p.price_negotiation ?? null,
     social_networks: p.social_networks,
     socialNetwork: primaryNetwork,

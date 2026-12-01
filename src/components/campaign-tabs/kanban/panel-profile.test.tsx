@@ -21,3 +21,18 @@ describe("PanelProfile: foto", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toContain("users/4077");
   });
 });
+
+describe("PanelProfile: Boost e recado do criador", () => {
+  it("mostra a mensagem ao se inscrever e o selo Impulsionada quando existem", () => {
+    const withMsg = { id: 1, name: "Ana", username: "ana", avatar: "", social_networks: [], boosted: true, applicationMessage: "Adoro a marca!" } as never;
+    const { getByText } = render(<PanelProfile inf={withMsg} influencerId="1" onProfile={vi.fn()} onChat={vi.fn()} />);
+    expect(getByText("Mensagem ao se inscrever")).toBeInTheDocument();
+    expect(getByText("Adoro a marca!")).toBeInTheDocument();
+    expect(getByText("Impulsionada")).toBeInTheDocument();
+  });
+
+  it("sem recado, o bloco não aparece", () => {
+    const { queryByText } = render(<PanelProfile inf={inf("")} influencerId="1" onProfile={vi.fn()} onChat={vi.fn()} />);
+    expect(queryByText("Mensagem ao se inscrever")).not.toBeInTheDocument();
+  });
+});

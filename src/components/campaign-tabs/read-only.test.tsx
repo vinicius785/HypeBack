@@ -51,7 +51,8 @@ import { ManagementTab } from "./management-tab";
 import { MetricsTab } from "./metrics-tab";
 import { OverviewTab } from "./overview-tab";
 import { CampaignReadOnlyProvider } from "./read-only-context";
-import { getFranchiseCampaignDetail, type FranchiseCampaignDetail } from "@/shared/services/franchise";
+import type { FranchiseCampaignDetail } from "@/shared/services/franchise";
+import { mockCampaignDetail } from "@/shared/services/franchise.mock";
 
 let c: FranchiseCampaignDetail;
 beforeAll(async () => {
@@ -59,7 +60,7 @@ beforeAll(async () => {
   Element.prototype.scrollTo ??= () => undefined;
   Element.prototype.scrollBy ??= () => undefined;
   // Os dados do adaptador de franquias, na forma que as abas reais esperam.
-  c = (await getFranchiseCampaignDetail("mock-unit-1", "mock-unit-1-c1"))!;
+  c = mockCampaignDetail("mock-unit-1", "mock-unit-1-c1")!;
 });
 beforeEach(() => vi.clearAllMocks());
 

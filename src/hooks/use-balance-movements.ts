@@ -23,6 +23,16 @@ import { getWorkspaceId } from "@/lib/utils/api";
  * - Retry desligado em `enabled: false` quando não há workspace.
  */
 
+/**
+ * Repetição das leituras do financeiro: uma tentativa a mais, exceto 401/403/404, que não mudam ao repetir (sem a permissão
+ * `financial_read` a API responde 403 de novo).
+ */
+export function retryFinancialRead(failureCount: number, error: Error): boolean {
+  const status = (error as { status?: number } | null)?.status;
+  if (status === 401 || status === 403 || status === 404) return false;
+  return failureCount < 1;
+}
+
 export const BALANCE_MOVEMENTS_QUERY_KEYS = {
   all: ["balance-movements"] as const,
   movements: (workspaceId: string, filters: MovementsFilters) =>
@@ -74,7 +84,7 @@ export function useMovements(filters: MovementsFiltersNoCursor = {}) {
     getNextPageParam: (lastPage) => lastPage.next_cursor,
     enabled: !!workspaceId,
     staleTime: 15_000,
-    retry: 1,
+    retry: retryFinancialRead,
   });
 }
 
@@ -94,7 +104,7 @@ export function useCampaignConsumption(
     queryFn: () => getCampaignConsumption(workspaceId, filters),
     enabled: !!workspaceId,
     staleTime: 30_000,
-    retry: 1,
+    retry: retryFinancialRead,
   });
 }
 
@@ -109,6 +119,6 @@ export function useCpmSpend(filters: CpmSpendFilters = {}) {
     queryFn: () => getCpmSpend(workspaceId, filters),
     enabled: !!workspaceId,
     staleTime: 60_000,
-    retry: 1,
+    retry: retryFinancialRead,
   });
 }

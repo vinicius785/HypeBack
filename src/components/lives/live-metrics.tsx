@@ -22,7 +22,7 @@ interface LiveMetricsProps {
   likes: number;
   /** Maior nº de espectadores visto nesta sessão (live no ar). */
   peak?: number;
-  /** Mostra duração quando a live já encerrou. */
+  /** Mostra a duração quando a live já encerrou; `null` (encerrada sem duração registrada) aparece como "—". */
   durationSeconds?: number | null;
   isLive?: boolean;
 }
@@ -42,7 +42,7 @@ export function LiveMetrics({
         value={views.toLocaleString("pt-BR")}
       />
       <Metric label="Curtidas" value={likes.toLocaleString("pt-BR")} />
-      {durationSeconds != null ? (
+      {durationSeconds !== undefined ? (
         <Metric label="Duração" value={formatDuration(durationSeconds)} />
       ) : (
         isLive && <Metric label="Pico" value={(peak ?? views).toLocaleString("pt-BR")} />

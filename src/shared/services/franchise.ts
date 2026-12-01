@@ -10,7 +10,7 @@ import type { CampaignManagementParticipant } from "./campaign-management";
 import type { CampaignAudienceByAgeResponse, CampaignTopCityRow } from "./metrics";
 import type { CampaignContent, CampaignContract, CampaignPhase, ContentMetrics, IdentifiedPost } from "@/shared/types";
 import type { WorkspaceMember, WorkspaceRole } from "@/shared/types";
-import { apiCreateFranchiseUnit, apiGetFranchiseChatConversations, apiGetFranchiseChatMessages, apiGetFranchiseFinancial, apiSendFranchiseChatMessage, type FranchiseChatContext, type FranchiseChatSide, apiGetFranchiseLink, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
+import { apiCreateFranchiseUnit, apiGetFranchiseCampaignDetail, apiGetFranchiseChatConversations, apiGetFranchiseChatMessages, apiGetFranchiseFinancial, apiSendFranchiseChatMessage, type FranchiseChatContext, type FranchiseChatSide, apiGetFranchiseLink, apiGetFranchiseTeam, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
 import type { PendingWorkspaceInvite } from "@/shared/services/workspace-invites";
 import {
   mockAddMember,
@@ -212,7 +212,7 @@ export const getFranchiseMockRole = (): FranchiseMockRole => mockMockRole();
 export const setFranchiseMockRole = (role: FranchiseMockRole): void => mockSetMockRole(role);
 export const getFranchiseUnits = async (): Promise<FranchiseUnit[]> => (USE_REAL_LINK_AND_UNITS ? apiListFranchiseUnits() : USE_MOCK ? later(mockUnits()) : notWired());
 export const getFranchiseCampaigns = async (unitId: string): Promise<FranchiseCampaign[]> => (USE_REAL_UNIT_READS ? apiListFranchiseCampaigns(unitId) : USE_MOCK ? later(mockCampaigns(unitId)) : notWired());
-export const getFranchiseCampaignDetail = async (unitId: string, campaignId: string): Promise<FranchiseCampaignDetail | null> => (USE_MOCK ? later(mockCampaignDetail(unitId, campaignId)) : notWired());
+export const getFranchiseCampaignDetail = async (unitId: string, campaignId: string): Promise<FranchiseCampaignDetail | null> => (USE_REAL_UNIT_READS ? apiGetFranchiseCampaignDetail(unitId, campaignId) : USE_MOCK ? later(mockCampaignDetail(unitId, campaignId)) : notWired());
 export const getFranchiseFinancial = async (unitId: string): Promise<FranchiseFinancial> => (USE_REAL_UNIT_READS ? apiGetFranchiseFinancial(unitId) : USE_MOCK ? later(mockFinancial(unitId)) : notWired());
 /**
  * ESCRITA: criar uma unidade da rede (a marca-mãe cadastra a unidade e convida o proprietário dela). Como a equipe, é uma EXCEÇÃO à
@@ -235,5 +235,5 @@ export const getFranchiseInvites = async (unitId: string): Promise<FranchisePend
 export const addFranchiseMember = async (unitId: string, input: FranchiseAddMemberInput): Promise<{ pending: boolean }> => (USE_MOCK ? later(mockAddMember(unitId, input)) : notWired());
 export const removeFranchiseMember = async (unitId: string, userId: number): Promise<void> => (USE_MOCK ? later(mockRemoveMember(unitId, userId)) : notWired());
 export const cancelFranchiseInvite = async (unitId: string, inviteId: number): Promise<void> => (USE_MOCK ? later(mockCancelInvite(unitId, inviteId)) : notWired());
-export const getFranchiseTeam = async (unitId: string): Promise<FranchiseMember[]> => (USE_MOCK ? later(mockTeam(unitId)) : notWired());
+export const getFranchiseTeam = async (unitId: string): Promise<FranchiseMember[]> => (USE_REAL_UNIT_READS ? apiGetFranchiseTeam(unitId) : USE_MOCK ? later(mockTeam(unitId)) : notWired());
 export const getFranchiseReport = async (unitId: string): Promise<FranchiseReport> => (USE_MOCK ? later(mockReport(unitId)) : notWired());

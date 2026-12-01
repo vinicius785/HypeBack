@@ -7,8 +7,9 @@
 import { apiDelete, apiGet, apiPost } from "@/lib/http-client";
 
 import type { BalanceMovement, CampaignConsumptionResponse, MovementsResponse } from "./balance-movements";
-import type { CampaignListItem } from "./campaign";
-import type { FranchiseCampaign, FranchiseChatConversation, FranchiseChatMessage, FranchiseCreateUnitInput, FranchiseFinancial, FranchiseLink, FranchiseUnit } from "./franchise";
+import type { CampaignDetail, CampaignListItem } from "./campaign";
+import { mapApiPhasesToCampaignPhases } from "./dashboard";
+import type { FranchiseCampaign, FranchiseCampaignDetail, FranchiseChatConversation, FranchiseChatMessage, FranchiseCreateUnitInput, FranchiseFinancial, FranchiseLink, FranchiseMember, FranchiseUnit } from "./franchise";
 
 /** A resposta de `GET /backoffice/franchise/link` (já sem o envelope `data`). */
 interface ApiLink {
@@ -103,6 +104,53 @@ export async function apiListFranchiseCampaigns(unitId: string): Promise<Franchi
     if (rows.length < PER_PAGE) break;
   }
   return all;
+}
+
+/**
+ * Detalhe de UMA campanha da unidade (`GET /franchise/units/:unitId/campaigns/:campaignId`): o mesmo formato de `GET /campaigns/:id`.
+ * A API ainda não entrega criadores, contratos, conteúdos nem métricas da campanha (só leitura de lista e fases), então esses blocos
+ * ficam vazios e as abas mostram o estado vazio. `null` quando a campanha não é desta unidade (404).
+ */
+export async function apiGetFranchiseCampaignDetail(unitId: string, campaignId: string): Promise<FranchiseCampaignDetail | null> {
+  let c: CampaignDetail;
+  try {
+    c = await apiGet<CampaignDetail>(unitPath(unitId, `campaigns/${encodeURIComponent(campaignId)}`));
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
+    throw error;
+  }
+  const status = toCampaignStatus(c.status ?? "");
+  if (!status) return null;
+  return {
+    id: c.id,
+    title: c.title,
+    description: c.description,
+    status,
+    banner: c.banner,
+    updated_at: c.updated_at,
+    reach: 0,
+    published: 0,
+    pending: 0,
+    creators: 0,
+    payment_method: c.payment_method,
+    progress: 0,
+    engagement_pct: 0,
+    phases: mapApiPhasesToCampaignPhases(c.phases),
+    participants: [],
+    contracts: [],
+    contents: [],
+    contents_metrics: {},
+    identified_posts: [],
+    top_cities: [],
+    audience_by_age: null,
+  };
+}
+
+/** Equipe da unidade (só leitura): a API manda nome, e-mail, papel e desde quando, sem id nem permissões. */
+export async function apiGetFranchiseTeam(unitId: string): Promise<FranchiseMember[]> {
+  const rows = await apiGet<Array<{ name: string; email: string; role: FranchiseMember["role"]; since: string }>>(unitPath(unitId, "members"));
+  // Sem id na resposta: o índice só serve de chave estável na lista.
+  return rows.map((m, index) => ({ user_id: index + 1, name: m.name, email: m.email, role: m.role, created_at: m.since }));
 }
 
 interface ApiBalance {

@@ -63,6 +63,12 @@ export function PanelProfile({ inf, influencerId, onProfile, onChat }: Props) {
           </ul>
         </div>
       </div>
+      {inf.applicationMessage ? (
+        <section className="mgp-msg" aria-label="Mensagem ao se inscrever">
+          <small>Mensagem ao se inscrever</small>
+          <p>{inf.applicationMessage}</p>
+        </section>
+      ) : null}
       {readOnly ? null : (
       <div className="mgp-pbtns">
         <button type="button" className="btn out" onClick={onChat}>

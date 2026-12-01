@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const http = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
 vi.mock("@/lib/http-client", () => http);
 
-import { apiCreateFranchiseUnit, apiGetFranchiseChatConversations, apiGetFranchiseChatMessages, apiGetFranchiseFinancial, apiGetFranchiseLink, apiSendFranchiseChatMessage, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
+import { apiCreateFranchiseUnit, apiGetFranchiseCampaignDetail, apiGetFranchiseTeam, apiGetFranchiseChatConversations, apiGetFranchiseChatMessages, apiGetFranchiseFinancial, apiGetFranchiseLink, apiSendFranchiseChatMessage, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
 
 beforeEach(() => {
   http.apiGet.mockReset();
@@ -97,6 +97,43 @@ describe("franquias: leitura da marca-mãe sobre uma unidade (PR 2)", () => {
     const f = await apiGetFranchiseFinancial("u1");
     expect(f).toMatchObject({ balance_cents: 10_000, committed_cents: 2_000, spent_cents: 7_000 });
     expect(f.entries.map((e) => [e.label, e.kind])).toEqual([["Recarga", "Entrada"], ["Verão", "Saída"]]);
+  });
+});
+
+describe("franquias: detalhe da campanha e equipe da unidade (PR 3)", () => {
+  it("detalhe: usa o id da unidade e da campanha, traz as fases e deixa criadores/contratos/métricas vazios", async () => {
+    http.apiGet.mockResolvedValue({
+      id: "c1",
+      title: "Verão",
+      description: "d",
+      status: "published",
+      payment_method: "fixed",
+      updated_at: "2026-11-01",
+      phases: [{ id: "p1", objective: "Roteiros", publish_date: "2026-12-02", order: 1, contents: [{ type: "instagram", options: [{ type: "reels", quantity: 2 }] }] }],
+    });
+    const detail = await apiGetFranchiseCampaignDetail("u 1", "c1");
+    expect(http.apiGet).toHaveBeenCalledWith("/franchise/units/u%201/campaigns/c1");
+    expect(detail).toMatchObject({ id: "c1", status: "active", payment_method: "fixed", participants: [], contracts: [], contents: [] });
+    expect(detail?.phases[0]).toMatchObject({ objective: "Roteiros", postDate: "2026-12-02" });
+  });
+
+  it("detalhe: campanha que não é da unidade (404) ou rascunho vira null", async () => {
+    http.apiGet.mockRejectedValueOnce(Object.assign(new Error("nao"), { status: 404 }));
+    expect(await apiGetFranchiseCampaignDetail("u1", "x")).toBeNull();
+    http.apiGet.mockResolvedValueOnce({ id: "c2", title: "R", description: "", status: "draft", updated_at: "x" });
+    expect(await apiGetFranchiseCampaignDetail("u1", "c2")).toBeNull();
+  });
+
+  it("detalhe: outro erro (403, 500) não é engolido", async () => {
+    http.apiGet.mockRejectedValueOnce(Object.assign(new Error("sem acesso"), { status: 403 }));
+    await expect(apiGetFranchiseCampaignDetail("u1", "c1")).rejects.toThrow("sem acesso");
+  });
+
+  it("equipe: nome, e-mail, papel e desde quando (a API não manda id)", async () => {
+    http.apiGet.mockResolvedValue([{ name: "Maria", email: "m@x.com", role: "admin", since: "2026-11-01T10:00:00.000Z" }]);
+    const team = await apiGetFranchiseTeam("u1");
+    expect(http.apiGet).toHaveBeenCalledWith("/franchise/units/u1/members");
+    expect(team).toEqual([{ user_id: 1, name: "Maria", email: "m@x.com", role: "admin", created_at: "2026-11-01T10:00:00.000Z" }]);
   });
 });
 
