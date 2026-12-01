@@ -11,6 +11,7 @@ import { CreateUnitDialog } from "./create-unit-dialog";
 import { RemoveUnitDialog } from "./remove-unit-dialog";
 import { UnitPicker } from "./unit-picker";
 import { FranchiseMockSwitch } from "./franchise-mock-switch";
+import { FRANCHISE_HAS_REPORTS, FRANCHISE_HAS_TEAM_WRITE } from "@/shared/services/franchise";
 import { PageContainer, PageHeader, PageTabs, PageToolbar, SearchInput, SortControl, ViewSwitcher } from "@/components/page/page-kit";
 import { useFranchiseAccess, useFranchiseUnitCampaigns, useFranchiseUnitFinancial, useCreateFranchiseUnit, useRemoveFranchiseUnit, useFranchiseTeamMutations, useFranchiseUnitInvites, useFranchiseUnitReport, useFranchiseUnitTeam, useFranchiseUnits, type FranchiseSection } from "@/hooks/use-franchise";
 import { formatBRLFromCents, formatInt } from "@/lib/admin/format";
@@ -26,7 +27,7 @@ const SECTIONS: ReadonlyArray<{ id: FranchiseSection; label: string }> = [
   { id: "campaigns", label: "Campanhas" },
   { id: "financial", label: "Financeiro" },
   { id: "team", label: "Equipe" },
-  { id: "reports", label: "Relatórios" },
+  ...(FRANCHISE_HAS_REPORTS ? [{ id: "reports" as const, label: "Relatórios" }] : []),
 ];
 
 const dateBR = (iso: string) => iso.split("-").reverse().join("/");
@@ -184,7 +185,7 @@ function Financial({ unit }: { unit: FranchiseUnit }) {
  */
 function Team({ unit }: { unit: FranchiseUnit }) {
   const members = useFranchiseUnitTeam(unit.id);
-  const invites = useFranchiseUnitInvites(unit.id);
+  const invites = useFranchiseUnitInvites(FRANCHISE_HAS_TEAM_WRITE ? unit.id : null);
   const { add, remove, cancelInvite } = useFranchiseTeamMutations(unit.id);
   const [inviteOpen, setInviteOpen] = useState(false);
 
@@ -208,11 +209,11 @@ function Team({ unit }: { unit: FranchiseUnit }) {
         loading={members.isLoading}
         error={!!members.error}
         onRetry={() => void members.refetch()}
-        canInvite
+        canInvite={FRANCHISE_HAS_TEAM_WRITE}
         canManagePermissions={false}
-        canRemoveMember={(m) => m.role !== "owner"}
+        canRemoveMember={(m) => FRANCHISE_HAS_TEAM_WRITE && m.role !== "owner"}
         removing={remove.isPending}
-        pendingInvites={invites.data ?? []}
+        pendingInvites={FRANCHISE_HAS_TEAM_WRITE ? (invites.data ?? []) : []}
         cancelingInvite={cancelInvite.isPending}
         onCancelInvite={(invite) =>
           cancelInvite.mutate(invite.id, {
