@@ -133,3 +133,17 @@ describe("mapInscriptionApiRowToInfluencer — nichos", () => {
     expect(mapInscriptionApiRowToInfluencer(row()).niche).toBe("");
   });
 });
+
+describe("mapInscriptionApiRowToInfluencer — Boost e recado do criador", () => {
+  it("passa boosted e o recado (aparado) quando a API manda", () => {
+    const inf = mapInscriptionApiRowToInfluencer(row({ boosted: true, application_message: "  Adoro a marca!  " }));
+    expect(inf.boosted).toBe(true);
+    expect(inf.application_message).toBe("Adoro a marca!");
+  });
+
+  it("sem os campos (ou recado vazio) não inventa nada", () => {
+    const inf = mapInscriptionApiRowToInfluencer(row({ application_message: "   " }));
+    expect(inf.boosted).toBeUndefined();
+    expect(inf.application_message).toBeUndefined();
+  });
+});

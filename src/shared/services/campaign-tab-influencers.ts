@@ -55,6 +55,7 @@ export interface InscriptionApiRow {
   updated_at?: string | null;
   is_external?: boolean | null;
   boosted?: boolean | null;
+  application_message?: string | null;
 }
 
 export interface InscriptionsListResponse {
@@ -172,6 +173,7 @@ export function mapInscriptionApiRowToInfluencer(row: InscriptionApiRow): Influe
     updated_at: row.updated_at ?? undefined,
     is_external: row.is_external ?? undefined,
     ...(row.boosted === true ? { boosted: true } : {}),
+    ...(typeof row.application_message === "string" && row.application_message.trim() !== "" ? { application_message: row.application_message.trim() } : {}),
     social_networks: sn
       ? [
           {
@@ -206,6 +208,7 @@ function mapRowToInfluencer(row: unknown): Influencer {
       ...(extractedNiche ? { niche: extractedNiche } : {}),
       ...(nicheName ? { nicheName } : {}),
       ...((row as { boosted?: unknown }).boosted === true ? { boosted: true } : {}),
+      ...(typeof (row as { application_message?: unknown }).application_message === "string" && (row as { application_message: string }).application_message.trim() !== "" ? { application_message: (row as { application_message: string }).application_message.trim() } : {}),
     };
   }
   return base;

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { Av, I } from "@/components/prototype/ui";
-import { useMovements } from "@/hooks/use-balance-movements";
+import { useCampaignConsumption, useMovements } from "@/hooks/use-balance-movements";
 import type {
   BalanceMovement,
   MovementType,
@@ -73,8 +73,25 @@ export function MovementFilterChips({
   );
 }
 
-export function MovementsSection({ type }: { type: MovementFilter }) {
-  const query = useMovements(type === "all" ? {} : { type: [type] });
+/** Filtro do extrato por campanha (as opções vêm do consumo por campanha; "" = todas). */
+export function MovementCampaignSelect({ value, onChange }: { value: string; onChange: (campaignId: string) => void }) {
+  const campaigns = useCampaignConsumption({ status: "all", limit: 100 });
+  const items = campaigns.data?.items ?? [];
+  if (items.length === 0 && !value) return null;
+  return (
+    <select className="fnx-camp" value={value} aria-label="Filtrar o extrato por campanha" onChange={(event) => onChange(event.target.value)}>
+      <option value="">Todas as campanhas</option>
+      {items.map((item) => (
+        <option key={item.campaign_public_id} value={item.campaign_public_id}>
+          {item.title}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function MovementsSection({ type, campaignId = "" }: { type: MovementFilter; campaignId?: string }) {
+  const query = useMovements({ ...(type === "all" ? {} : { type: [type] }), ...(campaignId ? { campaign_id: campaignId } : {}) });
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
 
   if (query.isLoading)

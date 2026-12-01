@@ -13,6 +13,7 @@ import {
 } from "@/components/financial/campaign-consumption-section";
 import { CpmSpendSection } from "@/components/financial/cpm-spend-section";
 import {
+  MovementCampaignSelect,
   MovementFilterChips,
   MovementsSection,
   type MovementFilter,
@@ -49,6 +50,7 @@ function FinancialPage() {
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [tab, setTab] = useState<FinancialTab>("mov");
   const [movType, setMovType] = useState<MovementFilter>("all");
+  const [movCampaign, setMovCampaign] = useState("");
   const [status, setStatus] = useState<CampaignStatus>("active");
   const [hidden, setHidden] = useState(false);
 
@@ -172,7 +174,10 @@ function FinancialPage() {
             </div>
             <div>
               {tab === "mov" && (
-                <MovementFilterChips value={movType} onChange={setMovType} />
+                <>
+                  <MovementFilterChips value={movType} onChange={setMovType} />
+                  <MovementCampaignSelect value={movCampaign} onChange={setMovCampaign} />
+                </>
               )}
               {tab === "con" && (
                 <ConsumptionFilterChips value={status} onChange={setStatus} />
@@ -180,7 +185,7 @@ function FinancialPage() {
             </div>
           </div>
           <div className="fade fnx-rs" key={tab}>
-            {tab === "mov" && <MovementsSection type={movType} />}
+            {tab === "mov" && <MovementsSection type={movType} campaignId={movCampaign} />}
             {tab === "con" && <CampaignConsumptionSection status={status} />}
             {tab === "cpm" && <CpmSpendSection />}
           </div>

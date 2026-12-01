@@ -104,6 +104,8 @@ export interface MovementsFilters {
   type?: MovementType[];
   from?: string;
   to?: string;
+  /** Só os movimentos desta campanha (id público/UUID). Campanha de outro workspace = 404 (vira lista vazia). */
+  campaign_id?: string;
 }
 
 // ---- Consumo por campanha -------------------------------------------------
@@ -235,7 +237,8 @@ async function safeApiGet<T>(path: string): Promise<T | null> {
     } catch {
       // body não-JSON; mantém fallback
     }
-    throw new Error(message);
+    // O `status` segue no erro: os hooks não repetem 401/403 (repetir um 403 não muda nada).
+    throw Object.assign(new Error(message), { status: res.status });
   }
 
   if (res.status === 204) return null;
@@ -284,6 +287,7 @@ export async function getMovements(
     type: filters.type,
     from: filters.from,
     to: filters.to,
+    campaign_id: filters.campaign_id,
   });
   const result = await safeApiGet<MovementsResponse>(
     `/balance/workspace/${workspaceId}/movements${qs}`,

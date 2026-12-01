@@ -39,6 +39,8 @@ export interface CampaignManagementParticipant {
   is_external?: boolean;
   /** Candidatura impulsionada (Boost do criador). */
   boosted?: boolean;
+  /** Recado do criador ao se inscrever (até 500 caracteres). A listagem rápida de inscritos ainda pode não trazer. */
+  application_message?: string | null;
   /** Negociação de "valor individual por criador" (quando presente). */
   price_negotiation?: {
     proposed_price_cents: number | null;
@@ -123,6 +125,7 @@ function normalizeParticipant(raw: Record<string, unknown>): CampaignManagementP
           ? true
           : undefined,
     boosted: raw.boosted === true || raw.boosted === "true" ? true : undefined,
+    application_message: typeof raw.application_message === "string" && raw.application_message.trim() !== "" ? raw.application_message.trim() : undefined,
     price_negotiation: normalizePriceNegotiation(raw.price_negotiation),
     status_history,
   };
