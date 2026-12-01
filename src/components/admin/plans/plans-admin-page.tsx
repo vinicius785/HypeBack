@@ -27,6 +27,7 @@ import {
 import { formatDateTime } from "@/lib/admin/format";
 import type { AdminPlan, AdminPlanAudience, AdminPlanFeature } from "@/shared/admin-plans.types";
 
+import { FeaturePicker } from "./feature-picker";
 import { AdminPlansIsland, type PlansTab } from "./plans-island";
 
 import "@/styles/admin-plans.css";
@@ -398,21 +399,7 @@ function PlansTab({ audience }: { audience: AdminPlanAudience }) {
                   </ul>
                 )}
                 {available.length > 0 ? (
-                  <select
-                    className="adm-plancard-add"
-                    value=""
-                    aria-label={`Adicionar funcionalidade ao plano ${plan.name}`}
-                    onChange={(event) => {
-                      if (event.target.value) add(plan, Number(event.target.value));
-                    }}
-                  >
-                    <option value="">+ Adicionar funcionalidade</option>
-                    {available.map((feature) => (
-                      <option key={feature.id} value={feature.id}>
-                        {feature.name}
-                      </option>
-                    ))}
-                  </select>
+                  <FeaturePicker features={available} planName={plan.name} onPick={(feature) => add(plan, feature.id)} />
                 ) : featureRows.length === 0 ? (
                   <p className="adm-plancard-empty">Cadastre funcionalidades na seção Funcionalidades.</p>
                 ) : null}

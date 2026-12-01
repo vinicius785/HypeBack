@@ -72,3 +72,16 @@
 .adm-plancard-add { border: 1.5px dashed var(--line); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; background: transparent; cursor: pointer; }
 .adm-cell-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .adm-cell-name b { font-size: 14px; font-weight: 600; }
+
+/* Seletor de funcionalidade com busca. */
+.adm-fpick { position: relative; }
+.adm-fpick .adm-plancard-add { width: 100%; text-align: left; }
+.adm-fpick-sheet { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); background: #fff; border: 1.5px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.14); padding: 8px; min-width: 260px; }
+.adm-fpick-search { width: 100%; border: 0; outline: 0; background: #f4f4f4; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; }
+.adm-fpick-sheet ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.adm-fpick-sheet li { display: flex; flex-direction: column; gap: 1px; padding: 9px 10px; border-radius: 10px; cursor: pointer; border-top: 0; }
+.adm-fpick-sheet li[data-active] { background: #f0f0f0; }
+.adm-fpick-sheet li b { font-size: 14px; font-weight: 600; }
+.adm-fpick-sheet li small { color: var(--adm-text-muted); font-size: 12.5px; }
+.adm-fpick-none { cursor: default !important; color: var(--adm-text-muted); font-size: 13px; }
+.adm-plancard { position: relative; }
