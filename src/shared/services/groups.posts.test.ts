@@ -23,9 +23,6 @@ import {
   validateGroupCoverFile,
 } from "./groups";
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function jsonResponse(body: unknown, init: { ok?: boolean; status?: number } = {}) {
   return {
     ok: init.ok ?? true,
@@ -48,12 +45,12 @@ describe("createGroupPost", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("faz POST na rota de posts do grupo com JSON e sem Workspace-Id", async () => {
+  it("faz POST na rota de mensagens (chat) do grupo com JSON e sem Workspace-Id", async () => {
     await createGroupPost("group-abc", { content: "Aviso importante" });
 
     const { url, init } = lastCall();
     expect(url).toBe(
-      "https://api.test/api/backoffice/admin/community/groups/group-abc/posts",
+      "https://api.test/api/backoffice/admin/community/groups/group-abc/messages",
     );
     expect(init.method).toBe("POST");
     const headers = init.headers as Record<string, string>;
@@ -63,19 +60,10 @@ describe("createGroupPost", () => {
     expect(headers).not.toHaveProperty("Workspace-Id");
   });
 
-  it("envia o conteúdo e um client_request_id UUID a cada chamada", async () => {
+  it("manda o conteúdo como `text`, sem client_request_id", async () => {
     await createGroupPost("group-abc", { content: "Primeira" });
-    const first = JSON.parse(lastCall().init.body as string);
-
-    await createGroupPost("group-abc", { content: "Segunda" });
-    const second = JSON.parse(lastCall().init.body as string);
-
-    expect(first.content).toBe("Primeira");
-    expect(first.client_request_id).toMatch(UUID_RE);
-    expect(second.client_request_id).toMatch(UUID_RE);
-    // Ids distintos: publicações diferentes não podem colidir no índice de
-    // idempotência do backend (senão a segunda seria descartada).
-    expect(second.client_request_id).not.toBe(first.client_request_id);
+    const body = JSON.parse(lastCall().init.body as string);
+    expect(body).toEqual({ text: "Primeira" });
   });
 
   it("omite image_url quando não há imagem e envia quando há", async () => {
