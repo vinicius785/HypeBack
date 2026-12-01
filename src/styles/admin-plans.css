@@ -41,3 +41,95 @@
 .pv li.adm-plan-row { cursor: default; justify-content: space-between; }
 .pv li.adm-plan-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv li.adm-plan-row small { color: var(--adm-text-muted); font-size: 12.5px; }
+
+/* Controlador de regras: cada célula edita inclusão e limite ali mesmo. */
+.adm-cell { display: flex; align-items: center; gap: 10px; }
+.adm-cell[data-changed] .adm-cell-limit { border-color: #111; background: #fff; }
+.adm-cell[data-off] { opacity: .6; }
+.adm-switch { position: relative; display: inline-flex; width: 36px; height: 22px; flex: none; }
+.adm-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.adm-switch span { position: absolute; inset: 0; border-radius: 99px; background: #d4d4d4; transition: background .15s; pointer-events: none; }
+.adm-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.adm-switch input:checked + span { background: #111; }
+.adm-switch input:checked + span::after { transform: translateX(14px); }
+.adm-switch input:focus-visible + span { outline: 2px solid #111; outline-offset: 2px; }
+.adm-cell-limit { width: 76px; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 14px; background: #f7f7f7; text-align: center; }
+.adm-cell-limit:disabled { background: transparent; border-style: dashed; }
+.adm-savebar { position: sticky; bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 12px 16px; border-radius: 16px; background: #0a0a0b; color: #fff; }
+.adm-savebar > span:last-child { display: flex; gap: 8px; }
+
+/* Planos: um cartão por plano, com a lista de funcionalidades que ele tem. */
+.adm-plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.adm-plancard { border: 1.5px solid var(--line); border-radius: 18px; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.adm-plancard[data-inactive] { opacity: .65; }
+.adm-plancard > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.adm-plancard > header span { display: flex; flex-direction: column; gap: 2px; }
+.adm-plancard > header b { font-size: 17px; }
+.adm-plancard small { color: var(--adm-text-muted); font-size: 12.5px; }
+.adm-plancard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.adm-plancard li { padding: 10px 0; border-top: 1px solid var(--line); }
+.adm-plancard-empty { margin: 0; font-size: 13px; color: var(--adm-text-muted); }
+.adm-plancard-add { border: 1.5px dashed var(--line); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; background: transparent; cursor: pointer; }
+.adm-cell-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.adm-cell-name b { font-size: 14px; font-weight: 600; }
+
+/* Seletor de funcionalidade com busca. */
+.adm-fpick { position: relative; }
+.adm-fpick .adm-plancard-add { width: 100%; text-align: left; }
+.adm-fpick-sheet { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); background: #fff; border: 1.5px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.14); padding: 8px; min-width: 260px; }
+.adm-fpick-search { width: 100%; border: 0; outline: 0; background: #f4f4f4; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; }
+.adm-fpick-sheet ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.adm-fpick-sheet li { display: flex; flex-direction: column; gap: 1px; padding: 9px 10px; border-radius: 10px; cursor: pointer; border-top: 0; }
+.adm-fpick-sheet li[data-active] { background: #f0f0f0; }
+.adm-fpick-sheet li b { font-size: 14px; font-weight: 600; }
+.adm-fpick-sheet li small { color: var(--adm-text-muted); font-size: 12.5px; }
+.adm-fpick-none { cursor: default !important; color: var(--adm-text-muted); font-size: 13px; }
+.adm-plancard { position: relative; }
+
+/* Formulário do plano (novo/editar). */
+.pv .adm-pf { display: flex; flex-direction: column; gap: 22px; }
+.pv .adm-pf-hero { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; background: #0a0a0b; color: #fff; }
+.pv .adm-pf-badge { flex: none; width: 56px; height: 56px; border-radius: 50%; background: #fff; color: #0a0a0b; display: grid; place-items: center; font-size: 24px; font-weight: 800; }
+.pv .adm-pf-hero-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pv .adm-pf-hero-t b { font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-pf-hero-t small { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: rgba(255,255,255,.6); }
+.pv .adm-pf-hero-price { font-size: 22px; font-weight: 700; white-space: nowrap; }
+.pv .adm-pf-hero-price small { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.6); margin-left: 2px; }
+.pv .adm-pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+.pv .adm-pf-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.pv .adm-pf-field > span:first-child { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.pv .adm-pf-field > span em { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: #f0f0f0; color: var(--adm-text-muted); border-radius: 99px; padding: 2px 8px; }
+.pv .adm-pf-field small { font-size: 12.5px; color: var(--adm-text-muted); }
+.pv .adm-pf-field input, .pv .adm-pf-money { height: 46px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 0 14px; font: inherit; font-size: 15px; outline: 0; transition: border-color .15s, box-shadow .15s; min-width: 0; }
+.pv .adm-pf-field input:focus { border-color: #0a0a0b; box-shadow: 0 0 0 3px rgba(10,10,11,.08); }
+.pv .adm-pf-field input[readonly] { background: #f7f7f7; color: var(--adm-text-muted); }
+.pv .adm-pf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px !important; }
+.pv .adm-pf-money { display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+.pv .adm-pf-money i { font-style: normal; color: var(--adm-text-muted); font-size: 14px; }
+.pv .adm-pf-money input { flex: 1; height: auto; border: 0; padding: 0; box-shadow: none !important; background: transparent; }
+.pv .adm-pf-money:has(input:disabled) { background: #f7f7f7; }
+.pv .adm-pf-drop { height: 46px; border: 1.5px dashed var(--line); border-radius: 12px; background: #f7f7f7; font: inherit; font-size: 14px; color: var(--adm-text-muted); cursor: not-allowed; }
+.pv .adm-pf-active { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; cursor: pointer; }
+.pv .adm-pf-active > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.pv .adm-pf-active small { font-size: 12.5px; color: var(--adm-text-muted); }
+.pv .adm-pf-error { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fdecec; color: #b42318; font-size: 13.5px; }
+@media (max-width: 560px) { .pv .adm-pf-grid { grid-template-columns: 1fr; } .pv .adm-pf-hero-price { display: none; } }
+.adm-cell-mult { display: inline-flex; align-items: center; gap: 4px; }
+.adm-cell-mult i { font-style: normal; font-weight: 600; font-size: 14px; }
+
+/* Preço, ícone e código no formulário e no cartão do plano. */
+.pv .adm-pf-badge img, .pv .adm-plan-badge img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.pv .adm-pf-badge { overflow: hidden; }
+.pv .adm-pf-money select { border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--adm-text-muted); outline: 0; cursor: pointer; }
+.pv .adm-pf-money:has(input:disabled) { background: #fff; }
+.pv .adm-pf-drop { cursor: pointer; padding: 0 16px; background: #fff; color: #0a0a0b; }
+.pv .adm-pf-drop:hover { border-color: #0a0a0b; }
+.pv .adm-pf-iconrow { display: flex; align-items: center; gap: 12px; }
+.pv .adm-pf-iconrow .adm-pf-drop { flex: 1; }
+.pv .adm-plancard-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pv .adm-plancard-id > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.pv .adm-plan-badge { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #0a0a0b; color: #fff; display: grid; place-items: center; font-weight: 700; overflow: hidden; }
+.pv .adm-fkeys { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv .adm-fkey { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 12px; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 13px; cursor: pointer; }
+.pv .adm-fkey[aria-pressed="true"] { background: #0a0a0b; color: #fff; border-color: #0a0a0b; }
+.pv .adm-frow-end { display: flex; align-items: center; gap: 14px; flex: none; }

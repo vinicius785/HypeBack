@@ -4,8 +4,8 @@
  */
 import { useQuery } from "@tanstack/react-query";
 
-import { adminDeleteWithBody, adminGet, adminList, adminPatch, adminPost, adminPut } from "@/lib/admin/admin-client";
-import type { AdminPlanAuditEntry, AdminPlanRuleBody, AdminPlan, AdminPlanAudience, AdminPlanFeature, AdminPlanGrantBody, AdminPlanRevokeBody, AdminSubjectPlan } from "@/shared/admin-plans.types";
+import { newIdempotencyKey, adminDelete, adminDeleteWithBody, adminGet, adminPostForm, adminList, adminPatch, adminPost, adminPut } from "@/lib/admin/admin-client";
+import type { AdminPlanFeatureCatalog, AdminPlanAuditEntry, AdminPlanRuleBody, AdminPlan, AdminPlanAudience, AdminPlanFeature, AdminPlanGrantBody, AdminPlanRevokeBody, AdminSubjectPlan } from "@/shared/admin-plans.types";
 
 import { adminKeys } from "./admin-query-keys";
 import { adminRetry } from "./use-admin-queries";
@@ -76,14 +76,14 @@ export function useAdminPlansAll(audience: AdminPlanAudience) {
 const CATALOG = [adminKeys.of(PLANS_RESOURCE)] as const;
 
 export function useCreatePlan() {
-  return useAdminMutation<AdminPlan, { audience: AdminPlanAudience; code: string; name: string; sort_order?: number }>({
+  return useAdminMutation<AdminPlan, { audience: AdminPlanAudience; code: string; name: string; sort_order?: number; price_cents?: number | null; billing_period?: "monthly" | "yearly" | null }>({
     mutationFn: (body, key) => adminPost<AdminPlan>("/admin/plans", body, { idempotencyKey: key }),
     invalidate: CATALOG,
   });
 }
 
 export function useUpdatePlan(planId: number) {
-  return useAdminMutation<AdminPlan, { name?: string; active?: boolean; sort_order?: number }>({
+  return useAdminMutation<AdminPlan, { name?: string; code?: string; active?: boolean; sort_order?: number; price_cents?: number | null; billing_period?: "monthly" | "yearly" | null }>({
     mutationFn: (body, key) => adminPatch<AdminPlan>(`/admin/plans/${planId}`, body, { idempotencyKey: key }),
     invalidate: CATALOG,
   });
@@ -121,6 +121,30 @@ export function useAdminPlansAudit(page: number) {
   return useQuery({
     queryKey: adminKeys.of(PLANS_RESOURCE, "audit", page),
     queryFn: ({ signal }) => adminList<AdminPlanAuditEntry>("/admin/plans/audit", { page, per_page: 20 }, { signal }),
+    retry: adminRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Envia o ícone/selo do plano (JPEG, PNG ou WebP até 5 MB). Troca o anterior. */
+export function uploadPlanIcon(planId: number, file: File): Promise<{ id: number; icon_url: string }> {
+  const form = new FormData();
+  form.append("image", file);
+  return adminPostForm(`/admin/plans/${planId}/icon`, form, { idempotencyKey: newIdempotencyKey() });
+}
+
+export function removePlanIcon(planId: number): Promise<unknown> {
+  return adminDelete(`/admin/plans/${planId}/icon`);
+}
+
+/** Depois de mexer no ícone fora de uma mutação: atualiza as listas de planos. */
+export const PLANS_CATALOG_KEY = [adminKeys.of(PLANS_RESOURCE)] as const;
+
+/** O catálogo das chaves que o código da API usa (para cadastrar a funcionalidade só dando nome e descrição). */
+export function useAdminFeatureCatalog() {
+  return useQuery({
+    queryKey: adminKeys.of(PLANS_RESOURCE, "catalog"),
+    queryFn: ({ signal }) => adminGet<AdminPlanFeatureCatalog>("/admin/plans/features/catalog", undefined, { signal }),
     retry: adminRetry,
     refetchOnWindowFocus: false,
   });

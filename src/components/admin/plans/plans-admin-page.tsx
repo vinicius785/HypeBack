@@ -1,8 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   AdminBadge,
   AdminConfirmDialog,
+  AdminDialog,
   AdminEmptyState,
   AdminErrorState,
   AdminListSkeleton,
@@ -10,9 +13,6 @@ import {
   AdminPageHeader,
   AdminPager,
   AdminSection,
-  AdminSegmentedControl,
-  AdminTabPanel,
-  AdminTabs,
   adminErrorMessage,
   adminToast,
 } from "@/components/admin/platform";
@@ -24,35 +24,23 @@ import {
   useCreatePlan,
   useDeletePlanRule,
   useSetPlanRule,
+  PLANS_CATALOG_KEY,
+  useAdminFeatureCatalog,
+  removePlanIcon,
+  uploadPlanIcon,
   useUpdateFeature,
   useUpdatePlan,
 } from "@/hooks/admin/use-admin-plans";
 import { formatDateTime } from "@/lib/admin/format";
+import { getUploadUrl } from "@/lib/utils/api";
 import type { AdminPlan, AdminPlanAudience, AdminPlanFeature } from "@/shared/admin-plans.types";
 
+import { limitLabel, isMultiplier, multiplierText, multiplierToHundredths } from "./multiplier";
+import { brlToCents, centsToBRL, priceLabel, type BillingPeriod } from "./plan-price";
+import { FeaturePicker } from "./feature-picker";
+import { AdminPlansIsland, type PlansTab } from "./plans-island";
+
 import "@/styles/admin-plans.css";
-
-type TabId = "matrix" | "features" | "audit";
-const TABS = [
-  { id: "matrix", label: "Regras por plano" },
-  { id: "features", label: "Funcionalidades" },
-  { id: "audit", label: "Auditoria" },
-] as const;
-
-const AUDIENCE_OPTIONS = [
-  { value: "workspace", label: "Marcas" },
-  { value: "user", label: "Criadores" },
-];
-
-type Rule = AdminPlan["rules"][number];
-
-/** O que a regra diz, em texto: sem regra = liberado (o motor só barra o que o Admin configurou). */
-export function ruleText(rule: Rule | undefined): { text: string; tone: "ok" | "muted" | "warn" } {
-  if (!rule) return { text: "Liberado", tone: "muted" };
-  if (!rule.enabled || rule.limit_value === 0) return { text: "Bloqueado", tone: "warn" };
-  if (rule.limit_value == null) return { text: "Liberado", tone: "ok" };
-  return { text: `Até ${rule.limit_value}`, tone: "ok" };
-}
 
 const ACTION_LABEL: Record<string, string> = {
   "plan.create": "Plano criado",
@@ -69,58 +57,6 @@ const ACTION_LABEL: Record<string, string> = {
 function useFormState() {
   const [error, setError] = useState<string | undefined>();
   return { error, setError };
-}
-
-function RuleDialog({ plan, feature, rule, onClose }: { plan: AdminPlan; feature: AdminPlanFeature; rule?: Rule; onClose: () => void }) {
-  const set = useSetPlanRule();
-  const { error, setError } = useFormState();
-  const [enabled, setEnabled] = useState(rule?.enabled ?? true);
-  const [limit, setLimit] = useState(rule?.limit_value != null ? String(rule.limit_value) : "");
-  const limitNumber = limit.trim() === "" ? null : Number(limit);
-  const invalid = limitNumber !== null && (!Number.isInteger(limitNumber) || limitNumber < 0);
-
-  const confirm = async ({ reason }: { reason: string }) => {
-    setError(undefined);
-    try {
-      await set.mutateAsync({ planId: plan.id, featureId: feature.id, enabled, limit_value: enabled ? limitNumber : null, reason });
-      adminToast.success("Regra salva.");
-      onClose();
-    } catch (failure) {
-      setError(adminErrorMessage(failure, "Não foi possível salvar a regra."));
-    }
-  };
-
-  return (
-    <AdminConfirmDialog
-      open
-      tone="neutral"
-      eyebrow={`${plan.name} · ${feature.name}`}
-      title="Regra da funcionalidade"
-      description={feature.description ?? undefined}
-      confirmLabel="Salvar regra"
-      pending={set.isPending}
-      pendingLabel="Salvando…"
-      error={error}
-      confirmDisabled={invalid}
-      dirty={enabled !== (rule?.enabled ?? true) || limit !== (rule?.limit_value != null ? String(rule.limit_value) : "")}
-      onConfirm={(values) => void confirm(values)}
-      onClose={onClose}
-    >
-      <div className="adm-plan-form">
-        <label className="adm-plan-check">
-          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
-          <span>Este plano inclui a funcionalidade</span>
-        </label>
-        {enabled ? (
-          <label className="adm-plan-field">
-            <span>Limite (opcional)</span>
-            <input className="adm-input" inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value.replace(/\D/g, ""))} placeholder="Sem limite" />
-            <small>Vazio = ilimitado. Para o Boost de candidatura é o número por mês; 0 = o plano não inclui.</small>
-          </label>
-        ) : null}
-      </div>
-    </AdminConfirmDialog>
-  );
 }
 
 function DeleteRuleDialog({ plan, feature, onClose }: { plan: AdminPlan; feature: AdminPlanFeature; onClose: () => void }) {
@@ -157,73 +93,181 @@ function slug(value: string): string {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 
+const CODE_RULE = /^[a-z][a-z0-9_]{1,39}$/;
+const ICON_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const ICON_MAX = 5 * 1024 * 1024;
+
+function PlanBadge({ plan }: { plan: AdminPlan }) {
+  const src = plan.icon_url ? (plan.icon_url.startsWith("/") ? getUploadUrl(plan.icon_url) : plan.icon_url) : undefined;
+  return <span className="adm-plan-badge" aria-hidden="true">{src ? <img src={src} alt="" /> : plan.name.trim()[0]?.toUpperCase()}</span>;
+}
+
 function PlanDialog({ audience, plan, onClose }: { audience: AdminPlanAudience; plan?: AdminPlan; onClose: () => void }) {
+  const queryClient = useQueryClient();
   const create = useCreatePlan();
   const update = useUpdatePlan(plan?.id ?? 0);
   const { error, setError } = useFormState();
   const [name, setName] = useState(plan?.name ?? "");
   const [code, setCode] = useState(plan?.code ?? "");
   const [active, setActive] = useState(plan?.active ?? true);
-  const pending = create.isPending || update.isPending;
-  const valid = name.trim().length > 1 && (plan ? true : /^[a-z0-9_]+$/.test(code));
+  const [price, setPrice] = useState(centsToBRL(plan?.price_cents));
+  const [period, setPeriod] = useState<BillingPeriod>(plan?.billing_period ?? "monthly");
+  const [file, setFile] = useState<File | null>(null);
+  const [removeIcon, setRemoveIcon] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
+
+  const cents = brlToCents(price);
+  const savedIcon = plan?.icon_url ? (plan.icon_url.startsWith("/") ? getUploadUrl(plan.icon_url) : plan.icon_url) : undefined;
+  const iconSrc = preview ?? (removeIcon ? undefined : savedIcon);
+  const pending = busy || create.isPending || update.isPending;
+  const valid = name.trim().length > 1 && CODE_RULE.test(code) && cents !== undefined;
+  const dirty =
+    name !== (plan?.name ?? "") || code !== (plan?.code ?? "") || active !== (plan?.active ?? true) || price !== centsToBRL(plan?.price_cents) || period !== (plan?.billing_period ?? "monthly") || !!file || removeIcon;
+
+  const pickFile = (picked: File | undefined) => {
+    if (!picked) return;
+    if (!ICON_TYPES.includes(picked.type)) return setError("Use uma imagem JPEG, PNG ou WebP.");
+    if (picked.size > ICON_MAX) return setError("A imagem passa de 5 MB.");
+    setError(undefined);
+    setRemoveIcon(false);
+    setFile(picked);
+  };
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
+    if (!valid || pending) return;
     setError(undefined);
+    setBusy(true);
     try {
-      if (plan) await update.mutateAsync({ name: name.trim(), active: plan.is_default ? undefined : active });
-      else await create.mutateAsync({ audience, code, name: name.trim() });
+      const billing = cents == null ? { price_cents: null, billing_period: null } : { price_cents: cents, billing_period: period };
+      let planId = plan?.id;
+      if (plan) {
+        await update.mutateAsync({ name: name.trim(), ...(code !== plan.code ? { code } : {}), active: plan.is_default ? undefined : active, ...billing });
+      } else {
+        const created = await create.mutateAsync({ audience, code, name: name.trim(), ...billing });
+        planId = created.id;
+      }
+      if (planId != null) {
+        try {
+          if (file) await uploadPlanIcon(planId, file);
+          else if (removeIcon && plan?.icon_url) await removePlanIcon(planId);
+        } catch (failure) {
+          await queryClient.invalidateQueries({ queryKey: PLANS_CATALOG_KEY[0] });
+          setError(`${plan ? "Plano salvo" : "Plano criado"}, mas o ícone não foi enviado: ${adminErrorMessage(failure, "tente de novo.")}`);
+          setFile(null);
+          setBusy(false);
+          return;
+        }
+        await queryClient.invalidateQueries({ queryKey: PLANS_CATALOG_KEY[0] });
+      }
       adminToast.success(plan ? "Plano salvo." : "Plano criado.");
       onClose();
     } catch (failure) {
       setError(adminErrorMessage(failure, "Não foi possível salvar o plano."));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <AdminConfirmDialog
+    <AdminDialog
       open
-      tone="neutral"
-      eyebrow={audience === "workspace" ? "Planos de marcas" : "Planos de criadores"}
-      title={plan ? `Editar ${plan.name}` : "Novo plano"}
-      reason={false}
-      confirmLabel={plan ? "Salvar" : "Criar plano"}
-      pending={pending}
-      pendingLabel="Salvando…"
-      error={error}
-      confirmDisabled={!valid}
-      dirty={name !== (plan?.name ?? "") || code !== (plan?.code ?? "")}
-      onConfirm={() => void submit()}
+      size="lg"
       onClose={onClose}
+      busy={pending}
+      dirty={dirty}
+      title={plan ? `Editar ${plan.name}` : "Novo plano"}
+      description={audience === "workspace" ? "Plano de marcas" : "Plano de criadores"}
+      footer={
+        <>
+          <button type="button" className="btn out" onClick={onClose} disabled={pending}>
+            Cancelar
+          </button>
+          <button type="submit" form="adm-plan-form" className="btn" disabled={!valid || pending}>
+            {pending ? "Salvando…" : plan ? "Salvar plano" : "Criar plano"}
+          </button>
+        </>
+      }
     >
-      <div className="adm-plan-form">
-        <label className="adm-plan-field">
-          <span>Nome</span>
-          <input
-            className="adm-input"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              if (!plan) setCode(slug(event.target.value));
-            }}
-            placeholder="Ex.: Pro"
-          />
-        </label>
-        {plan ? null : (
-          <label className="adm-plan-field">
-            <span>Código</span>
-            <input className="adm-input" value={code} onChange={(event) => setCode(slug(event.target.value))} placeholder="pro" />
-            <small>Identifica o plano na API e não muda depois.</small>
+      <form id="adm-plan-form" className="adm-pf" onSubmit={(event) => void submit(event)}>
+        <div className="adm-pf-hero" aria-hidden="true">
+          <span className="adm-pf-badge">{iconSrc ? <img src={iconSrc} alt="" /> : (name.trim()[0] ?? "?").toUpperCase()}</span>
+          <span className="adm-pf-hero-t">
+            <b>{name.trim() || "Nome do plano"}</b>
+            <small>{code || "codigo_interno"}</small>
+          </span>
+          <span className="adm-pf-hero-price">{cents === undefined ? "—" : priceLabel(cents, period)}</span>
+        </div>
+
+        <div className="adm-pf-grid">
+          <label className="adm-pf-field">
+            <span>Nome</span>
+            <input value={name} maxLength={40} autoFocus data-adm-autofocus placeholder="Ex.: Pro" onChange={(event) => (setName(event.target.value), !plan && setCode(slug(event.target.value)))} />
           </label>
-        )}
+          <label className="adm-pf-field">
+            <span>Código interno</span>
+            <input className="adm-pf-mono" value={code} placeholder="pro" onChange={(event) => setCode(slug(event.target.value))} />
+            <small>{plan ? "Mudar o código não afeta quem já tem o plano." : "Usado pela API. Começa com letra; minúsculas, números e _."}</small>
+          </label>
+          <div className="adm-pf-field">
+            <span>Preço</span>
+            <span className="adm-pf-money">
+              <i>R$</i>
+              <input inputMode="decimal" placeholder="0,00" aria-label="Preço do plano" value={price} onChange={(event) => setPrice(event.target.value.replace(/[^\d.,]/g, ""))} />
+              <select aria-label="Período da cobrança" value={period} onChange={(event) => setPeriod(event.target.value as BillingPeriod)}>
+                <option value="monthly">/ mês</option>
+                <option value="yearly">/ ano</option>
+              </select>
+            </span>
+            <small>{cents === undefined ? "Preço inválido." : "Só informativo: não há cobrança."}</small>
+          </div>
+          <div className="adm-pf-field">
+            <span>Ícone, selo ou insígnia</span>
+            <input ref={fileInput} type="file" accept={ICON_TYPES.join(",")} hidden onChange={(event) => (pickFile(event.target.files?.[0]), (event.target.value = ""))} />
+            <span className="adm-pf-iconrow">
+              <button type="button" className="adm-pf-drop" onClick={() => fileInput.current?.click()}>
+                {iconSrc ? "Trocar imagem" : "Escolher imagem"}
+              </button>
+              {iconSrc ? (
+                <button
+                  type="button"
+                  className="adm-textbtn"
+                  onClick={() => {
+                    setFile(null);
+                    setRemoveIcon(true);
+                  }}
+                >
+                  Remover
+                </button>
+              ) : null}
+            </span>
+            <small>JPEG, PNG ou WebP, até 5 MB.</small>
+          </div>
+        </div>
+
         {plan && !plan.is_default ? (
-          <label className="adm-plan-check">
-            <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
-            <span>Plano ativo</span>
+          <label className="adm-pf-active">
+            <span>
+              <b>Plano ativo</b>
+              <small>Desativado, deixa de aparecer para novas concessões.</small>
+            </span>
+            <span className="adm-switch">
+              <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
+              <span aria-hidden="true" />
+            </span>
           </label>
         ) : null}
-      </div>
-    </AdminConfirmDialog>
+
+        {error ? (
+          <p className="adm-pf-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </AdminDialog>
   );
 }
 
@@ -235,6 +279,8 @@ function FeatureDialog({ audience, feature, onClose }: { audience: AdminPlanAudi
   const [key, setKey] = useState(feature?.key ?? "");
   const [description, setDescription] = useState(feature?.description ?? "");
   const valid = name.trim().length > 1 && (feature ? true : /^[a-z0-9_]+$/.test(key));
+  const catalog = useAdminFeatureCatalog();
+  const fromCode = feature ? [] : (catalog.data?.in_code ?? []).filter((entry) => entry.audience === audience && !entry.registered);
 
   const submit = async () => {
     setError(undefined);
@@ -277,6 +323,19 @@ function FeatureDialog({ audience, feature, onClose }: { audience: AdminPlanAudi
             placeholder="Ex.: Franquias"
           />
         </label>
+        {fromCode.length > 0 ? (
+          <div className="adm-plan-field">
+            <span>Chaves que a API já usa</span>
+            <span className="adm-fkeys">
+              {fromCode.map((entry) => (
+                <button key={entry.key} type="button" className="adm-fkey" aria-pressed={key === entry.key} onClick={() => setKey(entry.key)}>
+                  {entry.key}
+                </button>
+              ))}
+            </span>
+            <small>Escolha uma para ligar ao plano, ou digite outra chave abaixo.</small>
+          </div>
+        ) : null}
         {feature ? null : (
           <label className="adm-plan-field">
             <span>Chave</span>
@@ -293,12 +352,89 @@ function FeatureDialog({ audience, feature, onClose }: { audience: AdminPlanAudi
   );
 }
 
-type RuleTarget = { plan: AdminPlan; feature: AdminPlanFeature; remove?: boolean };
+type Cell = { enabled: boolean; limit: string };
+type RuleTarget = { plan: AdminPlan; feature: AdminPlanFeature };
 
-function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
+const cellKey = (planId: number, featureId: number) => `${planId}:${featureId}`;
+
+/** O que o plano diz hoje: sem regra, a funcionalidade está liberada e sem limite. */
+function baseCell(plan: AdminPlan, featureId: number): Cell {
+  const rule = plan.rules.find((r) => r.feature_id === featureId);
+  return { enabled: rule?.enabled ?? true, limit: rule?.limit_value != null ? String(rule.limit_value) : "" };
+}
+
+/** Campo do multiplicador (1x, 1,5x, 2x): o texto é livre enquanto se digita e o valor guardado vai em centésimos. */
+function MultiplierInput({ value, disabled, label, onChange }: { value: string; disabled: boolean; label: string; onChange: (hundredths: string) => void }) {
+  const [text, setText] = useState(multiplierText(value));
+  return (
+    <span className="adm-cell-mult">
+      <input
+        className="adm-cell-limit"
+        inputMode="decimal"
+        disabled={disabled}
+        value={text}
+        placeholder="1"
+        aria-label={label}
+        onChange={(event) => {
+          const next = event.target.value;
+          setText(next);
+          const parsed = multiplierToHundredths(next);
+          if (parsed !== null) onChange(parsed);
+        }}
+      />
+      <i aria-hidden="true">x</i>
+    </span>
+  );
+}
+
+function SaveRulesDialog({ changes, onClose, onSaved }: { changes: Array<{ plan: AdminPlan; feature: AdminPlanFeature; cell: Cell }>; onClose: () => void; onSaved: (savedKeys: string[]) => void }) {
+  const set = useSetPlanRule();
+  const { error, setError } = useFormState();
+  const confirm = async ({ reason }: { reason: string }) => {
+    setError(undefined);
+    const saved: string[] = [];
+    try {
+      for (const { plan, feature, cell } of changes) {
+        await set.mutateAsync({ planId: plan.id, featureId: feature.id, enabled: cell.enabled, limit_value: cell.enabled && cell.limit !== "" ? Number(cell.limit) : null, reason });
+        saved.push(cellKey(plan.id, feature.id));
+      }
+      adminToast.success(changes.length === 1 ? "Regra salva." : `${changes.length} regras salvas.`);
+      onSaved(saved);
+      onClose();
+    } catch (failure) {
+      onSaved(saved);
+      setError(`${saved.length} de ${changes.length} salvas. ${adminErrorMessage(failure, "Não foi possível salvar as regras.")}`);
+    }
+  };
+  return (
+    <AdminConfirmDialog
+      open
+      tone="neutral"
+      title={changes.length === 1 ? "Salvar 1 alteração?" : `Salvar ${changes.length} alterações?`}
+      description="Os planos passam a valer assim assim que salvar. O motivo fica na auditoria."
+      consequences={changes.map(({ plan, feature, cell }) => `${plan.name} · ${feature.name}: ${!cell.enabled ? "bloqueado" : limitLabel(feature.key, cell.limit)}`)}
+      consequencesTitle="O que muda"
+      confirmLabel="Salvar"
+      pending={set.isPending}
+      pendingLabel="Salvando…"
+      error={error}
+      onConfirm={(values) => void confirm(values)}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * Planos: um cartão por plano (marca ou criador). Cada cartão lista as funcionalidades que o plano tem regra (incluída ou
+ * não, e o limite), com "Adicionar funcionalidade" e remover. As mudanças ficam marcadas até salvar; um motivo vale para todas.
+ */
+function PlansTab({ audience }: { audience: AdminPlanAudience }) {
   const plans = useAdminPlansAll(audience);
   const features = useAdminPlanFeatures(audience);
-  const [target, setTarget] = useState<RuleTarget | null>(null);
+  const [draft, setDraft] = useState<Record<string, Cell>>({});
+  const [added, setAdded] = useState<Record<string, true>>({});
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<RuleTarget | null>(null);
   const [planForm, setPlanForm] = useState<{ plan?: AdminPlan } | null>(null);
 
   if (plans.isLoading || features.isLoading) return <AdminListSkeleton rows={4} ariaLabel="Carregando os planos…" />;
@@ -307,75 +443,186 @@ function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
   const planRows = plans.data ?? [];
   const featureRows = features.data ?? [];
 
+  const valueOf = (plan: AdminPlan, featureId: number): Cell => draft[cellKey(plan.id, featureId)] ?? baseCell(plan, featureId);
+  const edit = (plan: AdminPlan, featureId: number, patch: Partial<Cell>) => {
+    const next = { ...valueOf(plan, featureId), ...patch };
+    const base = baseCell(plan, featureId);
+    const key = cellKey(plan.id, featureId);
+    setDraft((current) => {
+      const copy = { ...current };
+      if (!added[key] && next.enabled === base.enabled && next.limit === base.limit) delete copy[key];
+      else copy[key] = next;
+      return copy;
+    });
+  };
+  const add = (plan: AdminPlan, featureId: number) => {
+    const key = cellKey(plan.id, featureId);
+    setAdded((current) => ({ ...current, [key]: true }));
+    setDraft((current) => ({ ...current, [key]: { enabled: true, limit: "" } }));
+  };
+  const dropAdded = (plan: AdminPlan, featureId: number) => {
+    const key = cellKey(plan.id, featureId);
+    setAdded((current) => {
+      const copy = { ...current };
+      delete copy[key];
+      return copy;
+    });
+    setDraft((current) => {
+      const copy = { ...current };
+      delete copy[key];
+      return copy;
+    });
+  };
+
+  const changes = planRows.flatMap((plan) =>
+    featureRows.flatMap((feature) => {
+      const cell = draft[cellKey(plan.id, feature.id)];
+      return cell ? [{ plan, feature, cell }] : [];
+    }),
+  );
+
   return (
-    <AdminSection
-      title="Plano × funcionalidade"
-      description="Sem regra, a funcionalidade fica liberada. Só é barrado o que você configurar aqui."
-      actions={
-        <button type="button" className="btn out adm-btn-sm" onClick={() => setPlanForm({})}>
-          Novo plano
-        </button>
-      }
-    >
-      {featureRows.length === 0 ? (
-        <AdminEmptyState title="Nenhuma funcionalidade cadastrada" description="Crie uma na aba Funcionalidades para definir regras por plano." />
-      ) : (
-        <div className="adm-matrix-wrap">
-          <table className="adm-matrix">
-            <thead>
-              <tr>
-                <th scope="col">Funcionalidade</th>
-                {planRows.map((plan) => (
-                  <th scope="col" key={plan.id}>
-                    <button type="button" className="adm-textbtn" onClick={() => setPlanForm({ plan })} title="Editar plano">
-                      {plan.name}
-                    </button>
-                    {plan.is_default ? <small>padrão</small> : null}
-                    {!plan.active ? <small>desativado</small> : null}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {featureRows.map((feature) => (
-                <tr key={feature.id}>
-                  <th scope="row">
-                    {feature.name}
-                    <small>{feature.key}</small>
-                  </th>
-                  {planRows.map((plan) => {
-                    const rule = plan.rules.find((r) => r.feature_id === feature.id);
-                    const shown = ruleText(rule);
-                    return (
-                      <td key={plan.id}>
-                        <button type="button" className="adm-matrix-cell" data-tone={shown.tone} onClick={() => setTarget({ plan, feature })} aria-label={`${feature.name} no plano ${plan.name}: ${shown.text}. Editar regra`}>
-                          {shown.text}
-                        </button>
-                        {rule ? (
-                          <button type="button" className="adm-matrix-x" onClick={() => setTarget({ plan, feature, remove: true })} aria-label={`Remover a regra de ${feature.name} no plano ${plan.name}`}>
-                            ×
-                          </button>
-                        ) : null}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <>
+      <AdminSection
+        title={audience === "workspace" ? "Planos de marcas" : "Planos de criadores"}
+        description="O que cada plano inclui e o limite. Sem limite = ilimitado. Funcionalidade sem regra no plano fica liberada."
+        actions={
+          <button type="button" className="btn out adm-btn-sm" onClick={() => setPlanForm({})}>
+            Novo plano
+          </button>
+        }
+      >
+        {planRows.length === 0 ? <AdminEmptyState title="Nenhum plano ainda" description="Use “Novo plano” para criar o primeiro." /> : null}
+        <div className="adm-plans-grid">
+          {planRows.map((plan) => {
+            const ruleIds = new Set(plan.rules.map((r) => r.feature_id));
+            const rows = featureRows.filter((f) => ruleIds.has(f.id) || added[cellKey(plan.id, f.id)]);
+            const available = featureRows.filter((f) => !rows.includes(f));
+            return (
+              <article key={plan.id} className="adm-plancard" data-inactive={!plan.active || undefined}>
+                <header>
+                  <span className="adm-plancard-id">
+                    <PlanBadge plan={plan} />
+                    <span>
+                    <b>{plan.name}</b>
+                    <small>{priceLabel(plan.price_cents, plan.billing_period)}</small>
+                    <small>
+                      código {plan.code}
+                      {plan.is_default ? " · padrão" : ""}
+                      {!plan.active ? " · desativado" : ""}
+                    </small>
+                    </span>
+                  </span>
+                  <button type="button" className="adm-textbtn" onClick={() => setPlanForm({ plan })}>
+                    Editar
+                  </button>
+                </header>
+                {rows.length === 0 ? (
+                  <p className="adm-plancard-empty">Nenhuma regra. Tudo está liberado neste plano.</p>
+                ) : (
+                  <ul>
+                    {rows.map((feature) => {
+                      const cell = valueOf(plan, feature.id);
+                      const key = cellKey(plan.id, feature.id);
+                      return (
+                        <li key={feature.id}>
+                          <div className="adm-cell" data-changed={!!draft[key] || undefined} data-off={!cell.enabled || undefined}>
+                            <label className="adm-switch">
+                              <input type="checkbox" checked={cell.enabled} onChange={(event) => edit(plan, feature.id, { enabled: event.target.checked })} aria-label={`${feature.name}: incluída no plano ${plan.name}`} />
+                              <span aria-hidden="true" />
+                            </label>
+                            <span className="adm-cell-name">
+                              <b>{feature.name}</b>
+                              {feature.description ? <small>{feature.description}</small> : null}
+                            </span>
+                            {isMultiplier(feature.key) ? (
+                              <MultiplierInput value={cell.limit} disabled={!cell.enabled} label={`${feature.name} no plano ${plan.name} (multiplicador)`} onChange={(limit) => edit(plan, feature.id, { limit })} />
+                            ) : (
+                              <input
+                                className="adm-cell-limit"
+                                inputMode="numeric"
+                                disabled={!cell.enabled}
+                                value={cell.limit}
+                                placeholder="∞"
+                                aria-label={`Limite de ${feature.name} no plano ${plan.name} (vazio = ilimitado)`}
+                                onChange={(event) => edit(plan, feature.id, { limit: event.target.value.replace(/\D/g, "") })}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              className="adm-matrix-x"
+                              aria-label={`Remover ${feature.name} do plano ${plan.name}`}
+                              title="Remover do plano (volta a ficar liberada)"
+                              onClick={() => (added[key] ? dropAdded(plan, feature.id) : setRemoving({ plan, feature }))}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {available.length > 0 ? (
+                  <FeaturePicker features={available} planName={plan.name} onPick={(feature) => add(plan, feature.id)} />
+                ) : featureRows.length === 0 ? (
+                  <p className="adm-plancard-empty">Cadastre funcionalidades na seção Funcionalidades.</p>
+                ) : null}
+              </article>
+            );
+          })}
         </div>
-      )}
-      {target && !target.remove ? (
-        <RuleDialog plan={target.plan} feature={target.feature} rule={target.plan.rules.find((r) => r.feature_id === target.feature.id)} onClose={() => setTarget(null)} />
+        {changes.length > 0 ? (
+          <div className="adm-savebar" role="region" aria-label="Alterações não salvas">
+            <span>
+              <b>{changes.length}</b> {changes.length === 1 ? "alteração não salva" : "alterações não salvas"}
+            </span>
+            <span>
+              <button
+                type="button"
+                className="btn out adm-btn-sm"
+                onClick={() => {
+                  setDraft({});
+                  setAdded({});
+                }}
+              >
+                Descartar
+              </button>
+              <button type="button" className="btn adm-btn-sm" onClick={() => setSaving(true)}>
+                Salvar alterações
+              </button>
+            </span>
+          </div>
+        ) : null}
+      </AdminSection>
+      {saving ? (
+        <SaveRulesDialog
+          changes={changes}
+          onClose={() => setSaving(false)}
+          onSaved={(keys) => {
+            setDraft((current) => {
+              const copy = { ...current };
+              for (const key of keys) delete copy[key];
+              return copy;
+            });
+            setAdded((current) => {
+              const copy = { ...current };
+              for (const key of keys) delete copy[key];
+              return copy;
+            });
+          }}
+        />
       ) : null}
-      {target?.remove ? <DeleteRuleDialog plan={target.plan} feature={target.feature} onClose={() => setTarget(null)} /> : null}
+      {removing ? <DeleteRuleDialog plan={removing.plan} feature={removing.feature} onClose={() => setRemoving(null)} /> : null}
       {planForm ? <PlanDialog audience={audience} plan={planForm.plan} onClose={() => setPlanForm(null)} /> : null}
-    </AdminSection>
+    </>
   );
 }
 
 function FeaturesTab({ audience }: { audience: AdminPlanAudience }) {
   const features = useAdminPlanFeatures(audience);
+  const catalog = useAdminFeatureCatalog();
+  const enforced = new Map((catalog.data?.in_code ?? []).map((entry) => [entry.key, entry.enforced_by]));
   const [form, setForm] = useState<{ feature?: AdminPlanFeature } | null>(null);
   if (features.isLoading) return <AdminListSkeleton rows={4} ariaLabel="Carregando as funcionalidades…" />;
   if (features.isError) return <AdminErrorState error={features.error} onRetry={() => void features.refetch()} />;
@@ -403,9 +650,12 @@ function FeaturesTab({ audience }: { audience: AdminPlanAudience }) {
                   {feature.description ? ` · ${feature.description}` : ""}
                 </small>
               </span>
-              <button type="button" className="adm-textbtn" onClick={() => setForm({ feature })}>
-                Editar
-              </button>
+              <span className="adm-frow-end">
+                {enforced.has(feature.key) ? <AdminBadge tone="ok">Ligada na API</AdminBadge> : <AdminBadge tone="muted">Ainda não muda o acesso</AdminBadge>}
+                <button type="button" className="adm-textbtn" onClick={() => setForm({ feature })}>
+                  Editar
+                </button>
+              </span>
             </li>
           ))}
         </ul>
@@ -461,25 +711,18 @@ function AuditTab() {
 
 /** Planos (`/admin/plans`): o que cada plano libera ou limita, as funcionalidades e a trilha de mudanças. */
 export function AdminPlansPage() {
-  const [tab, setTab] = useState<TabId>("matrix");
+  const [tab, setTab] = useState<PlansTab>("plans");
   const [audience, setAudience] = useState<AdminPlanAudience>("workspace");
   return (
     <AdminPage>
       <AdminPageHeader
         title="Planos"
         subtitle="Defina o que Free, Basic e Pro liberam para marcas e criadores. Não há cobrança: o plano é concedido manualmente."
-        actions={<AdminSegmentedControl options={AUDIENCE_OPTIONS} value={audience} onChange={(value) => setAudience(value as AdminPlanAudience)} ariaLabel="Público dos planos" />}
       />
-      <AdminTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="Seções dos planos" idPrefix="adm-plans" />
-      <AdminTabPanel idPrefix="adm-plans" id="matrix" active={tab === "matrix"}>
-        <MatrixTab key={audience} audience={audience} />
-      </AdminTabPanel>
-      <AdminTabPanel idPrefix="adm-plans" id="features" active={tab === "features"}>
-        <FeaturesTab key={audience} audience={audience} />
-      </AdminTabPanel>
-      <AdminTabPanel idPrefix="adm-plans" id="audit" active={tab === "audit"}>
-        <AuditTab />
-      </AdminTabPanel>
+      <AdminPlansIsland tab={tab} onTab={setTab} value={audience} onChange={setAudience} />
+      {tab === "plans" ? <PlansTab key={audience} audience={audience} /> : null}
+      {tab === "features" ? <FeaturesTab key={audience} audience={audience} /> : null}
+      {tab === "audit" ? <AuditTab /> : null}
     </AdminPage>
   );
 }

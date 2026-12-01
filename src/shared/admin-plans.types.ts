@@ -9,6 +9,10 @@ export interface AdminPlan {
   is_default: boolean;
   active: boolean;
   sort_order: number;
+  /** Preço informativo em centavos (sem cobrança); `null` = sem preço. */
+  price_cents: number | null;
+  billing_period: "monthly" | "yearly" | null;
+  icon_url: string | null;
   /** O que o plano faz com cada funcionalidade que o Admin configurou. */
   rules: Array<{ feature_id: number; feature_key: string; enabled: boolean; limit_value: number | null }>;
 }
@@ -62,4 +66,10 @@ export interface AdminPlanAuditEntry {
   before: unknown;
   after: unknown;
   created_at: string;
+}
+
+/** `GET /admin/plans/features/catalog`: as chaves que o código da API usa e as cadastradas fora dele. */
+export interface AdminPlanFeatureCatalog {
+  in_code: Array<{ key: string; audience: AdminPlanAudience; enforced_by: string | null; registered: boolean; feature_id: number | null; name: string | null; description: string | null }>;
+  registered_not_in_code: Array<{ key: string; audience: AdminPlanAudience; feature_id: number; name: string }>;
 }

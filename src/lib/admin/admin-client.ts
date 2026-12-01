@@ -336,7 +336,9 @@ async function attempt({ method, path, query, body, idempotencyKey, signal }: Re
     Authorization: `Bearer ${token}`,
     // NÃO incluir "Workspace-Id": o Admin opera em escopo de plataforma.
   };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (upload): o navegador monta o Content-Type com o limite do multipart.
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   // Operação Escudo: o código vale para esta chamada e some (não é guardado em lugar nenhum).
   if (shieldCode !== undefined) headers[SHIELD_CODE_HEADER] = shieldCode;
   if (idempotencyKey !== undefined) {
@@ -352,7 +354,7 @@ async function attempt({ method, path, query, body, idempotencyKey, signal }: Re
     res = await fetch(getApiUrl(`${normalizedPath}${buildAdminQueryString(query)}`), {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       signal,
     });
   } catch (cause) {
@@ -555,5 +557,11 @@ export async function adminPut<T = void>(path: string, body: unknown, options: A
 /** DELETE com corpo JSON (o motivo) e `Idempotency-Key`. Devolve o `data`. */
 export async function adminDeleteWithBody<T = void>(path: string, body: unknown, options: AdminWriteOptions): Promise<T> {
   const json = await request({ method: "DELETE", path, body: body ?? {}, idempotencyKey: options.idempotencyKey, signal: options.signal });
+  return (json === undefined ? undefined : asEnvelope(json).data) as T;
+}
+
+/** POST multipart (envio de arquivo) com `Idempotency-Key`. O navegador define o Content-Type. Devolve o `data`. */
+export async function adminPostForm<T = void>(path: string, form: FormData, options: AdminWriteOptions): Promise<T> {
+  const json = await request({ method: "POST", path, body: form, idempotencyKey: options.idempotencyKey, signal: options.signal });
   return (json === undefined ? undefined : asEnvelope(json).data) as T;
 }
