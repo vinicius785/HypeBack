@@ -4,10 +4,10 @@ import type { AdminPlanAudience } from "@/shared/admin-plans.types";
 
 import "@/styles/admin-notifications.css";
 
-export type PlansTab = "matrix" | "features" | "audit";
+export type PlansTab = "plans" | "features" | "audit";
 
 const TABS: ReadonlyArray<{ id: PlansTab; label: string }> = [
-  { id: "matrix", label: "Regras por plano" },
+  { id: "plans", label: "Planos" },
   { id: "features", label: "Funcionalidades" },
   { id: "audit", label: "Auditoria" },
 ];
@@ -25,7 +25,7 @@ interface Props {
 }
 
 /**
- * "Ilha" (padrão Dynamic Island, igual à dos Pop-ups e das Notificações) dos Planos: fechada, traz as seções à esquerda (Regras, Funcionalidades, Auditoria) e o público à direita
+ * "Ilha" (padrão Dynamic Island, igual à dos Pop-ups e das Notificações) dos Planos: fechada, traz as seções à esquerda (Planos, Funcionalidades, Auditoria) e o público à direita
  * (Marcas ou Criadores, com quantos planos cada um tem); aberta, a folha branca resume o público escolhido (planos, funcionalidades
  * e regras definidas).
  */

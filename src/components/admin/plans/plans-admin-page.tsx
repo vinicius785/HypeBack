@@ -267,13 +267,14 @@ function SaveRulesDialog({ changes, onClose, onSaved }: { changes: Array<{ plan:
 }
 
 /**
- * O controlador: uma grade funcionalidade × plano em que cada célula é editada ali mesmo (incluído ou não, e o limite).
- * As mudanças ficam marcadas até a pessoa salvar; um motivo só vale para todas.
+ * Planos: um cartão por plano (marca ou criador). Cada cartão lista as funcionalidades que o plano tem regra (incluída ou
+ * não, e o limite), com "Adicionar funcionalidade" e remover. As mudanças ficam marcadas até salvar; um motivo vale para todas.
  */
-function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
+function PlansTab({ audience }: { audience: AdminPlanAudience }) {
   const plans = useAdminPlansAll(audience);
   const features = useAdminPlanFeatures(audience);
   const [draft, setDraft] = useState<Record<string, Cell>>({});
+  const [added, setAdded] = useState<Record<string, true>>({});
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<RuleTarget | null>(null);
   const [planForm, setPlanForm] = useState<{ plan?: AdminPlan } | null>(null);
@@ -291,8 +292,26 @@ function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
     const key = cellKey(plan.id, featureId);
     setDraft((current) => {
       const copy = { ...current };
-      if (next.enabled === base.enabled && next.limit === base.limit) delete copy[key];
+      if (!added[key] && next.enabled === base.enabled && next.limit === base.limit) delete copy[key];
       else copy[key] = next;
+      return copy;
+    });
+  };
+  const add = (plan: AdminPlan, featureId: number) => {
+    const key = cellKey(plan.id, featureId);
+    setAdded((current) => ({ ...current, [key]: true }));
+    setDraft((current) => ({ ...current, [key]: { enabled: true, limit: "" } }));
+  };
+  const dropAdded = (plan: AdminPlan, featureId: number) => {
+    const key = cellKey(plan.id, featureId);
+    setAdded((current) => {
+      const copy = { ...current };
+      delete copy[key];
+      return copy;
+    });
+    setDraft((current) => {
+      const copy = { ...current };
+      delete copy[key];
       return copy;
     });
   };
@@ -305,107 +324,146 @@ function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
   );
 
   return (
-    <AdminSection
-      title="Regras por plano"
-      description="Ajuste o que cada plano inclui e o limite, direto na grade. Sem limite = ilimitado. Sem regra, a funcionalidade fica liberada."
-      actions={
-        <button type="button" className="btn out adm-btn-sm" onClick={() => setPlanForm({})}>
-          Novo plano
-        </button>
-      }
-    >
-      {featureRows.length === 0 ? (
-        <AdminEmptyState title="Nenhuma funcionalidade cadastrada" description="Crie uma na seção Funcionalidades para definir regras por plano." />
-      ) : (
-        <div className="adm-matrix-wrap">
-          <table className="adm-matrix">
-            <thead>
-              <tr>
-                <th scope="col">Funcionalidade</th>
-                {planRows.map((plan) => (
-                  <th scope="col" key={plan.id}>
-                    <button type="button" className="adm-textbtn" onClick={() => setPlanForm({ plan })} title="Editar plano">
-                      {plan.name}
-                    </button>
-                    {plan.is_default ? <small>padrão</small> : null}
-                    {!plan.active ? <small>desativado</small> : null}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {featureRows.map((feature) => (
-                <tr key={feature.id}>
-                  <th scope="row">
-                    {feature.name}
-                    <small>{feature.description ?? feature.key}</small>
-                  </th>
-                  {planRows.map((plan) => {
-                    const cell = valueOf(plan, feature.id);
-                    const hasRule = plan.rules.some((r) => r.feature_id === feature.id);
-                    const changed = !!draft[cellKey(plan.id, feature.id)];
-                    return (
-                      <td key={plan.id}>
-                        <div className="adm-cell" data-changed={changed || undefined} data-off={!cell.enabled || undefined}>
-                          <label className="adm-switch">
-                            <input type="checkbox" checked={cell.enabled} onChange={(event) => edit(plan, feature.id, { enabled: event.target.checked })} aria-label={`${feature.name} no plano ${plan.name}: incluído`} />
-                            <span aria-hidden="true" />
-                          </label>
-                          <input
-                            className="adm-cell-limit"
-                            inputMode="numeric"
-                            disabled={!cell.enabled}
-                            value={cell.limit}
-                            placeholder="∞"
-                            aria-label={`Limite de ${feature.name} no plano ${plan.name} (vazio = ilimitado)`}
-                            onChange={(event) => edit(plan, feature.id, { limit: event.target.value.replace(/\D/g, "") })}
-                          />
-                          {hasRule ? (
-                            <button type="button" className="adm-matrix-x" onClick={() => setRemoving({ plan, feature })} aria-label={`Remover a regra de ${feature.name} no plano ${plan.name}`} title="Remover a regra (volta a ficar liberado)">
+    <>
+      <AdminSection
+        title={audience === "workspace" ? "Planos de marcas" : "Planos de criadores"}
+        description="O que cada plano inclui e o limite. Sem limite = ilimitado. Funcionalidade sem regra no plano fica liberada."
+        actions={
+          <button type="button" className="btn out adm-btn-sm" onClick={() => setPlanForm({})}>
+            Novo plano
+          </button>
+        }
+      >
+        {planRows.length === 0 ? <AdminEmptyState title="Nenhum plano ainda" description="Use “Novo plano” para criar o primeiro." /> : null}
+        <div className="adm-plans-grid">
+          {planRows.map((plan) => {
+            const ruleIds = new Set(plan.rules.map((r) => r.feature_id));
+            const rows = featureRows.filter((f) => ruleIds.has(f.id) || added[cellKey(plan.id, f.id)]);
+            const available = featureRows.filter((f) => !rows.includes(f));
+            return (
+              <article key={plan.id} className="adm-plancard" data-inactive={!plan.active || undefined}>
+                <header>
+                  <span>
+                    <b>{plan.name}</b>
+                    <small>
+                      código {plan.code}
+                      {plan.is_default ? " · padrão" : ""}
+                      {!plan.active ? " · desativado" : ""}
+                    </small>
+                  </span>
+                  <button type="button" className="adm-textbtn" onClick={() => setPlanForm({ plan })}>
+                    Editar
+                  </button>
+                </header>
+                {rows.length === 0 ? (
+                  <p className="adm-plancard-empty">Nenhuma regra. Tudo está liberado neste plano.</p>
+                ) : (
+                  <ul>
+                    {rows.map((feature) => {
+                      const cell = valueOf(plan, feature.id);
+                      const key = cellKey(plan.id, feature.id);
+                      return (
+                        <li key={feature.id}>
+                          <div className="adm-cell" data-changed={!!draft[key] || undefined} data-off={!cell.enabled || undefined}>
+                            <label className="adm-switch">
+                              <input type="checkbox" checked={cell.enabled} onChange={(event) => edit(plan, feature.id, { enabled: event.target.checked })} aria-label={`${feature.name}: incluída no plano ${plan.name}`} />
+                              <span aria-hidden="true" />
+                            </label>
+                            <span className="adm-cell-name">
+                              <b>{feature.name}</b>
+                              {feature.description ? <small>{feature.description}</small> : null}
+                            </span>
+                            <input
+                              className="adm-cell-limit"
+                              inputMode="numeric"
+                              disabled={!cell.enabled}
+                              value={cell.limit}
+                              placeholder="∞"
+                              aria-label={`Limite de ${feature.name} no plano ${plan.name} (vazio = ilimitado)`}
+                              onChange={(event) => edit(plan, feature.id, { limit: event.target.value.replace(/\D/g, "") })}
+                            />
+                            <button
+                              type="button"
+                              className="adm-matrix-x"
+                              aria-label={`Remover ${feature.name} do plano ${plan.name}`}
+                              title="Remover do plano (volta a ficar liberada)"
+                              onClick={() => (added[key] ? dropAdded(plan, feature.id) : setRemoving({ plan, feature }))}
+                            >
                               ×
                             </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {available.length > 0 ? (
+                  <select
+                    className="adm-plancard-add"
+                    value=""
+                    aria-label={`Adicionar funcionalidade ao plano ${plan.name}`}
+                    onChange={(event) => {
+                      if (event.target.value) add(plan, Number(event.target.value));
+                    }}
+                  >
+                    <option value="">+ Adicionar funcionalidade</option>
+                    {available.map((feature) => (
+                      <option key={feature.id} value={feature.id}>
+                        {feature.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : featureRows.length === 0 ? (
+                  <p className="adm-plancard-empty">Cadastre funcionalidades na seção Funcionalidades.</p>
+                ) : null}
+              </article>
+            );
+          })}
         </div>
-      )}
-      {changes.length > 0 ? (
-        <div className="adm-savebar" role="region" aria-label="Alterações não salvas">
-          <span>
-            <b>{changes.length}</b> {changes.length === 1 ? "alteração não salva" : "alterações não salvas"}
-          </span>
-          <span>
-            <button type="button" className="btn out adm-btn-sm" onClick={() => setDraft({})}>
-              Descartar
-            </button>
-            <button type="button" className="btn adm-btn-sm" onClick={() => setSaving(true)}>
-              Salvar alterações
-            </button>
-          </span>
-        </div>
-      ) : null}
+        {changes.length > 0 ? (
+          <div className="adm-savebar" role="region" aria-label="Alterações não salvas">
+            <span>
+              <b>{changes.length}</b> {changes.length === 1 ? "alteração não salva" : "alterações não salvas"}
+            </span>
+            <span>
+              <button
+                type="button"
+                className="btn out adm-btn-sm"
+                onClick={() => {
+                  setDraft({});
+                  setAdded({});
+                }}
+              >
+                Descartar
+              </button>
+              <button type="button" className="btn adm-btn-sm" onClick={() => setSaving(true)}>
+                Salvar alterações
+              </button>
+            </span>
+          </div>
+        ) : null}
+      </AdminSection>
       {saving ? (
         <SaveRulesDialog
           changes={changes}
           onClose={() => setSaving(false)}
-          onSaved={(keys) =>
+          onSaved={(keys) => {
             setDraft((current) => {
               const copy = { ...current };
               for (const key of keys) delete copy[key];
               return copy;
-            })
-          }
+            });
+            setAdded((current) => {
+              const copy = { ...current };
+              for (const key of keys) delete copy[key];
+              return copy;
+            });
+          }}
         />
       ) : null}
       {removing ? <DeleteRuleDialog plan={removing.plan} feature={removing.feature} onClose={() => setRemoving(null)} /> : null}
       {planForm ? <PlanDialog audience={audience} plan={planForm.plan} onClose={() => setPlanForm(null)} /> : null}
-    </AdminSection>
+    </>
   );
 }
 
@@ -496,7 +554,7 @@ function AuditTab() {
 
 /** Planos (`/admin/plans`): o que cada plano libera ou limita, as funcionalidades e a trilha de mudanças. */
 export function AdminPlansPage() {
-  const [tab, setTab] = useState<PlansTab>("matrix");
+  const [tab, setTab] = useState<PlansTab>("plans");
   const [audience, setAudience] = useState<AdminPlanAudience>("workspace");
   return (
     <AdminPage>
@@ -505,7 +563,7 @@ export function AdminPlansPage() {
         subtitle="Defina o que Free, Basic e Pro liberam para marcas e criadores. Não há cobrança: o plano é concedido manualmente."
       />
       <AdminPlansIsland tab={tab} onTab={setTab} value={audience} onChange={setAudience} />
-      {tab === "matrix" ? <MatrixTab key={audience} audience={audience} /> : null}
+      {tab === "plans" ? <PlansTab key={audience} audience={audience} /> : null}
       {tab === "features" ? <FeaturesTab key={audience} audience={audience} /> : null}
       {tab === "audit" ? <AuditTab /> : null}
     </AdminPage>

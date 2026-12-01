@@ -57,3 +57,18 @@
 .adm-cell-limit:disabled { background: transparent; border-style: dashed; }
 .adm-savebar { position: sticky; bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 12px 16px; border-radius: 16px; background: #0a0a0b; color: #fff; }
 .adm-savebar > span:last-child { display: flex; gap: 8px; }
+
+/* Planos: um cartão por plano, com a lista de funcionalidades que ele tem. */
+.adm-plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.adm-plancard { border: 1.5px solid var(--line); border-radius: 18px; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.adm-plancard[data-inactive] { opacity: .65; }
+.adm-plancard > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.adm-plancard > header span { display: flex; flex-direction: column; gap: 2px; }
+.adm-plancard > header b { font-size: 17px; }
+.adm-plancard small { color: var(--adm-text-muted); font-size: 12.5px; }
+.adm-plancard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.adm-plancard li { padding: 10px 0; border-top: 1px solid var(--line); }
+.adm-plancard-empty { margin: 0; font-size: 13px; color: var(--adm-text-muted); }
+.adm-plancard-add { border: 1.5px dashed var(--line); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; background: transparent; cursor: pointer; }
+.adm-cell-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.adm-cell-name b { font-size: 14px; font-weight: 600; }
