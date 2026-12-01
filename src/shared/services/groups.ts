@@ -380,7 +380,7 @@ export function deleteGroupPost(id: string, postId: string): Promise<void> {
   return writeJson<void>("DELETE", `${BASE}/${id}/posts/${postId}`);
 }
 
-/** Payload de publicação no grupo pelo backoffice (§4.7). */
+/** Payload de mensagem no chat do grupo pelo backoffice (`content` vai como `text`). */
 export interface CreateGroupPostPayload {
   content: string;
   image_url?: string | null;
@@ -391,34 +391,19 @@ export interface CreateGroupPostPayload {
 }
 
 /**
- * Publica um conteúdo no grupo em nome do admin logado.
- *
- * `client_request_id` torna o POST idempotente no backend (índice único
- * group_id + author_id + client_request_id): duplo clique ou retry devolve o
- * mesmo post em vez de duplicar.
+ * Manda uma mensagem para o CHAT do grupo em nome do admin logado (o que o app mostra dentro do grupo). A lista de publicações
+ * (`/posts`) fica só para moderação: ver e apagar o que está no feed. Texto até 2000; foto e vídeo já enviados pelos uploads.
  */
 export function createGroupPost(
   id: string,
   payload: CreateGroupPostPayload,
-): Promise<GroupPost> {
-  return writeJson<GroupPost>("POST", `${BASE}/${id}/posts`, {
-    content: payload.content,
+): Promise<unknown> {
+  return writeJson<unknown>("POST", `${BASE}/${id}/messages`, {
+    ...(payload.content ? { text: payload.content } : {}),
     ...(payload.image_url ? { image_url: payload.image_url } : {}),
     ...(payload.video_url ? { video_url: payload.video_url } : {}),
     ...(payload.video_thumbnail_url
       ? { video_thumbnail_url: payload.video_thumbnail_url }
       : {}),
-    client_request_id: newClientRequestId(),
-  });
-}
-
-function newClientRequestId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (token) => {
-    const random = Math.floor(Math.random() * 16);
-    const value = token === "x" ? random : (random & 0x3) | 0x8;
-    return value.toString(16);
   });
 }

@@ -206,11 +206,11 @@ describe("Detalhe do grupo: envio do composer", () => {
     svc.uploadCommunityImage.mockReturnValue(upload.promise);
     const { router } = renderDetail();
     const dialog = await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.type(screen.getByLabelText("Publicar no grupo"), "Novidade do grupo");
+    await userEvent.type(screen.getByLabelText("Enviar mensagem ao grupo"), "Novidade do grupo");
     const imageInput = document.querySelector('input[type="file"][accept^="image"]') as HTMLInputElement;
     await userEvent.upload(imageInput, new File(["x"], "foto.png", { type: "image/png" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
     await waitFor(() => expect(dialog).toHaveAttribute("aria-busy", "true"));
     for (const close of screen.getAllByRole("button", { name: "Fechar" })) expect(close).toBeDisabled();
@@ -230,10 +230,10 @@ describe("Detalhe do grupo: envio do composer", () => {
     svc.uploadCommunityImage.mockReturnValue(upload.promise);
     const { router } = renderDetail();
     const dialog = await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.type(screen.getByLabelText("Publicar no grupo"), "Novidade do grupo");
+    await userEvent.type(screen.getByLabelText("Enviar mensagem ao grupo"), "Novidade do grupo");
     const imageInput = document.querySelector('input[type="file"][accept^="image"]') as HTMLInputElement;
     await userEvent.upload(imageInput, new File(["x"], "foto.png", { type: "image/png" }));
-    await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
     await waitFor(() => expect(dialog).toHaveAttribute("aria-busy", "true"));
 
     await userEvent.click(screen.getByRole("tab", { name: /Moderadores/ }));
@@ -272,7 +272,7 @@ describe("Detalhe do grupo: abas", () => {
     expect(panel).toHaveAttribute("tabindex", "0");
     expect(panel).toHaveAttribute("aria-labelledby", tab.id);
     expect(tab).toHaveAttribute("aria-controls", panel.id);
-    expect(within(panel).getByLabelText("Publicar no grupo")).toBeInTheDocument();
+    expect(within(panel).getByLabelText("Enviar mensagem ao grupo")).toBeInTheDocument();
   });
 
   it("setas movem entre as abas", async () => {

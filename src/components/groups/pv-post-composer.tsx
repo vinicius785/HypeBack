@@ -134,9 +134,9 @@ export function PvPostComposer({ groupId, onBusyChange }: PvPostComposerProps) {
       });
       setContent("");
       setAttachment(null);
-      adminToast.success("Conteúdo publicado no grupo.");
+      adminToast.success("Mensagem enviada ao chat do grupo.");
     } catch (err) {
-      adminToast.error(adminErrorMessage(err, "Não foi possível publicar."));
+      adminToast.error(adminErrorMessage(err, "Não foi possível enviar a mensagem."));
     }
   };
 
@@ -149,7 +149,7 @@ export function PvPostComposer({ groupId, onBusyChange }: PvPostComposerProps) {
       }}
     >
       <label className="n4l" style={{ margin: 0 }} htmlFor={textId}>
-        Publicar no grupo
+        Enviar mensagem ao grupo
       </label>
       <textarea
         id={textId}
@@ -164,7 +164,7 @@ export function PvPostComposer({ groupId, onBusyChange }: PvPostComposerProps) {
             void submit();
           }
         }}
-        placeholder="Escreva o aviso, mensagem ou link que os membros vão ver no grupo"
+        placeholder="Escreva a mensagem, aviso ou link que os membros vão ver no chat do grupo"
       />
       {preview && attachment?.kind === "image" && (
         <div className="gpx-att">
@@ -251,8 +251,8 @@ export function PvPostComposer({ groupId, onBusyChange }: PvPostComposerProps) {
               : uploadImage.isPending
                 ? "Enviando imagem..."
                 : createPost.isPending
-                  ? "Publicando..."
-                  : "Publicar"}
+                  ? "Enviando..."
+                  : "Enviar"}
           </button>
         </div>
       </div>
