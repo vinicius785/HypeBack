@@ -41,3 +41,19 @@
 .pv li.adm-plan-row { cursor: default; justify-content: space-between; }
 .pv li.adm-plan-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv li.adm-plan-row small { color: var(--adm-text-muted); font-size: 12.5px; }
+
+/* Controlador de regras: cada célula edita inclusão e limite ali mesmo. */
+.adm-cell { display: flex; align-items: center; gap: 10px; }
+.adm-cell[data-changed] .adm-cell-limit { border-color: #111; background: #fff; }
+.adm-cell[data-off] { opacity: .6; }
+.adm-switch { position: relative; display: inline-flex; width: 36px; height: 22px; flex: none; }
+.adm-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.adm-switch span { position: absolute; inset: 0; border-radius: 99px; background: #d4d4d4; transition: background .15s; pointer-events: none; }
+.adm-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.adm-switch input:checked + span { background: #111; }
+.adm-switch input:checked + span::after { transform: translateX(14px); }
+.adm-switch input:focus-visible + span { outline: 2px solid #111; outline-offset: 2px; }
+.adm-cell-limit { width: 76px; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 14px; background: #f7f7f7; text-align: center; }
+.adm-cell-limit:disabled { background: transparent; border-style: dashed; }
+.adm-savebar { position: sticky; bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 12px 16px; border-radius: 16px; background: #0a0a0b; color: #fff; }
+.adm-savebar > span:last-child { display: flex; gap: 8px; }

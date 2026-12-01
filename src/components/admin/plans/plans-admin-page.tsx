@@ -31,16 +31,6 @@ import { AdminPlansIsland, type PlansTab } from "./plans-island";
 
 import "@/styles/admin-plans.css";
 
-type Rule = AdminPlan["rules"][number];
-
-/** O que a regra diz, em texto: sem regra = liberado (o motor só barra o que o Admin configurou). */
-export function ruleText(rule: Rule | undefined): { text: string; tone: "ok" | "muted" | "warn" } {
-  if (!rule) return { text: "Liberado", tone: "muted" };
-  if (!rule.enabled || rule.limit_value === 0) return { text: "Bloqueado", tone: "warn" };
-  if (rule.limit_value == null) return { text: "Liberado", tone: "ok" };
-  return { text: `Até ${rule.limit_value}`, tone: "ok" };
-}
-
 const ACTION_LABEL: Record<string, string> = {
   "plan.create": "Plano criado",
   "plan.update": "Plano editado",
@@ -56,58 +46,6 @@ const ACTION_LABEL: Record<string, string> = {
 function useFormState() {
   const [error, setError] = useState<string | undefined>();
   return { error, setError };
-}
-
-function RuleDialog({ plan, feature, rule, onClose }: { plan: AdminPlan; feature: AdminPlanFeature; rule?: Rule; onClose: () => void }) {
-  const set = useSetPlanRule();
-  const { error, setError } = useFormState();
-  const [enabled, setEnabled] = useState(rule?.enabled ?? true);
-  const [limit, setLimit] = useState(rule?.limit_value != null ? String(rule.limit_value) : "");
-  const limitNumber = limit.trim() === "" ? null : Number(limit);
-  const invalid = limitNumber !== null && (!Number.isInteger(limitNumber) || limitNumber < 0);
-
-  const confirm = async ({ reason }: { reason: string }) => {
-    setError(undefined);
-    try {
-      await set.mutateAsync({ planId: plan.id, featureId: feature.id, enabled, limit_value: enabled ? limitNumber : null, reason });
-      adminToast.success("Regra salva.");
-      onClose();
-    } catch (failure) {
-      setError(adminErrorMessage(failure, "Não foi possível salvar a regra."));
-    }
-  };
-
-  return (
-    <AdminConfirmDialog
-      open
-      tone="neutral"
-      eyebrow={`${plan.name} · ${feature.name}`}
-      title="Regra da funcionalidade"
-      description={feature.description ?? undefined}
-      confirmLabel="Salvar regra"
-      pending={set.isPending}
-      pendingLabel="Salvando…"
-      error={error}
-      confirmDisabled={invalid}
-      dirty={enabled !== (rule?.enabled ?? true) || limit !== (rule?.limit_value != null ? String(rule.limit_value) : "")}
-      onConfirm={(values) => void confirm(values)}
-      onClose={onClose}
-    >
-      <div className="adm-plan-form">
-        <label className="adm-plan-check">
-          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
-          <span>Este plano inclui a funcionalidade</span>
-        </label>
-        {enabled ? (
-          <label className="adm-plan-field">
-            <span>Limite (opcional)</span>
-            <input className="adm-input" inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value.replace(/\D/g, ""))} placeholder="Sem limite" />
-            <small>Vazio = ilimitado. Para o Boost de candidatura é o número por mês; 0 = o plano não inclui.</small>
-          </label>
-        ) : null}
-      </div>
-    </AdminConfirmDialog>
-  );
 }
 
 function DeleteRuleDialog({ plan, feature, onClose }: { plan: AdminPlan; feature: AdminPlanFeature; onClose: () => void }) {
@@ -280,12 +218,64 @@ function FeatureDialog({ audience, feature, onClose }: { audience: AdminPlanAudi
   );
 }
 
-type RuleTarget = { plan: AdminPlan; feature: AdminPlanFeature; remove?: boolean };
+type Cell = { enabled: boolean; limit: string };
+type RuleTarget = { plan: AdminPlan; feature: AdminPlanFeature };
 
+const cellKey = (planId: number, featureId: number) => `${planId}:${featureId}`;
+
+/** O que o plano diz hoje: sem regra, a funcionalidade está liberada e sem limite. */
+function baseCell(plan: AdminPlan, featureId: number): Cell {
+  const rule = plan.rules.find((r) => r.feature_id === featureId);
+  return { enabled: rule?.enabled ?? true, limit: rule?.limit_value != null ? String(rule.limit_value) : "" };
+}
+
+function SaveRulesDialog({ changes, onClose, onSaved }: { changes: Array<{ plan: AdminPlan; feature: AdminPlanFeature; cell: Cell }>; onClose: () => void; onSaved: (savedKeys: string[]) => void }) {
+  const set = useSetPlanRule();
+  const { error, setError } = useFormState();
+  const confirm = async ({ reason }: { reason: string }) => {
+    setError(undefined);
+    const saved: string[] = [];
+    try {
+      for (const { plan, feature, cell } of changes) {
+        await set.mutateAsync({ planId: plan.id, featureId: feature.id, enabled: cell.enabled, limit_value: cell.enabled && cell.limit !== "" ? Number(cell.limit) : null, reason });
+        saved.push(cellKey(plan.id, feature.id));
+      }
+      adminToast.success(changes.length === 1 ? "Regra salva." : `${changes.length} regras salvas.`);
+      onSaved(saved);
+      onClose();
+    } catch (failure) {
+      onSaved(saved);
+      setError(`${saved.length} de ${changes.length} salvas. ${adminErrorMessage(failure, "Não foi possível salvar as regras.")}`);
+    }
+  };
+  return (
+    <AdminConfirmDialog
+      open
+      tone="neutral"
+      title={changes.length === 1 ? "Salvar 1 alteração?" : `Salvar ${changes.length} alterações?`}
+      description="Os planos passam a valer assim assim que salvar. O motivo fica na auditoria."
+      consequences={changes.map(({ plan, feature, cell }) => `${plan.name} · ${feature.name}: ${!cell.enabled ? "bloqueado" : cell.limit === "" ? "liberado, sem limite" : `liberado, limite ${cell.limit}`}`)}
+      consequencesTitle="O que muda"
+      confirmLabel="Salvar"
+      pending={set.isPending}
+      pendingLabel="Salvando…"
+      error={error}
+      onConfirm={(values) => void confirm(values)}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * O controlador: uma grade funcionalidade × plano em que cada célula é editada ali mesmo (incluído ou não, e o limite).
+ * As mudanças ficam marcadas até a pessoa salvar; um motivo só vale para todas.
+ */
 function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
   const plans = useAdminPlansAll(audience);
   const features = useAdminPlanFeatures(audience);
-  const [target, setTarget] = useState<RuleTarget | null>(null);
+  const [draft, setDraft] = useState<Record<string, Cell>>({});
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<RuleTarget | null>(null);
   const [planForm, setPlanForm] = useState<{ plan?: AdminPlan } | null>(null);
 
   if (plans.isLoading || features.isLoading) return <AdminListSkeleton rows={4} ariaLabel="Carregando os planos…" />;
@@ -294,10 +284,30 @@ function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
   const planRows = plans.data ?? [];
   const featureRows = features.data ?? [];
 
+  const valueOf = (plan: AdminPlan, featureId: number): Cell => draft[cellKey(plan.id, featureId)] ?? baseCell(plan, featureId);
+  const edit = (plan: AdminPlan, featureId: number, patch: Partial<Cell>) => {
+    const next = { ...valueOf(plan, featureId), ...patch };
+    const base = baseCell(plan, featureId);
+    const key = cellKey(plan.id, featureId);
+    setDraft((current) => {
+      const copy = { ...current };
+      if (next.enabled === base.enabled && next.limit === base.limit) delete copy[key];
+      else copy[key] = next;
+      return copy;
+    });
+  };
+
+  const changes = planRows.flatMap((plan) =>
+    featureRows.flatMap((feature) => {
+      const cell = draft[cellKey(plan.id, feature.id)];
+      return cell ? [{ plan, feature, cell }] : [];
+    }),
+  );
+
   return (
     <AdminSection
-      title="Plano × funcionalidade"
-      description="Sem regra, a funcionalidade fica liberada. Só é barrado o que você configurar aqui."
+      title="Regras por plano"
+      description="Ajuste o que cada plano inclui e o limite, direto na grade. Sem limite = ilimitado. Sem regra, a funcionalidade fica liberada."
       actions={
         <button type="button" className="btn out adm-btn-sm" onClick={() => setPlanForm({})}>
           Novo plano
@@ -305,7 +315,7 @@ function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
       }
     >
       {featureRows.length === 0 ? (
-        <AdminEmptyState title="Nenhuma funcionalidade cadastrada" description="Crie uma na aba Funcionalidades para definir regras por plano." />
+        <AdminEmptyState title="Nenhuma funcionalidade cadastrada" description="Crie uma na seção Funcionalidades para definir regras por plano." />
       ) : (
         <div className="adm-matrix-wrap">
           <table className="adm-matrix">
@@ -328,21 +338,34 @@ function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
                 <tr key={feature.id}>
                   <th scope="row">
                     {feature.name}
-                    <small>{feature.key}</small>
+                    <small>{feature.description ?? feature.key}</small>
                   </th>
                   {planRows.map((plan) => {
-                    const rule = plan.rules.find((r) => r.feature_id === feature.id);
-                    const shown = ruleText(rule);
+                    const cell = valueOf(plan, feature.id);
+                    const hasRule = plan.rules.some((r) => r.feature_id === feature.id);
+                    const changed = !!draft[cellKey(plan.id, feature.id)];
                     return (
                       <td key={plan.id}>
-                        <button type="button" className="adm-matrix-cell" data-tone={shown.tone} onClick={() => setTarget({ plan, feature })} aria-label={`${feature.name} no plano ${plan.name}: ${shown.text}. Editar regra`}>
-                          {shown.text}
-                        </button>
-                        {rule ? (
-                          <button type="button" className="adm-matrix-x" onClick={() => setTarget({ plan, feature, remove: true })} aria-label={`Remover a regra de ${feature.name} no plano ${plan.name}`}>
-                            ×
-                          </button>
-                        ) : null}
+                        <div className="adm-cell" data-changed={changed || undefined} data-off={!cell.enabled || undefined}>
+                          <label className="adm-switch">
+                            <input type="checkbox" checked={cell.enabled} onChange={(event) => edit(plan, feature.id, { enabled: event.target.checked })} aria-label={`${feature.name} no plano ${plan.name}: incluído`} />
+                            <span aria-hidden="true" />
+                          </label>
+                          <input
+                            className="adm-cell-limit"
+                            inputMode="numeric"
+                            disabled={!cell.enabled}
+                            value={cell.limit}
+                            placeholder="∞"
+                            aria-label={`Limite de ${feature.name} no plano ${plan.name} (vazio = ilimitado)`}
+                            onChange={(event) => edit(plan, feature.id, { limit: event.target.value.replace(/\D/g, "") })}
+                          />
+                          {hasRule ? (
+                            <button type="button" className="adm-matrix-x" onClick={() => setRemoving({ plan, feature })} aria-label={`Remover a regra de ${feature.name} no plano ${plan.name}`} title="Remover a regra (volta a ficar liberado)">
+                              ×
+                            </button>
+                          ) : null}
+                        </div>
                       </td>
                     );
                   })}
@@ -352,10 +375,35 @@ function MatrixTab({ audience }: { audience: AdminPlanAudience }) {
           </table>
         </div>
       )}
-      {target && !target.remove ? (
-        <RuleDialog plan={target.plan} feature={target.feature} rule={target.plan.rules.find((r) => r.feature_id === target.feature.id)} onClose={() => setTarget(null)} />
+      {changes.length > 0 ? (
+        <div className="adm-savebar" role="region" aria-label="Alterações não salvas">
+          <span>
+            <b>{changes.length}</b> {changes.length === 1 ? "alteração não salva" : "alterações não salvas"}
+          </span>
+          <span>
+            <button type="button" className="btn out adm-btn-sm" onClick={() => setDraft({})}>
+              Descartar
+            </button>
+            <button type="button" className="btn adm-btn-sm" onClick={() => setSaving(true)}>
+              Salvar alterações
+            </button>
+          </span>
+        </div>
       ) : null}
-      {target?.remove ? <DeleteRuleDialog plan={target.plan} feature={target.feature} onClose={() => setTarget(null)} /> : null}
+      {saving ? (
+        <SaveRulesDialog
+          changes={changes}
+          onClose={() => setSaving(false)}
+          onSaved={(keys) =>
+            setDraft((current) => {
+              const copy = { ...current };
+              for (const key of keys) delete copy[key];
+              return copy;
+            })
+          }
+        />
+      ) : null}
+      {removing ? <DeleteRuleDialog plan={removing.plan} feature={removing.feature} onClose={() => setRemoving(null)} /> : null}
       {planForm ? <PlanDialog audience={audience} plan={planForm.plan} onClose={() => setPlanForm(null)} /> : null}
     </AdminSection>
   );
