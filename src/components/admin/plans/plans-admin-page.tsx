@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   AdminBadge,
@@ -22,13 +24,19 @@ import {
   useCreatePlan,
   useDeletePlanRule,
   useSetPlanRule,
+  PLANS_CATALOG_KEY,
+  useAdminFeatureCatalog,
+  removePlanIcon,
+  uploadPlanIcon,
   useUpdateFeature,
   useUpdatePlan,
 } from "@/hooks/admin/use-admin-plans";
 import { formatDateTime } from "@/lib/admin/format";
+import { getUploadUrl } from "@/lib/utils/api";
 import type { AdminPlan, AdminPlanAudience, AdminPlanFeature } from "@/shared/admin-plans.types";
 
 import { limitLabel, isMultiplier, multiplierText, multiplierToHundredths } from "./multiplier";
+import { brlToCents, centsToBRL, priceLabel, type BillingPeriod } from "./plan-price";
 import { FeaturePicker } from "./feature-picker";
 import { AdminPlansIsland, type PlansTab } from "./plans-island";
 
@@ -85,28 +93,82 @@ function slug(value: string): string {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 
+const CODE_RULE = /^[a-z][a-z0-9_]{1,39}$/;
+const ICON_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const ICON_MAX = 5 * 1024 * 1024;
+
+function PlanBadge({ plan }: { plan: AdminPlan }) {
+  const src = plan.icon_url ? (plan.icon_url.startsWith("/") ? getUploadUrl(plan.icon_url) : plan.icon_url) : undefined;
+  return <span className="adm-plan-badge" aria-hidden="true">{src ? <img src={src} alt="" /> : plan.name.trim()[0]?.toUpperCase()}</span>;
+}
+
 function PlanDialog({ audience, plan, onClose }: { audience: AdminPlanAudience; plan?: AdminPlan; onClose: () => void }) {
+  const queryClient = useQueryClient();
   const create = useCreatePlan();
   const update = useUpdatePlan(plan?.id ?? 0);
   const { error, setError } = useFormState();
   const [name, setName] = useState(plan?.name ?? "");
   const [code, setCode] = useState(plan?.code ?? "");
   const [active, setActive] = useState(plan?.active ?? true);
-  const pending = create.isPending || update.isPending;
-  const valid = name.trim().length > 1 && (plan ? true : /^[a-z0-9_]+$/.test(code));
-  const dirty = name !== (plan?.name ?? "") || code !== (plan?.code ?? "") || active !== (plan?.active ?? true);
+  const [price, setPrice] = useState(centsToBRL(plan?.price_cents));
+  const [period, setPeriod] = useState<BillingPeriod>(plan?.billing_period ?? "monthly");
+  const [file, setFile] = useState<File | null>(null);
+  const [removeIcon, setRemoveIcon] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
+
+  const cents = brlToCents(price);
+  const savedIcon = plan?.icon_url ? (plan.icon_url.startsWith("/") ? getUploadUrl(plan.icon_url) : plan.icon_url) : undefined;
+  const iconSrc = preview ?? (removeIcon ? undefined : savedIcon);
+  const pending = busy || create.isPending || update.isPending;
+  const valid = name.trim().length > 1 && CODE_RULE.test(code) && cents !== undefined;
+  const dirty =
+    name !== (plan?.name ?? "") || code !== (plan?.code ?? "") || active !== (plan?.active ?? true) || price !== centsToBRL(plan?.price_cents) || period !== (plan?.billing_period ?? "monthly") || !!file || removeIcon;
+
+  const pickFile = (picked: File | undefined) => {
+    if (!picked) return;
+    if (!ICON_TYPES.includes(picked.type)) return setError("Use uma imagem JPEG, PNG ou WebP.");
+    if (picked.size > ICON_MAX) return setError("A imagem passa de 5 MB.");
+    setError(undefined);
+    setRemoveIcon(false);
+    setFile(picked);
+  };
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!valid || pending) return;
     setError(undefined);
+    setBusy(true);
     try {
-      if (plan) await update.mutateAsync({ name: name.trim(), active: plan.is_default ? undefined : active });
-      else await create.mutateAsync({ audience, code, name: name.trim() });
+      const billing = cents == null ? { price_cents: null, billing_period: null } : { price_cents: cents, billing_period: period };
+      let planId = plan?.id;
+      if (plan) {
+        await update.mutateAsync({ name: name.trim(), ...(code !== plan.code ? { code } : {}), active: plan.is_default ? undefined : active, ...billing });
+      } else {
+        const created = await create.mutateAsync({ audience, code, name: name.trim(), ...billing });
+        planId = created.id;
+      }
+      if (planId != null) {
+        try {
+          if (file) await uploadPlanIcon(planId, file);
+          else if (removeIcon && plan?.icon_url) await removePlanIcon(planId);
+        } catch (failure) {
+          await queryClient.invalidateQueries({ queryKey: PLANS_CATALOG_KEY[0] });
+          setError(`${plan ? "Plano salvo" : "Plano criado"}, mas o ícone não foi enviado: ${adminErrorMessage(failure, "tente de novo.")}`);
+          setFile(null);
+          setBusy(false);
+          return;
+        }
+        await queryClient.invalidateQueries({ queryKey: PLANS_CATALOG_KEY[0] });
+      }
       adminToast.success(plan ? "Plano salvo." : "Plano criado.");
       onClose();
     } catch (failure) {
       setError(adminErrorMessage(failure, "Não foi possível salvar o plano."));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -132,14 +194,12 @@ function PlanDialog({ audience, plan, onClose }: { audience: AdminPlanAudience; 
     >
       <form id="adm-plan-form" className="adm-pf" onSubmit={(event) => void submit(event)}>
         <div className="adm-pf-hero" aria-hidden="true">
-          <span className="adm-pf-badge">{(name.trim()[0] ?? "?").toUpperCase()}</span>
+          <span className="adm-pf-badge">{iconSrc ? <img src={iconSrc} alt="" /> : (name.trim()[0] ?? "?").toUpperCase()}</span>
           <span className="adm-pf-hero-t">
             <b>{name.trim() || "Nome do plano"}</b>
             <small>{code || "codigo_interno"}</small>
           </span>
-          <span className="adm-pf-hero-price">
-            R$ 0<small>/mês</small>
-          </span>
+          <span className="adm-pf-hero-price">{cents === undefined ? "—" : priceLabel(cents, period)}</span>
         </div>
 
         <div className="adm-pf-grid">
@@ -149,27 +209,42 @@ function PlanDialog({ audience, plan, onClose }: { audience: AdminPlanAudience; 
           </label>
           <label className="adm-pf-field">
             <span>Código interno</span>
-            <input className="adm-pf-mono" value={code} readOnly={!!plan} placeholder="pro" onChange={(event) => setCode(slug(event.target.value))} />
-            <small>{plan ? "Não muda depois de criado." : "Usado pela API. Letras minúsculas, números e _."}</small>
-          </label>
-          <label className="adm-pf-field">
-            <span>
-              Preço <em>Em breve</em>
-            </span>
-            <span className="adm-pf-money">
-              <i>R$</i>
-              <input disabled inputMode="decimal" placeholder="0,00" aria-label="Preço do plano por mês" />
-              <i>/ mês</i>
-            </span>
+            <input className="adm-pf-mono" value={code} placeholder="pro" onChange={(event) => setCode(slug(event.target.value))} />
+            <small>{plan ? "Mudar o código não afeta quem já tem o plano." : "Usado pela API. Começa com letra; minúsculas, números e _."}</small>
           </label>
           <div className="adm-pf-field">
-            <span>
-              Ícone, selo ou insígnia <em>Em breve</em>
+            <span>Preço</span>
+            <span className="adm-pf-money">
+              <i>R$</i>
+              <input inputMode="decimal" placeholder="0,00" aria-label="Preço do plano" value={price} onChange={(event) => setPrice(event.target.value.replace(/[^\d.,]/g, ""))} />
+              <select aria-label="Período da cobrança" value={period} onChange={(event) => setPeriod(event.target.value as BillingPeriod)}>
+                <option value="monthly">/ mês</option>
+                <option value="yearly">/ ano</option>
+              </select>
             </span>
-            <button type="button" className="adm-pf-drop" disabled>
-              Escolher imagem
-            </button>
-            <small>PNG ou SVG, quadrado.</small>
+            <small>{cents === undefined ? "Preço inválido." : "Só informativo: não há cobrança."}</small>
+          </div>
+          <div className="adm-pf-field">
+            <span>Ícone, selo ou insígnia</span>
+            <input ref={fileInput} type="file" accept={ICON_TYPES.join(",")} hidden onChange={(event) => (pickFile(event.target.files?.[0]), (event.target.value = ""))} />
+            <span className="adm-pf-iconrow">
+              <button type="button" className="adm-pf-drop" onClick={() => fileInput.current?.click()}>
+                {iconSrc ? "Trocar imagem" : "Escolher imagem"}
+              </button>
+              {iconSrc ? (
+                <button
+                  type="button"
+                  className="adm-textbtn"
+                  onClick={() => {
+                    setFile(null);
+                    setRemoveIcon(true);
+                  }}
+                >
+                  Remover
+                </button>
+              ) : null}
+            </span>
+            <small>JPEG, PNG ou WebP, até 5 MB.</small>
           </div>
         </div>
 
@@ -204,6 +279,8 @@ function FeatureDialog({ audience, feature, onClose }: { audience: AdminPlanAudi
   const [key, setKey] = useState(feature?.key ?? "");
   const [description, setDescription] = useState(feature?.description ?? "");
   const valid = name.trim().length > 1 && (feature ? true : /^[a-z0-9_]+$/.test(key));
+  const catalog = useAdminFeatureCatalog();
+  const fromCode = feature ? [] : (catalog.data?.in_code ?? []).filter((entry) => entry.audience === audience && !entry.registered);
 
   const submit = async () => {
     setError(undefined);
@@ -246,6 +323,19 @@ function FeatureDialog({ audience, feature, onClose }: { audience: AdminPlanAudi
             placeholder="Ex.: Franquias"
           />
         </label>
+        {fromCode.length > 0 ? (
+          <div className="adm-plan-field">
+            <span>Chaves que a API já usa</span>
+            <span className="adm-fkeys">
+              {fromCode.map((entry) => (
+                <button key={entry.key} type="button" className="adm-fkey" aria-pressed={key === entry.key} onClick={() => setKey(entry.key)}>
+                  {entry.key}
+                </button>
+              ))}
+            </span>
+            <small>Escolha uma para ligar ao plano, ou digite outra chave abaixo.</small>
+          </div>
+        ) : null}
         {feature ? null : (
           <label className="adm-plan-field">
             <span>Chave</span>
@@ -411,13 +501,17 @@ function PlansTab({ audience }: { audience: AdminPlanAudience }) {
             return (
               <article key={plan.id} className="adm-plancard" data-inactive={!plan.active || undefined}>
                 <header>
-                  <span>
+                  <span className="adm-plancard-id">
+                    <PlanBadge plan={plan} />
+                    <span>
                     <b>{plan.name}</b>
+                    <small>{priceLabel(plan.price_cents, plan.billing_period)}</small>
                     <small>
                       código {plan.code}
                       {plan.is_default ? " · padrão" : ""}
                       {!plan.active ? " · desativado" : ""}
                     </small>
+                    </span>
                   </span>
                   <button type="button" className="adm-textbtn" onClick={() => setPlanForm({ plan })}>
                     Editar
@@ -527,6 +621,8 @@ function PlansTab({ audience }: { audience: AdminPlanAudience }) {
 
 function FeaturesTab({ audience }: { audience: AdminPlanAudience }) {
   const features = useAdminPlanFeatures(audience);
+  const catalog = useAdminFeatureCatalog();
+  const enforced = new Map((catalog.data?.in_code ?? []).map((entry) => [entry.key, entry.enforced_by]));
   const [form, setForm] = useState<{ feature?: AdminPlanFeature } | null>(null);
   if (features.isLoading) return <AdminListSkeleton rows={4} ariaLabel="Carregando as funcionalidades…" />;
   if (features.isError) return <AdminErrorState error={features.error} onRetry={() => void features.refetch()} />;
@@ -554,9 +650,12 @@ function FeaturesTab({ audience }: { audience: AdminPlanAudience }) {
                   {feature.description ? ` · ${feature.description}` : ""}
                 </small>
               </span>
-              <button type="button" className="adm-textbtn" onClick={() => setForm({ feature })}>
-                Editar
-              </button>
+              <span className="adm-frow-end">
+                {enforced.has(feature.key) ? <AdminBadge tone="ok">Ligada na API</AdminBadge> : <AdminBadge tone="muted">Ainda não muda o acesso</AdminBadge>}
+                <button type="button" className="adm-textbtn" onClick={() => setForm({ feature })}>
+                  Editar
+                </button>
+              </span>
             </li>
           ))}
         </ul>

@@ -116,3 +116,20 @@
 @media (max-width: 560px) { .pv .adm-pf-grid { grid-template-columns: 1fr; } .pv .adm-pf-hero-price { display: none; } }
 .adm-cell-mult { display: inline-flex; align-items: center; gap: 4px; }
 .adm-cell-mult i { font-style: normal; font-weight: 600; font-size: 14px; }
+
+/* Preço, ícone e código no formulário e no cartão do plano. */
+.pv .adm-pf-badge img, .pv .adm-plan-badge img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.pv .adm-pf-badge { overflow: hidden; }
+.pv .adm-pf-money select { border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--adm-text-muted); outline: 0; cursor: pointer; }
+.pv .adm-pf-money:has(input:disabled) { background: #fff; }
+.pv .adm-pf-drop { cursor: pointer; padding: 0 16px; background: #fff; color: #0a0a0b; }
+.pv .adm-pf-drop:hover { border-color: #0a0a0b; }
+.pv .adm-pf-iconrow { display: flex; align-items: center; gap: 12px; }
+.pv .adm-pf-iconrow .adm-pf-drop { flex: 1; }
+.pv .adm-plancard-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pv .adm-plancard-id > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.pv .adm-plan-badge { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #0a0a0b; color: #fff; display: grid; place-items: center; font-weight: 700; overflow: hidden; }
+.pv .adm-fkeys { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv .adm-fkey { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 12px; font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 13px; cursor: pointer; }
+.pv .adm-fkey[aria-pressed="true"] { background: #0a0a0b; color: #fff; border-color: #0a0a0b; }
+.pv .adm-frow-end { display: flex; align-items: center; gap: 14px; flex: none; }
