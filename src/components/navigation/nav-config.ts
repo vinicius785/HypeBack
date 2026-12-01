@@ -37,6 +37,8 @@ export interface NavItem {
   franchise?: boolean;
   /** Área interna da agência: não aparece para o Cliente (papel `cliente`), que só acompanha as campanhas das marcas dele. */
   teamOnly?: boolean;
+  /** Só aparece quando o plano do workspace inclui ao menos uma destas funcionalidades (chaves de Admin > Planos). Sem regra no plano = aparece. */
+  planAnyOf?: readonly string[];
   /** Atalho fixo da barra inferior do celular; o resto fica na gaveta "Mais". */
   pinned?: boolean;
   /** Selo com número: campanhas ativas do workspace (`activeCampaigns`) ou alertas novos da sentinela (`securityAlerts`, só administrador). */
@@ -69,7 +71,7 @@ export const WORKSPACE_NAV: readonly NavSection[] = [
       { id: "campaigns", label: "Campanhas", icon: "mega", href: "/campaigns", permission: "campaigns_read", pinned: true, badge: "activeCampaigns" },
       { id: "franchise", label: "Franquias", icon: "navbrands", href: "/franchise", franchise: true },
       { id: "creators", label: "Criadores", icon: "users", href: "/creators", permission: "catalog_read", pinned: true, teamOnly: true },
-      { id: "lives", label: "Comunidade", icon: "navchat", href: "/lives", permission: "community_lives_read" },
+      { id: "lives", label: "Comunidade", icon: "navchat", href: "/lives", permission: "community_lives_read", planAnyOf: ["lives_campanha", "comunidade_grupo_campanha"] },
     ],
   },
   {

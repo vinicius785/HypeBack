@@ -1,6 +1,6 @@
 /**
- * Franquias (visão da marca-mãe): desligado por enquanto. A API ainda não tem as rotas `/backoffice/franchise/...`
- * (o contrato sai na PR 2 da API). Com `false`, o item "Franquias" não aparece no menu e a rota `/franchise` leva ao Início.
- * Para ligar quando a API estiver pronta: troque para `true` e troque o adaptador (`shared/services/franchise.ts`, `USE_MOCK`).
+ * Franquias (visão da marca-mãe e da unidade): ligado. Quem vê o menu é decidido pela API: a marca-mãe com vínculo ativo, a marca que
+ * "pode criar unidades" (`can_create_units`, que o plano do workspace libera pela funcionalidade `franquias` configurada no Admin > Planos) e
+ * a unidade da rede. Com `false` o item some do menu para todos e a rota `/franchise` leva ao Início.
  */
-export const FRANCHISE_ENABLED = false;
+export const FRANCHISE_ENABLED = true;
