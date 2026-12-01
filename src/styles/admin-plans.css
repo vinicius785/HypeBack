@@ -87,20 +87,30 @@
 .adm-plancard { position: relative; }
 
 /* Formulário do plano (novo/editar). */
-.adm-pform { display: flex; flex-direction: column; gap: 18px; margin: 6px 0 4px; }
-.adm-pform-id { display: flex; gap: 18px; align-items: flex-start; }
-.adm-pform-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-.adm-pform-icon { flex: none; width: 96px; height: 96px; border-radius: 22px; border: 1.5px dashed var(--line); background: #f7f7f7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; opacity: .7; }
-.adm-pform-icon span { font-size: 30px; font-weight: 700; color: #0a0a0b; }
-.adm-pform-icon small { font-size: 11px; color: var(--adm-text-muted); }
-.adm-pform-soon { border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 14px; margin: 0; min-width: 0; opacity: .7; }
-.adm-pform-soon legend { padding: 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--adm-text-muted); }
-.adm-pform-soon small { color: var(--adm-text-muted); font-size: 12.5px; }
-.adm-pform-price { display: flex; align-items: center; gap: 8px; }
-.adm-pform-price em { font-style: normal; color: var(--adm-text-muted); font-size: 14px; }
-.adm-pform-price .adm-input { max-width: 140px; }
-.adm-pform-drop { display: block; border: 1.5px dashed var(--line); border-radius: 12px; padding: 16px; text-align: center; font-size: 13px; color: var(--adm-text-muted); font-weight: 400; }
-.adm-pform-active { align-items: flex-start; }
-.adm-pform-active span { display: flex; flex-direction: column; gap: 2px; }
-.adm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-@media (max-width: 520px) { .adm-pform-id { flex-direction: column; } }
+.pv .adm-pf { display: flex; flex-direction: column; gap: 22px; }
+.pv .adm-pf-hero { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; background: #0a0a0b; color: #fff; }
+.pv .adm-pf-badge { flex: none; width: 56px; height: 56px; border-radius: 50%; background: #fff; color: #0a0a0b; display: grid; place-items: center; font-size: 24px; font-weight: 800; }
+.pv .adm-pf-hero-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pv .adm-pf-hero-t b { font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-pf-hero-t small { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: rgba(255,255,255,.6); }
+.pv .adm-pf-hero-price { font-size: 22px; font-weight: 700; white-space: nowrap; }
+.pv .adm-pf-hero-price small { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.6); margin-left: 2px; }
+.pv .adm-pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+.pv .adm-pf-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.pv .adm-pf-field > span:first-child { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.pv .adm-pf-field > span em { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: #f0f0f0; color: var(--adm-text-muted); border-radius: 99px; padding: 2px 8px; }
+.pv .adm-pf-field small { font-size: 12.5px; color: var(--adm-text-muted); }
+.pv .adm-pf-field input, .pv .adm-pf-money { height: 46px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 0 14px; font: inherit; font-size: 15px; outline: 0; transition: border-color .15s, box-shadow .15s; min-width: 0; }
+.pv .adm-pf-field input:focus { border-color: #0a0a0b; box-shadow: 0 0 0 3px rgba(10,10,11,.08); }
+.pv .adm-pf-field input[readonly] { background: #f7f7f7; color: var(--adm-text-muted); }
+.pv .adm-pf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px !important; }
+.pv .adm-pf-money { display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+.pv .adm-pf-money i { font-style: normal; color: var(--adm-text-muted); font-size: 14px; }
+.pv .adm-pf-money input { flex: 1; height: auto; border: 0; padding: 0; box-shadow: none !important; background: transparent; }
+.pv .adm-pf-money:has(input:disabled) { background: #f7f7f7; }
+.pv .adm-pf-drop { height: 46px; border: 1.5px dashed var(--line); border-radius: 12px; background: #f7f7f7; font: inherit; font-size: 14px; color: var(--adm-text-muted); cursor: not-allowed; }
+.pv .adm-pf-active { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; cursor: pointer; }
+.pv .adm-pf-active > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.pv .adm-pf-active small { font-size: 12.5px; color: var(--adm-text-muted); }
+.pv .adm-pf-error { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fdecec; color: #b42318; font-size: 13.5px; }
+@media (max-width: 560px) { .pv .adm-pf-grid { grid-template-columns: 1fr; } .pv .adm-pf-hero-price { display: none; } }
