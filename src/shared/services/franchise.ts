@@ -207,7 +207,15 @@ export const removeFranchiseUnit = async (unitId: string): Promise<void> => (USE
 
 /** Só com dados simulados: de que lado da rede a tela é vista (marca-mãe ou unidade). Some com a API real. */
 export type FranchiseMockRole = "franchisor" | "unit";
-export const FRANCHISE_IS_MOCK = USE_MOCK;
+// Com o vínculo e as unidades vindos da API não há "dados simulados" para mostrar nem troca de papel de teste: a barra some.
+export const FRANCHISE_IS_MOCK = USE_MOCK && !USE_REAL_LINK_AND_UNITS;
+
+/**
+ * O que a API de franquias AINDA não tem (contrato: docs/franquias-api.md da API: vínculo, unidades, leitura da unidade e chat).
+ * Enquanto for `false`, a tela esconde a parte (nada é inventado): relatórios da unidade e convidar/remover pessoas da equipe.
+ */
+export const FRANCHISE_HAS_REPORTS = false;
+export const FRANCHISE_HAS_TEAM_WRITE = false;
 export const getFranchiseMockRole = (): FranchiseMockRole => mockMockRole();
 export const setFranchiseMockRole = (role: FranchiseMockRole): void => mockSetMockRole(role);
 export const getFranchiseUnits = async (): Promise<FranchiseUnit[]> => (USE_REAL_LINK_AND_UNITS ? apiListFranchiseUnits() : USE_MOCK ? later(mockUnits()) : notWired());

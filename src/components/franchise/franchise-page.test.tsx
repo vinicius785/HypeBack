@@ -6,6 +6,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ updateStatus: vi.fn(), respond: vi.fn(), openChat: vi.fn(), navigate: vi.fn() }));
 
 vi.mock("@/shared/constants/franchise", () => ({ FRANCHISE_ENABLED: true }));
+// Estes testes exercitam o modo de demonstração (dados simulados, relatórios e convite de equipe); em produção essas partes ficam escondidas.
+vi.mock("@/shared/services/franchise", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/services/franchise")>()),
+  FRANCHISE_IS_MOCK: true,
+  FRANCHISE_HAS_REPORTS: true,
+  FRANCHISE_HAS_TEAM_WRITE: true,
+}));
 // As rotas reais (vínculo e unidades) não existem nos testes: usam o armazenamento simulado.
 vi.mock("@/shared/services/franchise-api", async () => {
   const m = await import("@/shared/services/franchise.mock");
