@@ -41,10 +41,21 @@ interface ProjectCardProps {
   onEdit: () => void;
 }
 
+const SCENE_BG = "linear-gradient(135deg,#ead1ff,#c47aff,#5d1390)";
+
+/** Entrega curta para a faixa de números ("05 nov"); sem prazo, um travessão. */
+function shortDelivery(deadline: string | null): string {
+  if (!deadline) return "—";
+  const d = new Date(`${deadline.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(/\./g, "").replace(/ de /g, " ");
+}
+
 /**
- * Cartão de projeto: capa ou iniciais, nome, responsável com "+N", selos de status e de saúde (só quando não é
- * saudável), barra de progresso, entrega e resumo das tarefas. O cartão inteiro abre o projeto por um link
- * sobreposto (sem botão dentro de botão); o menu "⋯" fica por cima dele.
+ * Cartão de projeto, no desenho do cartão de campanha: capa grande com os selos por cima (saúde e status), caixa com a
+ * foto/iniciais, o nome e o responsável, uma faixa de números (progresso, tarefas, entrega) e uma legenda com o resumo
+ * das tarefas. O cartão inteiro abre o projeto por um link sobreposto (sem botão dentro de botão); o menu "⋯" fica por
+ * cima dele.
  */
 export function ProjectCard({ project, can, actions, closed = false, onOpen, onEdit }: ProjectCardProps) {
   const { stats } = project;
@@ -52,76 +63,95 @@ export function ProjectCard({ project, can, actions, closed = false, onOpen, onE
   const percent = progressPercent(stats);
   const summary = taskSummary(stats);
   const menu = buildProjectMenu({ project, can, actions, onOpen, onEdit });
+  const cover = getUploadUrl(project.cover_url);
+  const status = project.status;
+  const alert = project.health && project.health !== "saudavel" ? project.health : null;
 
   return (
-    <article className="apj-card" data-closed={closed} role="listitem">
+    <article className="cc apj-card" data-closed={closed} role="listitem">
       <Link
         to="/projects/$projectId"
         params={{ projectId: project.id }}
         className="apj-open"
-        aria-label={`Abrir projeto ${project.name} (${PROJECT_STATUS_LABEL[project.status]}${who ? `, responsável ${who.name}` : ""})`}
+        aria-label={`Abrir projeto ${project.name} (${PROJECT_STATUS_LABEL[status]}${who ? `, responsável ${who.name}` : ""})`}
       />
-      <div className="apj-top">
-        <ProjectCover project={project} />
-        <div className="apj-id">
-          <div className="apj-nm">
-            <b title={project.name}>{project.name}</b>
-            <ToneBadge tone={PROJECT_STATUS_TONE[project.status]}>{PROJECT_STATUS_LABEL[project.status]}</ToneBadge>
-          </div>
-          <div className="apj-who">
-            {project.responsible ? (
-              <>
-                <Av name={project.responsible.name} src={project.responsible.avatar ?? undefined} size={18} />
-                <span className="apj-who-n">{who?.name}</span>
-                {who && who.extra > 0 ? (
-                  <span className="apj-who-x" title={who.extraNames} aria-label={`mais ${who.extra} ${who.extra === 1 ? "participante" : "participantes"}: ${who.extraNames}`}>
-                    +{who.extra}
-                  </span>
-                ) : null}
-              </>
-            ) : (
-              <span className="apj-who-n">Sem responsável</span>
-            )}
-          </div>
+      <div className="cc-img">
+        <div className="cc-scene" style={{ background: SCENE_BG }}>
+          {cover ? (
+            <img src={cover} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : (
+            <span className="apj-ini">{projectInitials(project.name) || "?"}</span>
+          )}
         </div>
-        <div className="apj-menu">
-          <AdminActionMenu items={menu} iconOnly variant="ghost" ariaLabel={`Mais ações para ${project.name}`} />
+        <div className="cc-tags">
+          <span className="badge">{alert ? PROJECT_HEALTH_LABEL[alert] : `${stats.tasks_total} ${stats.tasks_total === 1 ? "tarefa" : "tarefas"}`}</span>
+          <span className={`badge ${status === "ativo" ? "on" : status === "concluido" ? "k" : ""}`}>{PROJECT_STATUS_LABEL[status]}</span>
         </div>
       </div>
-
-      <div className="apj-meta">
-        {project.health && project.health !== "saudavel" ? (
-          <span>
-            <ToneBadge tone={PROJECT_HEALTH_TONE[project.health]}>{PROJECT_HEALTH_LABEL[project.health]}</ToneBadge>
+      <div className="cc-box">
+        <div className="cc-id">
+          <span className="brand apj-brand">
+            {cover ? <img src={cover} alt="" /> : projectInitials(project.name) || "?"}
           </span>
-        ) : null}
-        <span>
-          <I n="cal" cls="sm" />
-          {deliveryLabel(stats)}
-        </span>
-        <span>
-          {percent === null ? (
-            <I n="check" cls="sm" />
-          ) : (
-            <span
-              className="apj-bar apj-bar-mini"
-              role="progressbar"
-              aria-label={`Progresso: ${taskSummaryText(stats)}`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-            >
-              <i style={{ width: `${percent}%` }} />
-            </span>
-          )}
-          {summary.progress}
-          {summary.overdue ? (
-            <>
-              {" · "}
-              <em className="apj-late">{summary.overdue}</em>
-            </>
-          ) : null}
-        </span>
+          <div className="apj-idt">
+            <b title={project.name}>{project.name}</b>
+            <small className="apj-who">
+              {project.responsible ? (
+                <>
+                  <span className="apj-who-n">{who?.name}</span>
+                  {who && who.extra > 0 ? (
+                    <span className="apj-who-x" title={who.extraNames} aria-label={`mais ${who.extra} ${who.extra === 1 ? "participante" : "participantes"}: ${who.extraNames}`}>
+                      +{who.extra}
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <span className="apj-who-n">Sem responsável</span>
+              )}
+            </small>
+          </div>
+          <div className="apj-menu">
+            <AdminActionMenu items={menu} iconOnly variant="ghost" ariaLabel={`Mais ações para ${project.name}`} />
+          </div>
+        </div>
+
+        <div
+          className="cc-st"
+          role={percent === null ? undefined : "progressbar"}
+          aria-label={percent === null ? undefined : `Progresso: ${taskSummaryText(stats)}`}
+          aria-valuemin={percent === null ? undefined : 0}
+          aria-valuemax={percent === null ? undefined : 100}
+          aria-valuenow={percent ?? undefined}
+        >
+          <div>
+            <small>Progresso</small>
+            <b>{percent === null ? "—" : `${percent}%`}</b>
+          </div>
+          <div>
+            <small>Tarefas</small>
+            <b>{stats.tasks_total === 0 ? "0" : `${stats.tasks_done}/${stats.tasks_total}`}</b>
+          </div>
+          <div>
+            <small>Entrega</small>
+            <b>{shortDelivery(stats.deadline)}</b>
+          </div>
+        </div>
+
+        <p className="apj-cap">
+          <span>
+            {summary.progress}
+            {summary.overdue ? (
+              <>
+                {" · "}
+                <em className="apj-late">{summary.overdue}</em>
+              </>
+            ) : null}
+          </span>
+          <span className="apj-cap-d">
+            <I n="cal" cls="sm" />
+            {deliveryLabel(stats)}
+          </span>
+        </p>
       </div>
     </article>
   );
@@ -222,17 +252,19 @@ export function ProjectListHead() {
 /** Esqueleto com a mesma estrutura do cartão. */
 export function ProjectCardSkeleton() {
   return (
-    <div className="apj-card" aria-hidden="true">
-      <div className="apj-top">
-        <span className="apj-sk" style={{ width: 48, height: 48, borderRadius: "50%" }} />
-        <div className="apj-id">
-          <span className="apj-sk" style={{ width: "62%", height: 16, display: "block" }} />
-          <span className="apj-sk" style={{ width: "40%", height: 12, display: "block", marginTop: 8 }} />
-        </div>
+    <div className="cc apj-card" aria-hidden="true">
+      <div className="cc-img">
+        <span className="apj-sk" style={{ position: "absolute", inset: 0, display: "block", borderRadius: 0 }} />
       </div>
-      <div className="apj-meta">
-        <span className="apj-sk" style={{ width: 96, height: 12, display: "block" }} />
-        <span className="apj-sk" style={{ width: 120, height: 12, display: "block" }} />
+      <div className="cc-box">
+        <div className="cc-id">
+          <span className="apj-sk" style={{ width: 46, height: 46, borderRadius: "50%" }} />
+          <div className="apj-idt">
+            <span className="apj-sk" style={{ width: "62%", height: 16, display: "block" }} />
+            <span className="apj-sk" style={{ width: "40%", height: 12, display: "block", marginTop: 8 }} />
+          </div>
+        </div>
+        <span className="apj-sk" style={{ height: 62, display: "block", borderRadius: 20 }} />
       </div>
     </div>
   );
