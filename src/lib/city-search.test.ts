@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCityResults, radiusForBoundingBox } from "./city-search";
+import { parseCityResults, parsePlaceResults, PLACE_RADIUS_KM, radiusForBoundingBox } from "./city-search";
 
 describe("busca de cidades", () => {
   it("Ribeirão Preto cabe em 25 km e uma metrópole sobe para a opção maior", () => {
@@ -20,5 +20,22 @@ describe("busca de cidades", () => {
     ]);
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ label: "Ribeirão Preto, São Paulo", radiusKm: 25 });
+  });
+});
+
+describe("parsePlaceResults", () => {
+  it("monta o rótulo com rua, bairro, cidade e estado, sem repetir, e sugere raio de 2 km", () => {
+    const out = parsePlaceResults([
+      {
+        lat: "-23.58",
+        lon: "-46.63",
+        address: { road: "Rua Domingos de Morais", suburb: "Vila Mariana", city: "São Paulo", state: "São Paulo" },
+      },
+      { lat: "-23.58", lon: "-46.63", address: { road: "Rua Domingos de Morais", suburb: "Vila Mariana", city: "São Paulo", state: "São Paulo" } },
+      { lat: "x", lon: "y", address: { city: "Nada" } },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].label).toBe("Rua Domingos de Morais, Vila Mariana, São Paulo");
+    expect(out[0]).toMatchObject({ lat: -23.58, lng: -46.63, radiusKm: PLACE_RADIUS_KM });
   });
 });

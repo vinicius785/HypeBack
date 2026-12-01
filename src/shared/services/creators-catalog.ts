@@ -49,6 +49,12 @@ export interface CatalogItem {
 }
 
 export type CatalogOrderBy = "followers" | "engagement" | "name" | "recent" | "activity";
+/**
+ * Filtro por bairro (`GET /influencers?neighborhood=`, HypeAPI PR 164, no ar desde o deploy de 2026-12-01). A constante fica para
+ * desligar rápido se a API recusar o campo (ValidationPipe com whitelist).
+ */
+export const NEIGHBORHOOD_FILTER_ENABLED = true;
+
 export type CatalogOrderDir = "asc" | "desc";
 
 export interface CreatorsCatalogFilters {
@@ -57,6 +63,8 @@ export interface CreatorsCatalogFilters {
   niche?: number | string;
   state?: string;
   city?: string;
+  /** Bairro do endereço cadastrado (contém o texto). Só vai à API com `NEIGHBORHOOD_FILTER_ENABLED`; combine com cidade/estado. */
+  neighborhood?: string;
   followers_min?: number;
   followers_max?: number;
   /** Gênero do criador (male | female | other | prefer_not_to_say). */
@@ -203,6 +211,7 @@ export async function getCreatorsCatalog(
   if (filters.niche) url.searchParams.set("niche", String(filters.niche));
   if (filters.state) url.searchParams.set("state", filters.state);
   if (filters.city) url.searchParams.set("city", filters.city);
+  if (NEIGHBORHOOD_FILTER_ENABLED && filters.neighborhood) url.searchParams.set("neighborhood", filters.neighborhood.slice(0, 100));
   if (filters.followers_min)
     url.searchParams.set("followers_min", String(filters.followers_min));
   if (filters.followers_max)

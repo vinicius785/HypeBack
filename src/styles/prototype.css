@@ -2798,6 +2798,14 @@
 .pv .cx-mapopt small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .pv .cx-mapopt:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 .pv .cx-mapcity { width: 100%; max-width: 560px; text-align: left; }
+.pv .cx-maptools { display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 0; margin-bottom: 14px; }
+.pv .cx-maptools .cf-ci, .pv .cx-maploc { background: var(--bg); border-color: transparent; }
+.pv .cx-maptools .cf-ci:focus-within { background: #fff; border-color: var(--ink); }
+.pv .cx-maptools .cf-city { flex: 1; min-width: 0; }
+.pv .cx-maploc { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 16px; border: 2px solid var(--hair); background: #fff; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ink); white-space: nowrap; cursor: pointer; transition: border-color var(--dur) var(--ease); }
+.pv .cx-maploc:hover:not(:disabled), .pv .cx-maploc:focus-visible { background: #fff; border-color: var(--ink); outline: none; }
+.pv .cx-maploc:disabled { opacity: .6; cursor: default; }
+@media (max-width: 560px) { .pv .cx-maptools { flex-direction: column; align-items: stretch; } }
 .pv .cx-map .cx-mapem .cx-mapopt svg { width: 20px; height: 20px; }
 
 .pv .near-me-map { position: relative; }
