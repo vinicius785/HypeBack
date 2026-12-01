@@ -19,7 +19,6 @@ import type {
   CommunityGroupModerator,
   CommunityGroupPage,
   CreateGroupPayload,
-  GroupPost,
   GroupPostPage,
   GroupStatusFilter,
   UpdateGroupPayload,
