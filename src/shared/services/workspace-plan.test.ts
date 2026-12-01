@@ -15,3 +15,13 @@ describe("planAllows", () => {
     expect(planAllows(undefined, "franquias")).toBe(true);
   });
 });
+
+describe("planConfigAllows", () => {
+  it("segue só o que o plano configura, mesmo com a aplicação desligada na API", async () => {
+    const { planConfigAllows } = await import("./workspace-plan");
+    expect(planConfigAllows(plan(false), "franquias")).toBe(false);
+    expect(planConfigAllows(plan(false), "lives_campanha")).toBe(true);
+    expect(planConfigAllows(plan(false), "sem_regra")).toBe(true);
+    expect(planConfigAllows(undefined, "franquias")).toBe(false);
+  });
+});

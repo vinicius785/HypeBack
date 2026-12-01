@@ -14,6 +14,16 @@ export interface WorkspacePlan {
 
 export const getWorkspacePlan = () => apiGet<WorkspacePlan>("/plan");
 
+/**
+ * A configuração do plano para uma funcionalidade, sem olhar se a API já aplica os planos (`enforced`): sem regra = liberada.
+ * Serve para o que só existe quando o plano manda (ex.: Franquias), onde "plano desligado" não pode abrir para todo mundo: sem o
+ * plano lido (carregando ou falha), fica fechado.
+ */
+export function planConfigAllows(plan: Pick<WorkspacePlan, "features"> | undefined, key: string): boolean {
+  if (!plan) return false;
+  return plan.features[key]?.enabled ?? true;
+}
+
 /** A funcionalidade está liberada neste plano? Sem regra = liberada; com a aplicação desligada na API, tudo liberado. */
 export function planAllows(plan: Pick<WorkspacePlan, "enforced" | "features"> | undefined, key: string): boolean {
   if (!plan || !plan.enforced) return true;
