@@ -28,6 +28,7 @@ import {
 import { formatDateTime } from "@/lib/admin/format";
 import type { AdminPlan, AdminPlanAudience, AdminPlanFeature } from "@/shared/admin-plans.types";
 
+import { limitLabel, isMultiplier, multiplierText, multiplierToHundredths } from "./multiplier";
 import { FeaturePicker } from "./feature-picker";
 import { AdminPlansIsland, type PlansTab } from "./plans-island";
 
@@ -272,6 +273,30 @@ function baseCell(plan: AdminPlan, featureId: number): Cell {
   return { enabled: rule?.enabled ?? true, limit: rule?.limit_value != null ? String(rule.limit_value) : "" };
 }
 
+/** Campo do multiplicador (1x, 1,5x, 2x): o texto é livre enquanto se digita e o valor guardado vai em centésimos. */
+function MultiplierInput({ value, disabled, label, onChange }: { value: string; disabled: boolean; label: string; onChange: (hundredths: string) => void }) {
+  const [text, setText] = useState(multiplierText(value));
+  return (
+    <span className="adm-cell-mult">
+      <input
+        className="adm-cell-limit"
+        inputMode="decimal"
+        disabled={disabled}
+        value={text}
+        placeholder="1"
+        aria-label={label}
+        onChange={(event) => {
+          const next = event.target.value;
+          setText(next);
+          const parsed = multiplierToHundredths(next);
+          if (parsed !== null) onChange(parsed);
+        }}
+      />
+      <i aria-hidden="true">x</i>
+    </span>
+  );
+}
+
 function SaveRulesDialog({ changes, onClose, onSaved }: { changes: Array<{ plan: AdminPlan; feature: AdminPlanFeature; cell: Cell }>; onClose: () => void; onSaved: (savedKeys: string[]) => void }) {
   const set = useSetPlanRule();
   const { error, setError } = useFormState();
@@ -297,7 +322,7 @@ function SaveRulesDialog({ changes, onClose, onSaved }: { changes: Array<{ plan:
       tone="neutral"
       title={changes.length === 1 ? "Salvar 1 alteração?" : `Salvar ${changes.length} alterações?`}
       description="Os planos passam a valer assim assim que salvar. O motivo fica na auditoria."
-      consequences={changes.map(({ plan, feature, cell }) => `${plan.name} · ${feature.name}: ${!cell.enabled ? "bloqueado" : cell.limit === "" ? "liberado, sem limite" : `liberado, limite ${cell.limit}`}`)}
+      consequences={changes.map(({ plan, feature, cell }) => `${plan.name} · ${feature.name}: ${!cell.enabled ? "bloqueado" : limitLabel(feature.key, cell.limit)}`)}
       consequencesTitle="O que muda"
       confirmLabel="Salvar"
       pending={set.isPending}
@@ -416,15 +441,19 @@ function PlansTab({ audience }: { audience: AdminPlanAudience }) {
                               <b>{feature.name}</b>
                               {feature.description ? <small>{feature.description}</small> : null}
                             </span>
-                            <input
-                              className="adm-cell-limit"
-                              inputMode="numeric"
-                              disabled={!cell.enabled}
-                              value={cell.limit}
-                              placeholder="∞"
-                              aria-label={`Limite de ${feature.name} no plano ${plan.name} (vazio = ilimitado)`}
-                              onChange={(event) => edit(plan, feature.id, { limit: event.target.value.replace(/\D/g, "") })}
-                            />
+                            {isMultiplier(feature.key) ? (
+                              <MultiplierInput value={cell.limit} disabled={!cell.enabled} label={`${feature.name} no plano ${plan.name} (multiplicador)`} onChange={(limit) => edit(plan, feature.id, { limit })} />
+                            ) : (
+                              <input
+                                className="adm-cell-limit"
+                                inputMode="numeric"
+                                disabled={!cell.enabled}
+                                value={cell.limit}
+                                placeholder="∞"
+                                aria-label={`Limite de ${feature.name} no plano ${plan.name} (vazio = ilimitado)`}
+                                onChange={(event) => edit(plan, feature.id, { limit: event.target.value.replace(/\D/g, "") })}
+                              />
+                            )}
                             <button
                               type="button"
                               className="adm-matrix-x"
