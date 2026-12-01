@@ -10,8 +10,6 @@ import {
   AdminPageHeader,
   AdminPager,
   AdminSection,
-  AdminTabPanel,
-  AdminTabs,
   adminErrorMessage,
   adminToast,
 } from "@/components/admin/platform";
@@ -29,16 +27,9 @@ import {
 import { formatDateTime } from "@/lib/admin/format";
 import type { AdminPlan, AdminPlanAudience, AdminPlanFeature } from "@/shared/admin-plans.types";
 
-import { AdminPlansIsland } from "./plans-island";
+import { AdminPlansIsland, type PlansTab } from "./plans-island";
 
 import "@/styles/admin-plans.css";
-
-type TabId = "matrix" | "features" | "audit";
-const TABS = [
-  { id: "matrix", label: "Regras por plano" },
-  { id: "features", label: "Funcionalidades" },
-  { id: "audit", label: "Auditoria" },
-] as const;
 
 type Rule = AdminPlan["rules"][number];
 
@@ -457,7 +448,7 @@ function AuditTab() {
 
 /** Planos (`/admin/plans`): o que cada plano libera ou limita, as funcionalidades e a trilha de mudanças. */
 export function AdminPlansPage() {
-  const [tab, setTab] = useState<TabId>("matrix");
+  const [tab, setTab] = useState<PlansTab>("matrix");
   const [audience, setAudience] = useState<AdminPlanAudience>("workspace");
   return (
     <AdminPage>
@@ -465,17 +456,10 @@ export function AdminPlansPage() {
         title="Planos"
         subtitle="Defina o que Free, Basic e Pro liberam para marcas e criadores. Não há cobrança: o plano é concedido manualmente."
       />
-      <AdminPlansIsland value={audience} onChange={setAudience} />
-      <AdminTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="Seções dos planos" idPrefix="adm-plans" />
-      <AdminTabPanel idPrefix="adm-plans" id="matrix" active={tab === "matrix"}>
-        <MatrixTab key={audience} audience={audience} />
-      </AdminTabPanel>
-      <AdminTabPanel idPrefix="adm-plans" id="features" active={tab === "features"}>
-        <FeaturesTab key={audience} audience={audience} />
-      </AdminTabPanel>
-      <AdminTabPanel idPrefix="adm-plans" id="audit" active={tab === "audit"}>
-        <AuditTab />
-      </AdminTabPanel>
+      <AdminPlansIsland tab={tab} onTab={setTab} value={audience} onChange={setAudience} />
+      {tab === "matrix" ? <MatrixTab key={audience} audience={audience} /> : null}
+      {tab === "features" ? <FeaturesTab key={audience} audience={audience} /> : null}
+      {tab === "audit" ? <AuditTab /> : null}
     </AdminPage>
   );
 }
