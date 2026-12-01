@@ -10,7 +10,6 @@ import {
   AdminPageHeader,
   AdminPager,
   AdminSection,
-  AdminSegmentedControl,
   AdminTabPanel,
   AdminTabs,
   adminErrorMessage,
@@ -30,6 +29,8 @@ import {
 import { formatDateTime } from "@/lib/admin/format";
 import type { AdminPlan, AdminPlanAudience, AdminPlanFeature } from "@/shared/admin-plans.types";
 
+import { AdminPlansIsland } from "./plans-island";
+
 import "@/styles/admin-plans.css";
 
 type TabId = "matrix" | "features" | "audit";
@@ -38,11 +39,6 @@ const TABS = [
   { id: "features", label: "Funcionalidades" },
   { id: "audit", label: "Auditoria" },
 ] as const;
-
-const AUDIENCE_OPTIONS = [
-  { value: "workspace", label: "Marcas" },
-  { value: "user", label: "Criadores" },
-];
 
 type Rule = AdminPlan["rules"][number];
 
@@ -468,8 +464,8 @@ export function AdminPlansPage() {
       <AdminPageHeader
         title="Planos"
         subtitle="Defina o que Free, Basic e Pro liberam para marcas e criadores. Não há cobrança: o plano é concedido manualmente."
-        actions={<AdminSegmentedControl options={AUDIENCE_OPTIONS} value={audience} onChange={(value) => setAudience(value as AdminPlanAudience)} ariaLabel="Público dos planos" />}
       />
+      <AdminPlansIsland value={audience} onChange={setAudience} />
       <AdminTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="Seções dos planos" idPrefix="adm-plans" />
       <AdminTabPanel idPrefix="adm-plans" id="matrix" active={tab === "matrix"}>
         <MatrixTab key={audience} audience={audience} />
