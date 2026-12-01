@@ -93,7 +93,7 @@ describe("WorkspacesListPage · Nova conta", () => {
 });
 
 describe("WorkspacesListPage · dados", () => {
-  it("título, subtítulo e uma linha por workspace com as seis colunas (Workspace, Responsável, Status, Campanhas, Aportes, Criado em)", async () => {
+  it("título, subtítulo e uma linha por workspace com as sete colunas (Workspace, Responsável, Status, Plano, Campanhas, Aportes, Criado em)", async () => {
     renderWithQuery(<WorkspacesListPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Pessoas" })).toBeInTheDocument();
@@ -101,8 +101,8 @@ describe("WorkspacesListPage · dados", () => {
 
     const row = await waitFor(() => rowOf("Café Serra Verde"));
     const headers = screen.getAllByRole("columnheader");
-    expect(headers).toHaveLength(6);
-    ["Workspace", "Responsável", "Status", "Campanhas", "Aportes", "Criado em"].forEach((name, index) => {
+    expect(headers).toHaveLength(7);
+    ["Workspace", "Responsável", "Status", "Plano", "Campanhas", "Aportes", "Criado em"].forEach((name, index) => {
       expect(headers[index]).toHaveTextContent(new RegExp(`^${name}`));
     });
     expect(within(row).getByText(/11\.222\.333\/0001-81 · #00000002/)).toBeInTheDocument();

@@ -285,9 +285,17 @@ export interface AdminWorkspaceActivity {
   window_days: number; // 30
 }
 
+/** Plano de um workspace ou criador na lista: `null` = sem plano (agência) ou leitura que falhou; ausente = a API ainda não manda. */
+export interface AdminListPlan {
+  code: string;
+  name: string;
+}
+
 export interface AdminWorkspaceListItem {
   id: string; // public_id
   name: string;
+  /** Plano atual (assinatura ativa e não vencida, senão o padrão). Agência = `null`. */
+  plan?: AdminListPlan | null;
   photo: string | null;
   tax_id: string | null;
   kind: AdminWorkspaceKind;
@@ -667,6 +675,8 @@ export interface AdminUserListItem {
   name: string;
   email: string;
   photo: string | null;
+  /** Plano do criador, quando a API manda na lista (hoje só em `/admin/creators`). */
+  plan?: AdminListPlan | null;
   kind: AdminUserKind;
   status: AdminUserAccountStatus;
   /** Em qual etapa a conta parou quando `status` é `pending`; `null` (ou ausente) nos outros. */
@@ -840,6 +850,7 @@ export interface AdminCreatorListItem {
   name: string;
   email: string;
   photo: string | null;
+  plan?: AdminListPlan | null;
   status: AdminUserStatus;
   created_at: string;
   registration: {

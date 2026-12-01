@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { PlanChip } from "@/components/admin/plans/plan-chip";
 import {
   AdminBadge,
   AdminEntityCell,
@@ -217,6 +218,16 @@ export function AdminUsersList({ kind }: { kind?: "creator" } = {}) {
           <AdminStatusBadge kind="user" value={user.status} title={user.pending_step?.label} />
         ),
     },
+    ...(users.data?.data.some((user) => user.plan !== undefined)
+      ? [
+          {
+            key: "plan",
+            header: "Plano",
+            width: "96px",
+            cell: (user: AdminUserListItem) => <PlanChip plan={user.plan} />,
+          } satisfies AdminTableColumn<AdminUserListItem>,
+        ]
+      : []),
     {
       key: "created",
       header: "Cadastrado em",
