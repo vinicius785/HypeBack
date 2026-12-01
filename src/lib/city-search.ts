@@ -38,6 +38,8 @@ interface NominatimItem {
   address?: { city?: string; town?: string; municipality?: string; village?: string; state?: string };
 }
 
+/** Resultado que é a cidade inteira (o raio cobre o município); bairro ou distrito ficam com o raio curto. */
+const WHOLE_CITY_TYPES = new Set(["city", "town", "municipality", "village"]);
 const CITY_TYPES = new Set(["city", "town", "municipality", "village", "city_district"]);
 
 export function parseCityResults(items: NominatimItem[]): CityPlace[] {
@@ -127,7 +129,7 @@ export function parsePlaceResults(items: NominatimPlace[]): CityPlace[] {
     seen.add(label);
     // Cidade ou município: o raio cobre a cidade inteira. Rua, bairro, CEP ou ponto: a vizinhança.
     const bb = it.boundingbox?.map(Number);
-    const isCity = !!it.addresstype && CITY_TYPES.has(it.addresstype);
+    const isCity = !!it.addresstype && WHOLE_CITY_TYPES.has(it.addresstype);
     const radiusKm =
       isCity && bb && bb.length === 4 && bb.every(Number.isFinite) ? radiusForBoundingBox([bb[0], bb[1], bb[2], bb[3]]) : PLACE_RADIUS_KM;
     out.push({ label, name: label.split(",")[0], state: it.address?.state ?? "", lat, lng, radiusKm });
