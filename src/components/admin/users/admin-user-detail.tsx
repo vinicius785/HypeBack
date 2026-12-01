@@ -22,6 +22,7 @@ import type { AdminUserDetail } from "@/shared/admin-platform.types";
 
 import { AdminUserActionNotice, AdminUserActions } from "./admin-user-actions";
 import { AdminUserActivityTab } from "./admin-user-activity-tab";
+import { PlanCard } from "@/components/admin/plans/plan-card";
 import { AdminUserData, AdminUserSituation, AdminUserSuspension } from "./admin-user-info";
 import { AccountSituationBadge } from "./account-situation";
 import { AdminUserNetworks } from "./admin-user-networks";
@@ -133,13 +134,12 @@ function AdminUserDetailView({ user }: { user: AdminUserDetail }) {
 
       <AdminTabs tabs={tabs} value={tab} onChange={setTab} ariaLabel="Seções do usuário" idPrefix="admin-user" />
       <AdminTabPanel idPrefix="admin-user" id="summary" active={tab === "summary"}>
-        {/* Em tela larga a confiança e os dados ficam lado a lado (sem os vãos de um cartão de largura inteira). */}
+        {/* Dados da conta e plano lado a lado no alto; embaixo, a confiança e as redes. As duas colunas terminam na mesma linha. */}
         <div className="adm-users-summary">
+          <AdminUserData user={user} />
+          {user.kind === "creator" ? <PlanCard type="user" id={String(user.id)} name={user.name} /> : null}
           <AdminUserTrustSection trust={user.trust} />
-          <div className="adm-users-summary-col">
-            <AdminUserData user={user} />
-            <AdminUserNetworks user={user} />
-          </div>
+          <AdminUserNetworks user={user} />
         </div>
       </AdminTabPanel>
       <AdminTabPanel idPrefix="admin-user" id="links" active={tab === "links"}>

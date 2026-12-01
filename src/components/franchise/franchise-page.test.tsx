@@ -16,6 +16,9 @@ vi.mock("@/shared/services/franchise-api", async () => {
     apiRemoveFranchiseUnit: async (id: string) => m.mockRemoveUnit(id),
     apiListFranchiseCampaigns: async (id: string) => m.mockCampaigns(id),
     apiGetFranchiseFinancial: async (id: string) => m.mockFinancial(id),
+    apiGetFranchiseChatConversations: async () => m.mockChatConversations(),
+    apiGetFranchiseChatMessages: async (_side: string, id: string) => m.mockChatMessages(id),
+    apiSendFranchiseChatMessage: async (_side: string, id: string, body: string) => m.mockChatSend(id, body),
   };
 });
 // As abas reais da campanha leem a rota e as permissões do workspace; aqui não há roteador nem provider de workspace.

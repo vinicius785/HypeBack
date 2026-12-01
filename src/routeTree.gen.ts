@@ -44,6 +44,7 @@ import { Route as privateadminAdminFinancialRouteImport } from './screens/(priva
 import { Route as privateadminAdminGroupsRouteImport } from './screens/(private)/(admin)/admin.groups'
 import { Route as privateadminAdminHealthRouteImport } from './screens/(private)/(admin)/admin.health'
 import { Route as privateadminAdminNotificationsRouteImport } from './screens/(private)/(admin)/admin.notifications'
+import { Route as privateadminAdminPlansRouteImport } from './screens/(private)/(admin)/admin.plans'
 import { Route as privateadminAdminPopupsRouteImport } from './screens/(private)/(admin)/admin.popups'
 import { Route as privateadminAdminSecurityRouteImport } from './screens/(private)/(admin)/admin.security'
 import { Route as privateadminAdminSupportRouteImport } from './screens/(private)/(admin)/admin.support'
@@ -251,6 +252,11 @@ const privateadminAdminNotificationsRoute =
     path: '/admin/notifications',
     getParentRoute: () => privateadminLayoutRoute,
   } as any)
+const privateadminAdminPlansRoute = privateadminAdminPlansRouteImport.update({
+  id: '/admin/plans',
+  path: '/admin/plans',
+  getParentRoute: () => privateadminLayoutRoute,
+} as any)
 const privateadminAdminPopupsRoute = privateadminAdminPopupsRouteImport.update({
   id: '/admin/popups',
   path: '/admin/popups',
@@ -422,6 +428,7 @@ export interface FileRoutesByFullPath {
   '/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
   '/admin/health': typeof privateadminAdminHealthRoute
   '/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/admin/plans': typeof privateadminAdminPlansRoute
   '/admin/popups': typeof privateadminAdminPopupsRoute
   '/admin/security': typeof privateadminAdminSecurityRoute
   '/admin/support': typeof privateadminAdminSupportRoute
@@ -477,6 +484,7 @@ export interface FileRoutesByTo {
   '/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
   '/admin/health': typeof privateadminAdminHealthRoute
   '/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/admin/plans': typeof privateadminAdminPlansRoute
   '/admin/popups': typeof privateadminAdminPopupsRoute
   '/admin/security': typeof privateadminAdminSecurityRoute
   '/admin/support': typeof privateadminAdminSupportRoute
@@ -537,6 +545,7 @@ export interface FileRoutesById {
   '/(private)/(admin)/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
   '/(private)/(admin)/admin/health': typeof privateadminAdminHealthRoute
   '/(private)/(admin)/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/(private)/(admin)/admin/plans': typeof privateadminAdminPlansRoute
   '/(private)/(admin)/admin/popups': typeof privateadminAdminPopupsRoute
   '/(private)/(admin)/admin/security': typeof privateadminAdminSecurityRoute
   '/(private)/(admin)/admin/support': typeof privateadminAdminSupportRoute
@@ -596,6 +605,7 @@ export interface FileRouteTypes {
     | '/admin/groups'
     | '/admin/health'
     | '/admin/notifications'
+    | '/admin/plans'
     | '/admin/popups'
     | '/admin/security'
     | '/admin/support'
@@ -651,6 +661,7 @@ export interface FileRouteTypes {
     | '/admin/groups'
     | '/admin/health'
     | '/admin/notifications'
+    | '/admin/plans'
     | '/admin/popups'
     | '/admin/security'
     | '/admin/support'
@@ -710,6 +721,7 @@ export interface FileRouteTypes {
     | '/(private)/(admin)/admin/groups'
     | '/(private)/(admin)/admin/health'
     | '/(private)/(admin)/admin/notifications'
+    | '/(private)/(admin)/admin/plans'
     | '/(private)/(admin)/admin/popups'
     | '/(private)/(admin)/admin/security'
     | '/(private)/(admin)/admin/support'
@@ -988,6 +1000,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof privateadminAdminNotificationsRouteImport
       parentRoute: typeof privateadminLayoutRoute
     }
+    '/(private)/(admin)/admin/plans': {
+      id: '/(private)/(admin)/admin/plans'
+      path: '/admin/plans'
+      fullPath: '/admin/plans'
+      preLoaderRoute: typeof privateadminAdminPlansRouteImport
+      parentRoute: typeof privateadminLayoutRoute
+    }
     '/(private)/(admin)/admin/popups': {
       id: '/(private)/(admin)/admin/popups'
       path: '/admin/popups'
@@ -1236,6 +1255,7 @@ interface privateadminLayoutRouteChildren {
   privateadminAdminGroupsRoute: typeof privateadminAdminGroupsRouteWithChildren
   privateadminAdminHealthRoute: typeof privateadminAdminHealthRoute
   privateadminAdminNotificationsRoute: typeof privateadminAdminNotificationsRoute
+  privateadminAdminPlansRoute: typeof privateadminAdminPlansRoute
   privateadminAdminPopupsRoute: typeof privateadminAdminPopupsRoute
   privateadminAdminSecurityRoute: typeof privateadminAdminSecurityRoute
   privateadminAdminSupportRoute: typeof privateadminAdminSupportRoute
@@ -1254,6 +1274,7 @@ const privateadminLayoutRouteChildren: privateadminLayoutRouteChildren = {
   privateadminAdminGroupsRoute: privateadminAdminGroupsRouteWithChildren,
   privateadminAdminHealthRoute: privateadminAdminHealthRoute,
   privateadminAdminNotificationsRoute: privateadminAdminNotificationsRoute,
+  privateadminAdminPlansRoute: privateadminAdminPlansRoute,
   privateadminAdminPopupsRoute: privateadminAdminPopupsRoute,
   privateadminAdminSecurityRoute: privateadminAdminSecurityRoute,
   privateadminAdminSupportRoute: privateadminAdminSupportRoute,

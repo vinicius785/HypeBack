@@ -10,7 +10,7 @@ import type { CampaignManagementParticipant } from "./campaign-management";
 import type { CampaignAudienceByAgeResponse, CampaignTopCityRow } from "./metrics";
 import type { CampaignContent, CampaignContract, CampaignPhase, ContentMetrics, IdentifiedPost } from "@/shared/types";
 import type { WorkspaceMember, WorkspaceRole } from "@/shared/types";
-import { apiCreateFranchiseUnit, apiGetFranchiseFinancial, apiGetFranchiseLink, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
+import { apiCreateFranchiseUnit, apiGetFranchiseChatConversations, apiGetFranchiseChatMessages, apiGetFranchiseFinancial, apiSendFranchiseChatMessage, type FranchiseChatContext, type FranchiseChatSide, apiGetFranchiseLink, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
 import type { PendingWorkspaceInvite } from "@/shared/services/workspace-invites";
 import {
   mockAddMember,
@@ -43,6 +43,9 @@ const USE_REAL_LINK_AND_UNITS = true;
 
 /** PR 2 da API (no ar): a marca-mãe lê campanhas (lista) e financeiro de cada unidade. Equipe, detalhe, relatórios e chat seguem simulados. */
 const USE_REAL_UNIT_READS = true;
+
+/** PR 5 da API (no ar): o chat entre a marca-mãe e as unidades. */
+const USE_REAL_CHAT = true;
 
 /** O vínculo do workspace selecionado com uma franquia. `role` `null` = sem vínculo (nada muda na plataforma). */
 export interface FranchiseLink {
@@ -220,9 +223,10 @@ export const createFranchiseUnit = async (input: FranchiseCreateUnitInput): Prom
  * CHAT entre a marca-mãe e as unidades (escrita dos dois lados). A marca-mãe conversa com cada unidade; a unidade só com a rede, nunca
  * com as irmãs. Com a API real vira o chat dela (socket ou consulta); aqui as mensagens ficam em memória.
  */
-export const getFranchiseChatConversations = async (): Promise<FranchiseChatConversation[]> => (USE_MOCK ? later(mockChatConversations()) : notWired());
-export const getFranchiseChatMessages = async (conversationId: string): Promise<FranchiseChatMessage[]> => (USE_MOCK ? later(mockChatMessages(conversationId)) : notWired());
-export const sendFranchiseChatMessage = async (conversationId: string, body: string): Promise<FranchiseChatMessage> => (USE_MOCK ? later(mockChatSend(conversationId, body)) : notWired());
+export const getFranchiseChatConversations = async (ctx: FranchiseChatContext): Promise<FranchiseChatConversation[]> => (USE_REAL_CHAT ? apiGetFranchiseChatConversations(ctx) : USE_MOCK ? later(mockChatConversations()) : notWired());
+export const getFranchiseChatMessages = async (side: FranchiseChatSide, conversationId: string): Promise<FranchiseChatMessage[]> => (USE_REAL_CHAT ? apiGetFranchiseChatMessages(side, conversationId) : USE_MOCK ? later(mockChatMessages(conversationId)) : notWired());
+export const sendFranchiseChatMessage = async (side: FranchiseChatSide, conversationId: string, body: string): Promise<FranchiseChatMessage> => (USE_REAL_CHAT ? apiSendFranchiseChatMessage(side, conversationId, body) : USE_MOCK ? later(mockChatSend(conversationId, body)) : notWired());
+export type { FranchiseChatContext, FranchiseChatSide };
 export const getFranchiseInvites = async (unitId: string): Promise<FranchisePendingInvite[]> => (USE_MOCK ? later(mockInvites(unitId)) : notWired());
 /**
  * ESCRITAS na equipe da unidade (adicionar e remover pessoas). ATENÇÃO: a decisão da API era "a marca-mãe só lê (escrita = 403)";

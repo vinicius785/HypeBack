@@ -156,6 +156,7 @@ export function ManagementPanel({
             <h2>
               {inf.name}
               {inf.isExternal ? <em className="ext">Externo</em> : null}
+              {inf.boosted ? <em className="ext">Impulsionada</em> : null}
             </h2>
             <p>{inf.username ? <SocialHandle username={inf.username} network={inf.socialNetwork ?? inf.social_networks?.[0]?.type} /> : "Sem usuário"}</p>
           </div>

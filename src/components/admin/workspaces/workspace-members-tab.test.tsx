@@ -201,18 +201,20 @@ describe("WorkspaceMembersTab · adicionar membro", () => {
     expect(button("Adicionar")).toBeEnabled();
   });
 
-  it("papel não atribuível pelo Admin ('Personalizado') não é oferecido; o padrão é Membro", async () => {
+  it("papel não atribuível pelo Admin ('Personalizado') não é oferecido; cada papel explica o acesso; o padrão é Membro", async () => {
     await openAdd();
-    const select = screen.getByLabelText("Papel");
-    expect(select).toHaveValue("member");
-    const options = within(select).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Proprietário", "Administrador", "Membro", "Aprovador", "Observador", "Jurídico", "Financeiro", "Analista"]);
+    const group = screen.getByRole("radiogroup", { name: "Papel" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((r) => r.querySelector("b")?.textContent)).toEqual(["Proprietário", "Administrador", "Membro", "Aprovador", "Observador", "Jurídico", "Financeiro", "Analista"]);
+    expect(radios.every((r) => (r.querySelector("small")?.textContent ?? "").length > 10)).toBe(true);
+    expect(within(group).getByRole("radio", { name: /^Membro/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(group).getByRole("radio", { name: /^Financeiro.*saldo e dos pagamentos/ })).toBeInTheDocument();
   });
 
   it("envia e-mail (aparado, minúsculo), papel e motivo com Idempotency-Key; avisa, fecha e atualiza a lista", async () => {
     await openAdd();
     await userEvent.type(screen.getByLabelText("E-mail da pessoa"), "  Novo.Analista@Empresa.com.br ");
-    await userEvent.selectOptions(screen.getByLabelText("Papel"), "financeiro");
+    await userEvent.click(screen.getByRole("radio", { name: /^Financeiro/ }));
     await userEvent.type(screen.getByLabelText(/^Motivo/), "Novo analista financeiro do cliente");
     const before = api.adminList.mock.calls.length;
     await userEvent.click(button("Adicionar"));
@@ -265,18 +267,18 @@ describe("WorkspaceMembersTab · alterar papel", () => {
     const dialog = screen.getByRole("dialog", { name: "Alterar papel" });
 
     expect(dialog).toHaveTextContent("Papel atual: Proprietário.");
-    expect(screen.getByLabelText("Novo papel")).toHaveValue("owner");
+    expect(screen.getByRole("radio", { name: /^Proprietário/ })).toHaveAttribute("aria-checked", "true");
     await userEvent.type(screen.getByLabelText(/^Motivo/), "Mudança de função na empresa");
     expect(button("Alterar papel")).toBeDisabled();
     expect(screen.getByText("Escolha um papel diferente do atual.")).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText("Novo papel"), "aprovador");
+    await userEvent.click(screen.getByRole("radio", { name: /^Aprovador/ }));
     expect(button("Alterar papel")).toBeEnabled();
   });
 
   it("envia o novo papel e o motivo (PATCH), avisa e fecha", async () => {
     await openRole("Caio Ramos");
-    await userEvent.selectOptions(screen.getByLabelText("Novo papel"), "aprovador");
+    await userEvent.click(screen.getByRole("radio", { name: /^Aprovador/ }));
     await userEvent.type(screen.getByLabelText(/^Motivo/), "Passou a aprovar conteúdos");
     await userEvent.click(button("Alterar papel"));
 
@@ -291,13 +293,13 @@ describe("WorkspaceMembersTab · alterar papel", () => {
   it("quem tem permissões personalizadas: avisa que elas sobrescrevem o papel e não escolhe papel por ele", async () => {
     await openRole("Caio Ramos");
     expect(screen.getByRole("dialog", { name: "Alterar papel" })).toHaveTextContent(/permissões personalizadas, que sobrescrevem o padrão do papel/);
-    expect(screen.getByLabelText("Novo papel")).toHaveValue("member"); // papel padrão atribuível dele
+    expect(screen.getByRole("radio", { name: /^Membro/ })).toHaveAttribute("aria-checked", "true"); // papel padrão atribuível dele
   });
 
   it("LAST_OWNER ao rebaixar o último proprietário: a frase certa, no diálogo", async () => {
     api.adminPatch.mockRejectedValue(apiError(409, "LAST_OWNER", "x"));
     await openRole("Helena Prado");
-    await userEvent.selectOptions(screen.getByLabelText("Novo papel"), "member");
+    await userEvent.click(screen.getByRole("radio", { name: /^Membro/ }));
     await userEvent.type(screen.getByLabelText(/^Motivo/), "Rebaixando o proprietário");
     await userEvent.click(button("Alterar papel"));
 
@@ -310,7 +312,7 @@ describe("WorkspaceMembersTab · alterar papel", () => {
   it("workspace que mudou por fora: avisa, fecha e consulta de novo", async () => {
     api.adminPatch.mockRejectedValue(apiError(409, "INVALID_STATE_TRANSITION", "x"));
     await openRole("Caio Ramos");
-    await userEvent.selectOptions(screen.getByLabelText("Novo papel"), "analista");
+    await userEvent.click(screen.getByRole("radio", { name: /^Analista/ }));
     await userEvent.type(screen.getByLabelText(/^Motivo/), "Mudança de função");
     await userEvent.click(button("Alterar papel"));
 

@@ -232,9 +232,10 @@ export function InfluencerCardView({
           ))}
         </ul>
       ) : null}
-      {note || influencer.isExternal || ugc || roleTag || wait !== undefined ? (
+      {note || influencer.isExternal || influencer.boosted || ugc || roleTag || wait !== undefined ? (
         <div className="kc-ft">
           {influencer.isExternal ? <em className="ext">Externo</em> : null}
+          {influencer.boosted ? <em className="ext">Impulsionada</em> : null}
           {ugc ? <em className="kc-tag ugc">UGC</em> : null}
           {roleTag ? (
             <em className={`kc-tag ${adjusting ? "adj" : "need"}`}>

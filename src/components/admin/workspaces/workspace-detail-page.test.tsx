@@ -316,12 +316,12 @@ describe("WorkspaceDetailPage · workspace excluído", () => {
 });
 
 describe("WorkspaceDetailPage · abas", () => {
-  it("abre em Resumo e só consulta o detalhe: cada aba carrega quando é aberta", async () => {
+  it("abre em Resumo e só consulta o detalhe e o plano: cada aba carrega quando é aberta", async () => {
     renderPage();
     await screen.findByRole("heading", { level: 1, name: "Café Serra Verde" });
 
     expect(screen.getByRole("tab", { name: /Resumo/ })).toHaveAttribute("aria-selected", "true");
-    expect(calledPaths()).toEqual([DETAIL]);
+    await waitFor(() => expect(calledPaths()).toEqual([DETAIL, "/admin/plans/subject"]));
   });
 
   it("as abas Usuários e Campanhas mostram a contagem que o detalhe já trouxe", async () => {

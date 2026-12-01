@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { adminToast, AdminConfirmDialog, type AdminConfirmValues } from "@/components/admin/platform";
 import {
@@ -9,10 +9,13 @@ import {
 } from "@/hooks/admin/use-admin-workspaces-mutations";
 import type { AdminAssignableWorkspaceRole, AdminWorkspaceDetail, AdminWorkspaceMember } from "@/shared/admin-platform.types";
 
+import { ROLE_DESC } from "@/components/workspace-settings/constants";
+
 import { ASSIGNABLE_ROLES, isAssignableRole, roleLabel } from "./workspace-constants";
 import { workspaceErrorMessage } from "./workspace-errors";
 import { isValidEmail } from "./workspace-validation";
 
+import "@/styles/admin-plans.css";
 import "@/styles/admin-workspaces.css";
 
 /** Qual diálogo de membro está aberto (e para quem). */
@@ -38,36 +41,70 @@ export function WorkspaceMemberDialogs({ workspace, dialog, onClose }: MemberDia
   return <RemoveMemberDialog key={dialog.member.user_id} workspace={workspace} member={dialog.member} onClose={onClose} />;
 }
 
-function RoleSelect({
-  id,
+/** O que o papel faz, na mesma frase que o app mostra a quem convida (proprietário não tem: só o Admin atribui). */
+const roleDescription = (role: AdminAssignableWorkspaceRole): string =>
+  role === "owner" ? "Dono do workspace: acesso total e gestão da conta." : (ROLE_DESC as Record<string, string>)[role] ?? "";
+
+/**
+ * Os papéis atribuíveis numa lista só: cada linha diz o nome e o que o papel pode fazer (as frases que o app mostra a quem
+ * convida). Padrão de rádio: setas movem a escolha, Tab entra e sai da lista.
+ */
+function RoleList({
+  labelId,
   value,
+  current,
   onChange,
   disabled,
 }: {
-  id: string;
+  labelId: string;
   value: AdminAssignableWorkspaceRole | "";
+  /** O papel que a pessoa já tem (some a escolha igual): marcado como "Atual". */
+  current?: AdminAssignableWorkspaceRole;
   onChange: (role: AdminAssignableWorkspaceRole) => void;
   disabled?: boolean;
 }) {
+  const refs = useRef(new Map<string, HTMLButtonElement>());
+  const move = (from: number, step: 1 | -1) => {
+    const next = ASSIGNABLE_ROLES[(from + step + ASSIGNABLE_ROLES.length) % ASSIGNABLE_ROLES.length];
+    onChange(next);
+    refs.current.get(next)?.focus();
+  };
   return (
-    <select
-      id={id}
-      className="adm-input adm-workspaces-select"
-      value={value}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.value as AdminAssignableWorkspaceRole)}
-    >
-      {value === "" ? (
-        <option value="" disabled>
-          Escolha um papel
-        </option>
-      ) : null}
-      {ASSIGNABLE_ROLES.map((role) => (
-        <option key={role} value={role}>
-          {roleLabel(role)}
-        </option>
-      ))}
-    </select>
+    <div className="adm-plan-list adm-role-list" role="radiogroup" aria-labelledby={labelId}>
+      {ASSIGNABLE_ROLES.map((role, index) => {
+        const on = value === role;
+        return (
+          <button
+            key={role}
+            ref={(el) => {
+              if (el) refs.current.set(role, el);
+              else refs.current.delete(role);
+            }}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className="adm-plan-row"
+            data-on={on ? "true" : undefined}
+            tabIndex={on || (value === "" && index === 0) ? 0 : -1}
+            disabled={disabled}
+            onClick={() => onChange(role)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowRight") (event.preventDefault(), move(index, 1));
+              else if (event.key === "ArrowUp" || event.key === "ArrowLeft") (event.preventDefault(), move(index, -1));
+            }}
+          >
+            <i aria-hidden="true" />
+            <span>
+              <b>
+                {roleLabel(role)}
+                {role === current ? <em>Atual</em> : null}
+              </b>
+              <small>{roleDescription(role)}</small>
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -111,7 +148,6 @@ function AddMemberDialog({ workspace, onClose }: { workspace: AdminWorkspaceDeta
       open
       title="Adicionar membro"
       eyebrow={`Workspace · ${workspace.name}`}
-      description="Informe o e-mail da pessoa e o papel que ela terá neste workspace."
       confirmLabel="Adicionar"
       pendingLabel="Adicionando…"
       pending={mutation.isPending}
@@ -134,17 +170,17 @@ function AddMemberDialog({ workspace, onClose }: { workspace: AdminWorkspaceDeta
           aria-invalid={touched && !emailValid ? true : undefined}
           data-adm-autofocus
           onChange={(event) => setEmail(event.target.value)}
-          onBlur={() => setTouched(true)}
+          onBlur={() => setTouched(email.trim() !== "")}
         />
-        <div className="adm-field-foot">
-          <span data-error={touched && !emailValid ? "true" : undefined}>
-            {touched && !emailValid ? "Informe um e-mail válido." : ""}
-          </span>
-        </div>
+        {touched && !emailValid ? (
+          <div className="adm-field-foot">
+            <span data-error="true">Informe um e-mail válido.</span>
+          </div>
+        ) : null}
       </div>
       <div className="adm-field">
-        <label htmlFor={roleId}>Papel</label>
-        <RoleSelect id={roleId} value={role} onChange={setRole} disabled={mutation.isPending} />
+        <label id={roleId}>Papel</label>
+        <RoleList labelId={roleId} value={role} onChange={setRole} disabled={mutation.isPending} />
       </div>
     </AdminConfirmDialog>
   );
@@ -198,8 +234,8 @@ function ChangeRoleDialog({
       onClose={onClose}
     >
       <div className="adm-field">
-        <label htmlFor={roleId}>Novo papel</label>
-        <RoleSelect id={roleId} value={role} onChange={setRole} disabled={mutation.isPending} />
+        <label id={roleId}>Novo papel</label>
+        <RoleList labelId={roleId} value={role} current={isAssignableRole(member.role) ? member.role : undefined} onChange={setRole} disabled={mutation.isPending} />
         {role !== "" && role === member.role ? (
           <div className="adm-field-foot">
             <span>Escolha um papel diferente do atual.</span>

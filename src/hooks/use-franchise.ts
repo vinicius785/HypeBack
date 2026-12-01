@@ -155,9 +155,16 @@ export function useCreateFranchiseUnit() {
  */
 export function useFranchiseChatConversations(enabled: boolean) {
   const workspaceId = useWorkspaceQueryKey();
+  const client = useQueryClient();
+  const { isFranchisor, franchisorName } = useFranchiseAccess();
+  const side = isFranchisor ? "franchisor" : "unit";
   return useQuery({
-    queryKey: withWorkspaceKey(["franchise", "chat", "conversations"], workspaceId),
-    queryFn: getFranchiseChatConversations,
+    queryKey: withWorkspaceKey(["franchise", "chat", "conversations", side], workspaceId),
+    // As unidades vêm do cache da lista de unidades (uma consulta só), não de uma nova a cada rodada.
+    queryFn: async () => {
+      const units = side === "franchisor" ? await client.ensureQueryData({ queryKey: withWorkspaceKey(["franchise-units"], workspaceId), queryFn: getFranchiseUnits }) : [];
+      return getFranchiseChatConversations({ side, units, franchisorName });
+    },
     enabled: enabled && !!workspaceId,
     refetchInterval: enabled ? 5000 : false,
   });
@@ -165,9 +172,11 @@ export function useFranchiseChatConversations(enabled: boolean) {
 
 export function useFranchiseChatMessages(conversationId: string | null) {
   const workspaceId = useWorkspaceQueryKey();
+  const { isFranchisor } = useFranchiseAccess();
+  const side = isFranchisor ? "franchisor" : "unit";
   return useQuery({
     queryKey: withWorkspaceKey(["franchise", "chat", "messages", conversationId], workspaceId),
-    queryFn: () => getFranchiseChatMessages(conversationId!),
+    queryFn: () => getFranchiseChatMessages(side, conversationId!),
     enabled: !!conversationId && !!workspaceId,
     refetchInterval: 4000,
   });
@@ -175,8 +184,9 @@ export function useFranchiseChatMessages(conversationId: string | null) {
 
 export function useSendFranchiseChatMessage(conversationId: string) {
   const client = useQueryClient();
+  const { isFranchisor } = useFranchiseAccess();
   return useMutation({
-    mutationFn: (body: string) => sendFranchiseChatMessage(conversationId, body),
+    mutationFn: (body: string) => sendFranchiseChatMessage(isFranchisor ? "franchisor" : "unit", conversationId, body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["franchise", "chat"] });
     },

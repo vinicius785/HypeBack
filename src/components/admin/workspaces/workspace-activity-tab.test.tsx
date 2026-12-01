@@ -75,11 +75,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("WorkspaceActivityTab · linha do tempo", () => {
-  it("usa a linha do tempo do kit (lista com nome) e o filtro fica numa barra com o atualizar só de ícone", async () => {
+  it("usa a linha do tempo do kit (lista com nome) e o filtro fica no cabeçalho do cartão, com o atualizar só de ícone", async () => {
     renderTab();
     await screen.findByText("Aporte de R$ 2.500,00 pago");
     expect(screen.getByRole("list", { name: "Atividade do workspace" })).toBeInTheDocument();
-    const bar = document.querySelector(".adm-filters") as HTMLElement;
+    const bar = screen.getByRole("heading", { name: "Atividade" }).closest("section") as HTMLElement;
     expect(within(bar).getByRole("group", { name: "O que mostrar na atividade" })).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Atualizar" })).toBeInTheDocument();
   });

@@ -88,6 +88,7 @@ const MAP: Record<string, keyof typeof icons> = {
   navpopup: "AppWindow",
   navmonitor: "Activity",
   navsec: "ShieldCheck",
+  navplan: "Layers",
 };
 
 /** Ícone no padrão do protótipo (`<svg class="ico sm rot">`). */

@@ -1,0 +1,65 @@
+/** Planos (Free, Basic, Pro) no Admin: o contrato de `/backoffice/admin/plans` da API. */
+export type AdminPlanAudience = "workspace" | "user";
+
+export interface AdminPlan {
+  id: number;
+  audience: AdminPlanAudience;
+  code: string;
+  name: string;
+  is_default: boolean;
+  active: boolean;
+  sort_order: number;
+  /** O que o plano faz com cada funcionalidade que o Admin configurou. */
+  rules: Array<{ feature_id: number; feature_key: string; enabled: boolean; limit_value: number | null }>;
+}
+
+export interface AdminPlanFeature {
+  id: number;
+  key: string;
+  name: string;
+  description: string | null;
+  audience: AdminPlanAudience;
+}
+
+/** O plano de um workspace (uuid) ou de um criador (id numérico). `source` `default` = sem concessão, vale o plano padrão (Free). */
+export interface AdminSubjectPlan {
+  enforced: boolean;
+  audience: AdminPlanAudience;
+  plan: { code: string; name: string } | null;
+  source: "default" | "manual";
+  ends_at: string | null;
+}
+
+export interface AdminPlanGrantBody {
+  subject_type: AdminPlanAudience;
+  subject_id: string;
+  plan_code: string;
+  /** ISO; sem data, a concessão não tem fim. */
+  ends_at?: string;
+  reason: string;
+}
+
+export interface AdminPlanRevokeBody {
+  subject_type: AdminPlanAudience;
+  subject_id: string;
+  reason: string;
+}
+
+export interface AdminPlanRuleBody {
+  enabled: boolean;
+  /** Limite por uso (ou por mês, conforme a funcionalidade); vazio = sem limite. */
+  limit_value?: number | null;
+  reason: string;
+}
+
+export interface AdminPlanAuditEntry {
+  id: number;
+  actor_user_id: number | null;
+  action: string;
+  subject_type: string | null;
+  subject_id: string | null;
+  reason: string | null;
+  before: unknown;
+  after: unknown;
+  created_at: string;
+}
