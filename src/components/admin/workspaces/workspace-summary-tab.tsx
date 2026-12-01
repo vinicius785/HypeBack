@@ -17,6 +17,8 @@ import { formatDateTime, formatInt, formatRelativeTime } from "@/lib/admin/forma
 import type { AdminFigure, AdminWorkspaceDetail } from "@/shared/admin-platform.types";
 
 import type { WorkspaceTabId } from "./workspace-constants";
+import { PlanCard } from "@/components/admin/plans/plan-card";
+
 import { addressLines, formatCnpj } from "./workspace-format";
 
 import "@/styles/admin-workspaces.css";
@@ -192,36 +194,14 @@ export function WorkspaceSummaryTab({ workspace, onOpenTab }: WorkspaceSummaryTa
 
   return (
     <>
-      <AdminSection title="Números">
-        <div className="adm-workspaces-money">
-          <AdminFigureCard variant="plain" showKind={false} label="Aportes recebidos" figure={money.funded} hint="todo o histórico" />
-          <AdminFigureCard variant="plain" showKind={false} label="Em custódia" figure={money.custody} />
-          <AdminFigureCard variant="plain" showKind={false} label="Comprometido" figure={money.committed} />
-        </div>
-        <dl className="adm-workspaces-counts">
-          <Count label="Membros" value={counts.members} />
-          <Count label="Campanhas" value={counts.campaigns} />
-          <Count label="Campanhas publicadas" value={counts.published_campaigns} />
-          <Count label="Criadores" value={counts.creators} />
-        </dl>
-        <div className="adm-workspaces-rows">
-          <AdminKeyValueList items={sessionRows} columns={2} />
-        </div>
-      </AdminSection>
-
       <div className="adm-workspaces-columns">
         <AdminSection title="Dados cadastrais">
           <AdminKeyValueList items={registration} />
         </AdminSection>
 
         <div className="adm-workspaces-stack">
-          {hasLifecycleStory ? (
-            <AdminSection title="Ciclo de vida">
-              <AdminKeyValueList items={lifecycleRows} />
-            </AdminSection>
-          ) : null}
-
-          {workspace.account_type === "agency" ? <AgencyVerification workspace={workspace} /> : null}
+          {/* Agência não tem plano: o plano é de marca (e de unidade de franquia). */}
+          {workspace.account_type !== "agency" ? <PlanCard type="workspace" id={workspace.id} name={workspace.name} canEdit={workspace.can.update} /> : null}
 
           <AdminSection title="Responsáveis">
             {noOwner ? (
@@ -247,8 +227,33 @@ export function WorkspaceSummaryTab({ workspace, onOpenTab }: WorkspaceSummaryTa
               </ul>
             )}
           </AdminSection>
+
+          {hasLifecycleStory ? (
+            <AdminSection title="Ciclo de vida">
+              <AdminKeyValueList items={lifecycleRows} />
+            </AdminSection>
+          ) : null}
+
+          {workspace.account_type === "agency" ? <AgencyVerification workspace={workspace} /> : null}
         </div>
       </div>
+
+      <AdminSection title="Números">
+        <div className="adm-workspaces-money">
+          <AdminFigureCard variant="plain" showKind={false} label="Aportes recebidos" figure={money.funded} hint="todo o histórico" />
+          <AdminFigureCard variant="plain" showKind={false} label="Em custódia" figure={money.custody} />
+          <AdminFigureCard variant="plain" showKind={false} label="Comprometido" figure={money.committed} />
+        </div>
+        <dl className="adm-workspaces-counts">
+          <Count label="Membros" value={counts.members} />
+          <Count label="Campanhas" value={counts.campaigns} />
+          <Count label="Campanhas publicadas" value={counts.published_campaigns} />
+          <Count label="Criadores" value={counts.creators} />
+        </dl>
+        <div className="adm-workspaces-rows">
+          <AdminKeyValueList items={sessionRows} columns={2} />
+        </div>
+      </AdminSection>
     </>
   );
 }

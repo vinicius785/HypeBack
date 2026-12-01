@@ -1,0 +1,192 @@
+import { useId, useState } from "react";
+
+import { AdminBadge, AdminConfirmDialog, AdminSection, adminErrorMessage, adminToast, type AdminConfirmValues } from "@/components/admin/platform";
+import { useAdminPlanFeatures, useAdminPlans, useAdminSubjectPlan, useGrantPlan, useRevokePlan } from "@/hooks/admin/use-admin-plans";
+import { formatDateTime } from "@/lib/admin/format";
+import type { AdminPlanAudience } from "@/shared/admin-plans.types";
+
+import "@/styles/admin-plans.css";
+
+interface PlanCardProps {
+  /** `workspace` (marca ou unidade) ou `user` (criador). */
+  type: AdminPlanAudience;
+  /** workspace: id público (uuid). user: id numérico. */
+  id: string;
+  /** Nome de quem tem o plano, para o título do diálogo. */
+  name: string;
+  /** Sem permissão de editar, o bloco só mostra o plano. */
+  canEdit?: boolean;
+}
+
+const WHO: Record<AdminPlanAudience, string> = { workspace: "Marca", user: "Criador" };
+
+/** Fim da concessão: o fim do dia escolhido, no fuso do navegador. */
+const endOfDayIso = (day: string) => new Date(`${day}T23:59:59`).toISOString();
+
+/**
+ * O plano de uma marca ou de um criador (Free, Basic ou Pro), com a troca feita pelo Admin: escolhe o plano, uma data de
+ * término opcional e o motivo (a API exige e guarda na auditoria). "Voltar ao Free" encerra a concessão.
+ */
+export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
+  const query = useAdminSubjectPlan(type, id);
+  const [open, setOpen] = useState(false);
+  const [revoking, setRevoking] = useState(false);
+  const data = query.data;
+  const manual = data?.source === "manual";
+
+  return (
+    <AdminSection title="Plano">
+      {query.isError ? (
+        <p role="alert">Não foi possível carregar o plano.</p>
+      ) : (
+        <div className="adm-plan">
+          <span>
+            <AdminBadge tone={manual ? "ok" : "muted"}>{query.isLoading ? "Carregando…" : (data?.plan?.name ?? "Sem plano")}</AdminBadge>
+            <small>
+              {query.isLoading
+                ? ""
+                : manual
+                  ? data?.ends_at
+                    ? `Concedido pelo Admin, até ${formatDateTime(data.ends_at)}.`
+                    : "Concedido pelo Admin, sem data de término."
+                  : "Plano padrão: ninguém concedeu outro."}
+            </small>
+          </span>
+          {canEdit && data ? (
+            <span className="adm-plan-actions">
+              <button type="button" className="btn adm-btn-sm" onClick={() => setOpen(true)}>
+                Alterar plano
+              </button>
+              {manual ? (
+                <button type="button" className="btn out adm-btn-sm" onClick={() => setRevoking(true)}>
+                  Voltar ao padrão
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+        </div>
+      )}
+      {open ? <ChangeDialog type={type} id={id} name={name} currentCode={data?.plan?.code} onClose={() => setOpen(false)} /> : null}
+      {revoking ? <RevokeDialog type={type} id={id} name={name} onClose={() => setRevoking(false)} /> : null}
+    </AdminSection>
+  );
+}
+
+const dayBR = (day: string) => day.split("-").reverse().join("/");
+const tomorrow = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+function ChangeDialog({ type, id, name, currentCode, onClose }: { type: AdminPlanAudience; id: string; name: string; currentCode?: string; onClose: () => void }) {
+  const plans = useAdminPlans(type);
+  const features = useAdminPlanFeatures(type);
+  const grant = useGrantPlan(type, id);
+  const [code, setCode] = useState<string | null>(null);
+  const [withEnd, setWithEnd] = useState(false);
+  const [until, setUntil] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const dateId = useId();
+  const selected = code ?? currentCode ?? null;
+  const selectedName = plans.data?.find((p) => p.code === selected)?.name;
+  const dateInvalid = withEnd && (until === "" || until < tomorrow());
+  const unchanged = selected === currentCode && !withEnd;
+  const featureName = (key: string) => features.data?.find((f) => f.key === key)?.name ?? key;
+
+  const confirm = async ({ reason }: AdminConfirmValues) => {
+    if (!selected) return;
+    setError(null);
+    try {
+      await grant.mutateAsync({ plan_code: selected, reason, ...(withEnd ? { ends_at: endOfDayIso(until) } : {}) });
+      adminToast.success("Plano alterado.");
+      onClose();
+    } catch (failure) {
+      setError(adminErrorMessage(failure, "Não foi possível alterar o plano."));
+    }
+  };
+
+  return (
+    <AdminConfirmDialog
+      open
+      tone="neutral"
+      eyebrow={`${WHO[type]} · ${name}`}
+      title="Alterar plano"
+      confirmLabel={selectedName && selected !== currentCode ? `Mudar para ${selectedName}` : "Alterar plano"}
+      pendingLabel="Alterando…"
+      pending={grant.isPending}
+      error={error}
+      confirmDisabled={!selected || dateInvalid || unchanged || plans.isLoading}
+      dirty={code !== null || withEnd}
+      onConfirm={confirm}
+      onClose={onClose}
+    >
+      <div className="adm-plan-list" role="radiogroup" aria-label="Plano">
+        {(plans.data ?? []).map((plan) => {
+          const included = plan.rules.filter((r) => r.enabled).map((r) => featureName(r.feature_key));
+          const on = selected === plan.code;
+          return (
+            <button key={plan.code} type="button" role="radio" aria-checked={on} className="adm-plan-row" data-on={on ? "true" : undefined} disabled={grant.isPending} onClick={() => setCode(plan.code)}>
+              <i aria-hidden="true" />
+              <span>
+                <b>
+                  {plan.name}
+                  {plan.code === currentCode ? <em>Atual</em> : null}
+                </b>
+                <small>{included.length > 0 ? included.join(" · ") : plan.is_default ? "Plano padrão" : "Sem funcionalidades configuradas"}</small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {withEnd ? (
+        <div className="adm-field">
+          <label htmlFor={dateId}>Termina em</label>
+          <input id={dateId} type="date" className="adm-input" min={tomorrow()} value={until} onChange={(e) => setUntil(e.target.value)} disabled={grant.isPending} aria-invalid={dateInvalid && until !== "" ? true : undefined} />
+          <div className="adm-field-foot">
+            <span data-error={dateInvalid && until !== "" ? "true" : undefined}>{dateInvalid && until !== "" ? "A data precisa ser de amanhã em diante." : until ? `Depois de ${dayBR(until)} volta ao plano padrão.` : ""}</span>
+            <button type="button" className="adm-textbtn" onClick={() => (setWithEnd(false), setUntil(""))}>
+              Sem data de término
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="adm-textbtn adm-plan-end" onClick={() => setWithEnd(true)} disabled={grant.isPending}>
+          Definir data de término
+        </button>
+      )}
+    </AdminConfirmDialog>
+  );
+}
+
+function RevokeDialog({ type, id, name, onClose }: { type: AdminPlanAudience; id: string; name: string; onClose: () => void }) {
+  const revoke = useRevokePlan(type, id);
+  const [error, setError] = useState<string | null>(null);
+
+  const confirm = async ({ reason }: AdminConfirmValues) => {
+    setError(null);
+    try {
+      await revoke.mutateAsync({ reason });
+      adminToast.success("Voltou ao plano padrão.");
+      onClose();
+    } catch (failure) {
+      setError(adminErrorMessage(failure, "Não foi possível encerrar a concessão."));
+    }
+  };
+
+  return (
+    <AdminConfirmDialog
+      open
+      tone="neutral"
+      eyebrow={`${WHO[type]} · ${name}`}
+      title="Voltar ao plano padrão"
+      description="Encerra a concessão do Admin: a conta volta ao plano padrão (Free)."
+      confirmLabel="Voltar ao padrão"
+      pendingLabel="Encerrando…"
+      pending={revoke.isPending}
+      error={error}
+      onConfirm={confirm}
+      onClose={onClose}
+    />
+  );
+}

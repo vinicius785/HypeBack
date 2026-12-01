@@ -47,9 +47,11 @@
 .pv .adm-workspaces-count dt { color: var(--adm-text-muted); font-size: 13px; font-weight: 500; }
 .pv .adm-workspaces-count dd { margin: 4px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .pv .adm-workspaces-count dd small { display: block; margin-top: 2px; color: var(--adm-text-muted); font-size: 12.5px; font-weight: 400; letter-spacing: 0; }
-.pv .adm-workspaces-rows { margin-top: 20px; padding-top: 20px; border-top: 1.5px solid var(--line); }
+.pv .adm-workspaces-rows { margin-top: 18px; }
 
-.pv .adm-workspaces-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.pv .adm-workspaces-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+/* as duas colunas terminam na mesma linha: o último cartão da direita cresce até onde acabam os dados cadastrais */
+.pv .adm-workspaces-stack > :last-child { flex: 1 1 auto; }
 .pv .adm-workspaces-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .pv .adm-workspaces-owners { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 
@@ -161,3 +163,8 @@
 .pv .adm-workspaces-seal { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .pv .adm-workspaces-seal > span { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .pv .adm-workspaces-seal small { color: var(--adm-text-muted); font-size: 12.5px; }
+
+/* financeiro: o saldo em destaque, a segunda fila com divisor e o período no próprio cartão */
+.pv .adm-workspaces-money-2 { margin-top: 22px; padding-top: 20px; border-top: 1.5px solid var(--line); }
+.pv .adm-workspaces-money-p { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pv .adm-workspaces-more { margin-top: 22px; padding-top: 18px; border-top: 1.5px solid var(--line); }

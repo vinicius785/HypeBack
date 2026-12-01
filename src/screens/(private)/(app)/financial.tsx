@@ -122,6 +122,28 @@ function FinancialPage() {
     );
   }
 
+  // Acesso direto pelo endereço: sem `financial_read` a API responde 403, então nem consulta.
+  if (!permissions.financial_read) {
+    return (
+      <div className="pv">
+        <div className="wrap" style={{ maxWidth: "none" }}>
+          <div className="head fade">
+            <div>
+              <h1>Financeiro</h1>
+            </div>
+          </div>
+          <div className="ov-empty big lvx-em" role="status">
+            <span>
+              <I n="wallet" />
+            </span>
+            <b>Sem acesso ao financeiro</b>
+            <small>Seu papel neste workspace não permite ver o financeiro. Fale com o proprietário ou um administrador.</small>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="pv">

@@ -37,6 +37,8 @@ export interface CampaignManagementParticipant {
   phase?: string;
   /** Criador externo (pré-cadastro via link público / link de premiação, sem conta no app) — etiqueta "Externo" (#17/#31). */
   is_external?: boolean;
+  /** Candidatura impulsionada (Boost do criador). */
+  boosted?: boolean;
   /** Negociação de "valor individual por criador" (quando presente). */
   price_negotiation?: {
     proposed_price_cents: number | null;
@@ -120,6 +122,7 @@ function normalizeParticipant(raw: Record<string, unknown>): CampaignManagementP
         : raw.is_external === "true"
           ? true
           : undefined,
+    boosted: raw.boosted === true || raw.boosted === "true" ? true : undefined,
     price_negotiation: normalizePriceNegotiation(raw.price_negotiation),
     status_history,
   };

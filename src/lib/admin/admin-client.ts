@@ -545,3 +545,15 @@ export async function adminDelete<T = void>(path: string, options: AdminRequestO
   const json = await request({ method: "DELETE", path, signal: options.signal });
   return (json === undefined ? undefined : asEnvelope(json).data) as T;
 }
+
+/** PUT com corpo JSON e `Idempotency-Key` (define uma regra inteira). Devolve o `data`. */
+export async function adminPut<T = void>(path: string, body: unknown, options: AdminWriteOptions): Promise<T> {
+  const json = await request({ method: "PUT", path, body: body ?? {}, idempotencyKey: options.idempotencyKey, signal: options.signal });
+  return (json === undefined ? undefined : asEnvelope(json).data) as T;
+}
+
+/** DELETE com corpo JSON (o motivo) e `Idempotency-Key`. Devolve o `data`. */
+export async function adminDeleteWithBody<T = void>(path: string, body: unknown, options: AdminWriteOptions): Promise<T> {
+  const json = await request({ method: "DELETE", path, body: body ?? {}, idempotencyKey: options.idempotencyKey, signal: options.signal });
+  return (json === undefined ? undefined : asEnvelope(json).data) as T;
+}

@@ -17,6 +17,7 @@ import { ADMIN_TIME_ZONE } from "@/lib/admin/format";
 
 import { AdminUserAuditEntry } from "./admin-user-audit-entry";
 
+import "@/styles/admin-activity.css";
 import "@/styles/admin-users.css";
 
 const EMPTY_TEXT_BY_VIEW: Record<AdminUserAuditView, { title: string; description: string }> = {
@@ -58,10 +59,10 @@ export function AdminUserActivityTab({ userId }: { userId: number }) {
   return (
     <AdminSection
       flush
+      className="adm-act-feed"
       title="Histórico"
       description="Ações administrativas registradas na auditoria, da mais recente para a mais antiga."
-    >
-      <div className="adm-users-activity">
+      actions={
         <AdminSegmentedControl
           ariaLabel="Visão do histórico"
           options={options}
@@ -71,7 +72,9 @@ export function AdminUserActivityTab({ userId }: { userId: number }) {
             setPage(1);
           }}
         />
-
+      }
+    >
+      <div className="adm-users-activity">
         {current.isLoading ? (
           <AdminListSkeleton variant="timeline" rows={4} ariaLabel="Carregando histórico…" />
         ) : showError ? (

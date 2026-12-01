@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   AdminEmptyState,
   AdminErrorState,
-  AdminFilterBar,
+  AdminSegmentedControl,
   AdminListSkeleton,
   AdminLoadMore,
   AdminRefreshButton,
@@ -20,6 +20,7 @@ import type { AdminActivityEvent, AdminWorkspaceDetail } from "@/shared/admin-pl
 import { findAuditEntry, WorkspaceAuditDiff } from "./workspace-audit-diff";
 import { timeOfDay } from "./workspace-format";
 
+import "@/styles/admin-activity.css";
 import "@/styles/admin-workspaces.css";
 
 const FILTER_OPTIONS = [
@@ -84,19 +85,22 @@ export function WorkspaceActivityTab({ workspace }: { workspace: AdminWorkspaceD
 
   return (
     <>
-      <AdminFilterBar
-        segment={{
-          options: FILTER_OPTIONS,
-          value: filter,
-          onChange: (value) => setFilter(value as "all" | "admin"),
-          ariaLabel: "O que mostrar na atividade",
-        }}
-        trailing={
-          <AdminRefreshButton iconOnly onClick={() => void feed.refetch()} loading={feed.isFetching && !feed.isFetchingNextPage} />
+      <AdminSection
+        className="adm-act-feed"
+        title="Atividade"
+        description="Ações do Admin e fatos que o sistema guarda, por dia."
+        actions={
+          <>
+            <AdminSegmentedControl
+              options={FILTER_OPTIONS}
+              value={filter}
+              onChange={(value) => setFilter(value as "all" | "admin")}
+              ariaLabel="O que mostrar na atividade"
+            />
+            <AdminRefreshButton iconOnly onClick={() => void feed.refetch()} loading={feed.isFetching && !feed.isFetchingNextPage} />
+          </>
         }
-      />
-
-      <AdminSection>
+      >
         {feed.isLoading ? (
           <AdminListSkeleton rows={4} variant="timeline" ariaLabel="Carregando a atividade…" />
         ) : feed.isError && !events?.length ? (

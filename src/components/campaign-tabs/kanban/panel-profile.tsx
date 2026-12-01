@@ -39,6 +39,7 @@ export function PanelProfile({ inf, influencerId, onProfile, onChat }: Props) {
           <div className="mgp-pn">
             <strong>{inf.name}</strong>
             {inf.isExternal ? <em className="ext">Externo</em> : null}
+            {inf.boosted ? <em className="ext">Impulsionada</em> : null}
           </div>
           <ul className="mgp-pc" aria-label="Destaques do perfil">
             <li className={hasRating ? "rt" : "rt none"}>

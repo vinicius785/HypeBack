@@ -119,8 +119,9 @@
 .pv .adm-trust-list .adm-trust-reason[data-effect="negative"] b { background: var(--adm-bad-bg); color: var(--adm-bad); }
 
 /* resumo do usuário: confiança e dados lado a lado em tela larga; cada cartão com a altura do seu conteúdo */
-.pv .adm-users-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.pv .adm-users-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: stretch; }
 @media (min-width: 1280px) { .pv .adm-users-summary { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+.pv .adm-users-summary > * { min-width: 0; }
 
 /* cabeçalho: e-mail e etiquetas na mesma linha, abaixo do nome */
 .pv .adm-users-id { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

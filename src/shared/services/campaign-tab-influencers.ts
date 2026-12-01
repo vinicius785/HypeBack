@@ -54,6 +54,7 @@ export interface InscriptionApiRow {
   engagement_percent?: number | null;
   updated_at?: string | null;
   is_external?: boolean | null;
+  boosted?: boolean | null;
 }
 
 export interface InscriptionsListResponse {
@@ -170,6 +171,7 @@ export function mapInscriptionApiRowToInfluencer(row: InscriptionApiRow): Influe
         : undefined,
     updated_at: row.updated_at ?? undefined,
     is_external: row.is_external ?? undefined,
+    ...(row.boosted === true ? { boosted: true } : {}),
     social_networks: sn
       ? [
           {
@@ -203,6 +205,7 @@ function mapRowToInfluencer(row: unknown): Influencer {
       ...base,
       ...(extractedNiche ? { niche: extractedNiche } : {}),
       ...(nicheName ? { nicheName } : {}),
+      ...((row as { boosted?: unknown }).boosted === true ? { boosted: true } : {}),
     };
   }
   return base;

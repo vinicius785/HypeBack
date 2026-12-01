@@ -12,6 +12,7 @@ import {
   AdminLoadMore,
   AdminPeriodSelect,
   AdminRefreshButton,
+  AdminSection,
   AdminTable,
   type AdminKeyValueItem,
   type AdminPeriodChange,
@@ -45,21 +46,6 @@ interface FigureSpec {
   key: keyof AdminFinancialFigures;
   label: string;
 }
-
-/**
- * Os oito indicadores em destaque, na ordem em que a pessoa pergunta: o que entrou, o que está guardado, o que
- * pode sair. Os que dependem do período dizem isso no próprio nome (sem o "no período" repetido embaixo de cada um).
- */
-const HIGHLIGHTS: readonly FigureSpec[] = [
-  { key: "funded_total", label: "Aportes recebidos (total)" },
-  { key: "funded_in_period", label: "Aportes recebidos no período" },
-  { key: "custody", label: "Em custódia" },
-  { key: "committed", label: "Comprometido" },
-  { key: "free_balance", label: "Saldo livre" },
-  { key: "released_in_period", label: "Liberado no período" },
-  { key: "available_to_withdraw", label: "Disponível para saque" },
-  { key: "pending_charges", label: "Cobranças pendentes" },
-];
 
 /** O restante dos números do contrato, agrupados, em "Ver detalhes": nada some, só sai da primeira vista. */
 const DETAIL_GROUPS: readonly { title: string; figures: readonly FigureSpec[] }[] = [
@@ -215,44 +201,64 @@ export function WorkspaceFinancialTab({ workspace }: { workspace: AdminWorkspace
     },
   ];
 
+  const card = (key: keyof AdminFinancialFigures, label: string) => (
+    <AdminFigureCard key={key} variant="plain" showKind={false} label={label} figure={figures?.[key]} loading={financial.isLoading} />
+  );
+
   return (
     <>
-      <div className="adm-workspaces-periodbar">
-        <AdminPeriodSelect
-          presets={PERIOD_PRESETS}
-          value={{ preset: detectPreset(period, today), from: period.from, to: period.to }}
-          onChange={changePeriod}
-          custom={{ max: today, maxDays: MAX_PERIOD_DAYS }}
-          summary={`Dias de São Paulo · ${formatDateRange(period)}`}
-        />
-        <AdminRefreshButton iconOnly onClick={refresh} loading={refreshing} />
-      </div>
-
       {financial.isError ? (
         <AdminErrorState boxed error={financial.error} onRetry={() => void financial.refetch()} retrying={financial.isRefetching} />
       ) : (
         <>
-          <AdminFigureGrid quiet>
-            {HIGHLIGHTS.map((spec) => (
-              <AdminFigureCard key={spec.key} label={spec.label} figure={figures?.[spec.key]} loading={financial.isLoading} />
-            ))}
-          </AdminFigureGrid>
-
-          <details className="adm-workspaces-more">
-            <summary className="adm-summary">Ver detalhes</summary>
-            <div className="adm-workspaces-more-body">
-              {DETAIL_GROUPS.map((group) => (
-                <section className="adm-workspaces-group" key={group.title} aria-label={group.title}>
-                  <h3>{group.title}</h3>
-                  <AdminFigureGrid quiet>
-                    {group.figures.map((spec) => (
-                      <AdminFigureCard key={spec.key} label={spec.label} figure={figures?.[spec.key]} loading={financial.isLoading} />
-                    ))}
-                  </AdminFigureGrid>
-                </section>
-              ))}
+          <AdminSection title="Saldo">
+            <div className="adm-workspaces-money">
+              {card("free_balance", "Saldo livre")}
+              {card("custody", "Em custódia")}
+              {card("committed", "Comprometido")}
             </div>
-          </details>
+            <div className="adm-workspaces-money adm-workspaces-money-2">
+              {card("available_to_withdraw", "Disponível para saque")}
+              {card("pending_charges", "Cobranças pendentes")}
+              {card("funded_total", "Aportes recebidos (total)")}
+            </div>
+          </AdminSection>
+
+          <AdminSection
+            title="No período"
+            description={`Dias de São Paulo · ${formatDateRange(period)}`}
+            actions={
+              <div className="adm-workspaces-periodbar">
+                <AdminPeriodSelect
+                  presets={PERIOD_PRESETS}
+                  value={{ preset: detectPreset(period, today), from: period.from, to: period.to }}
+                  onChange={changePeriod}
+                  custom={{ max: today, maxDays: MAX_PERIOD_DAYS }}
+                />
+                <AdminRefreshButton iconOnly onClick={refresh} loading={refreshing} />
+              </div>
+            }
+          >
+            <div className="adm-workspaces-money adm-workspaces-money-p">
+              {card("funded_in_period", "Aportes recebidos no período")}
+              {card("released_in_period", "Liberado no período")}
+            </div>
+            <details className="adm-workspaces-more">
+              <summary className="adm-summary">Ver detalhes</summary>
+              <div className="adm-workspaces-more-body">
+                {DETAIL_GROUPS.map((group) => (
+                  <section className="adm-workspaces-group" key={group.title} aria-label={group.title}>
+                    <h3>{group.title}</h3>
+                    <AdminFigureGrid quiet>
+                      {group.figures.map((spec) => (
+                        <AdminFigureCard key={spec.key} label={spec.label} figure={figures?.[spec.key]} loading={financial.isLoading} />
+                      ))}
+                    </AdminFigureGrid>
+                  </section>
+                ))}
+              </div>
+            </details>
+          </AdminSection>
         </>
       )}
 

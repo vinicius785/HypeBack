@@ -21,6 +21,8 @@ export interface ExtendedInfluencer extends Omit<Influencer, "id" | "user_id"> {
   user_id?: string | number;
   /** Criador externo (pré-cadastro via link público / link de premiação) — badge "Externo" (#17/#31). */
   isExternal?: boolean;
+  /** Candidatura impulsionada pelo criador (selo "Impulsionada"). */
+  boosted?: boolean;
   socialNetwork?: string;
   social_networks?: Array<{
     id: number | string;
@@ -208,6 +210,7 @@ export function participantToExtended(p: CampaignManagementParticipant): Extende
     nicheName: p.nicheName,
     status: (p.status || "applications") as Influencer["status"],
     isExternal: p.is_external === true,
+    boosted: p.boosted === true,
     price_negotiation: p.price_negotiation ?? null,
     social_networks: p.social_networks,
     socialNetwork: primaryNetwork,

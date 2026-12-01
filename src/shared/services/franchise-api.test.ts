@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const http = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
 vi.mock("@/lib/http-client", () => http);
 
-import { apiCreateFranchiseUnit, apiGetFranchiseFinancial, apiGetFranchiseLink, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
+import { apiCreateFranchiseUnit, apiGetFranchiseChatConversations, apiGetFranchiseChatMessages, apiGetFranchiseFinancial, apiGetFranchiseLink, apiSendFranchiseChatMessage, apiListFranchiseCampaigns, apiListFranchiseUnits, apiRemoveFranchiseUnit } from "./franchise-api";
 
 beforeEach(() => {
   http.apiGet.mockReset();
@@ -97,5 +97,39 @@ describe("franquias: leitura da marca-mãe sobre uma unidade (PR 2)", () => {
     const f = await apiGetFranchiseFinancial("u1");
     expect(f).toMatchObject({ balance_cents: 10_000, committed_cents: 2_000, spent_cents: 7_000 });
     expect(f.entries.map((e) => [e.label, e.kind])).toEqual([["Recarga", "Entrada"], ["Verão", "Saída"]]);
+  });
+});
+
+describe("franquias: chat entre a marca-mãe e a unidade (PR 5)", () => {
+  const msg = (id: string, mine: boolean, side: "franchisor" | "unit" = "unit") => ({ id, body: `m${id}`, created_at: "2026-11-30T10:00:00Z", sender: { name: "Ana", side, mine } });
+
+  it("marca-mãe: uma conversa por unidade, com não lidas e a última mensagem", async () => {
+    http.apiGet.mockImplementation(async (path: string) => (path.includes("/unread") ? { unread: 2 } : [msg("9", false)]));
+    const list = await apiGetFranchiseChatConversations({ side: "franchisor", units: [{ id: "u1", name: "Centro", city: "Recife", state: "PE" }] });
+    expect(http.apiGet).toHaveBeenCalledWith("/franchise/units/u1/chat/unread");
+    expect(list).toEqual([{ id: "u1", title: "Centro", subtitle: "Recife/PE", unread: 2, last_message: { body: "m9", created_at: "2026-11-30T10:00:00Z", mine: false } }]);
+  });
+
+  it("unidade: uma conversa só, com a rede, nas rotas da própria unidade; sem permissão a conversa fica sem dados em vez de quebrar", async () => {
+    http.apiGet.mockRejectedValue(new Error("403"));
+    const list = await apiGetFranchiseChatConversations({ side: "unit", units: [], franchisorName: "Rede Mãe" });
+    expect(list).toEqual([{ id: "rede", title: "Rede Mãe", subtitle: "Marca-mãe", unread: 0, last_message: null }]);
+  });
+
+  it("mensagens: converte o formato e marca como lidas as dos outros uma vez só", async () => {
+    http.apiGet.mockResolvedValue([msg("1", true), msg("2", false, "franchisor")]);
+    http.apiPost.mockResolvedValue({ read: true });
+    const list = await apiGetFranchiseChatMessages("unit", "rede");
+    expect(list.map((m) => [m.id, m.from, m.sender_name])).toEqual([["1", "unit", "Ana"], ["2", "franchisor", "Ana"]]);
+    await apiGetFranchiseChatMessages("unit", "rede");
+    expect(http.apiPost).toHaveBeenCalledTimes(1);
+    expect(http.apiPost).toHaveBeenCalledWith("/franchise/chat/read", {});
+  });
+
+  it("enviar: texto aparado e client_id para não duplicar no reenvio", async () => {
+    http.apiPost.mockResolvedValue(msg("5", true));
+    const sent = await apiSendFranchiseChatMessage("franchisor", "u1", "  Oi  ");
+    expect(http.apiPost).toHaveBeenCalledWith("/franchise/units/u1/chat", { body: "Oi", client_id: expect.any(String) });
+    expect(sent.id).toBe("5");
   });
 });

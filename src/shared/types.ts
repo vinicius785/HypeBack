@@ -616,6 +616,8 @@ export interface Influencer {
   } | null;
   updated_at?: string;
   is_external?: boolean;
+  /** Candidatura impulsionada (Boost do criador): a API já manda estas antes das demais, não reordenar no front. */
+  boosted?: boolean;
   // Perfis de rede social que se inscreveram na campanha (vem direto da API)
   social_networks?: Array<{
     id: number | string;

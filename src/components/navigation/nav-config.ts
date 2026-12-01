@@ -138,6 +138,7 @@ export const PLATFORM_NAV: readonly NavSection[] = [
     id: "administracao",
     label: "Administração",
     items: [
+      { id: "plans", label: "Planos", icon: "navplan", href: "/admin/plans", platformAdminOnly: true },
       { id: "security", label: "Segurança", icon: "navsec", href: "/admin/security", platformAdminOnly: true, badge: "securityAlerts" },
     ],
   },

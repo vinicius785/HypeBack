@@ -8,7 +8,7 @@ import { apiDelete, apiGet, apiPost } from "@/lib/http-client";
 
 import type { BalanceMovement, CampaignConsumptionResponse, MovementsResponse } from "./balance-movements";
 import type { CampaignListItem } from "./campaign";
-import type { FranchiseCampaign, FranchiseCreateUnitInput, FranchiseFinancial, FranchiseLink, FranchiseUnit } from "./franchise";
+import type { FranchiseCampaign, FranchiseChatConversation, FranchiseChatMessage, FranchiseCreateUnitInput, FranchiseFinancial, FranchiseLink, FranchiseUnit } from "./franchise";
 
 /** A resposta de `GET /backoffice/franchise/link` (já sem o envelope `data`). */
 interface ApiLink {
@@ -134,4 +134,76 @@ export async function apiGetFranchiseFinancial(unitId: string): Promise<Franchis
       at: m.occurred_at,
     })),
   };
+}
+
+// ---- PR 5: chat entre a marca-mãe e a unidade (uma conversa por unidade; só dono e admin, nos dois lados) ----
+
+export type FranchiseChatSide = "franchisor" | "unit";
+
+/** Rotas do chat: a unidade usa as próprias; a marca-mãe, as mesmas abaixo de `units/:unitId`. */
+const chatPath = (side: FranchiseChatSide, conversationId: string, rest = "") =>
+  side === "franchisor" ? `/franchise/units/${encodeURIComponent(conversationId)}/chat${rest}` : `/franchise/chat${rest}`;
+
+interface ApiChatMessage {
+  id: string;
+  body: string;
+  created_at: string;
+  sender: { name: string; side: FranchiseChatSide; mine: boolean };
+}
+
+const toChatMessage = (m: ApiChatMessage): FranchiseChatMessage => ({ id: m.id, from: m.sender.side, sender_name: m.sender.name, body: m.body, created_at: m.created_at });
+
+/** Sem a permissão `franchise_chat` (403) ou sem unidade na rede (404) a conversa some, em vez de derrubar a lista. */
+const safe = async <T>(run: () => Promise<T>, fallback: T): Promise<T> => {
+  try {
+    return await run();
+  } catch {
+    return fallback;
+  }
+};
+
+export interface FranchiseChatContext {
+  side: FranchiseChatSide;
+  /** Marca-mãe: as unidades da rede (uma conversa cada). */
+  units: FranchiseUnit[];
+  /** Unidade: o nome da rede, que dá nome à conversa. */
+  franchisorName?: string;
+}
+
+/** Uma conversa por unidade (marca-mãe) ou uma só com a rede (unidade), cada uma com as não lidas e a última mensagem. */
+export async function apiGetFranchiseChatConversations(ctx: FranchiseChatContext): Promise<FranchiseChatConversation[]> {
+  const rows =
+    ctx.side === "franchisor"
+      ? ctx.units.map((u) => ({ id: u.id, title: u.name, subtitle: `${u.city}/${u.state}` }))
+      : [{ id: "rede", title: ctx.franchisorName ?? "Marca-mãe", subtitle: "Marca-mãe" }];
+  return Promise.all(
+    rows.map(async (row) => {
+      const [unread, last] = await Promise.all([
+        safe(() => apiGet<{ unread: number }>(chatPath(ctx.side, row.id, "/unread")), { unread: 0 }),
+        safe(() => apiGet<ApiChatMessage[]>(chatPath(ctx.side, row.id, "?limit=1")), [] as ApiChatMessage[]),
+      ]);
+      const m = last[last.length - 1];
+      return { ...row, unread: unread.unread, last_message: m ? { body: m.body, created_at: m.created_at, mine: m.sender.mine } : null };
+    }),
+  );
+}
+
+/** A última mensagem dos outros que já foi marcada como lida, por conversa: evita repetir o "lido" a cada consulta. */
+const markedRead = new Map<string, string>();
+
+/** As últimas 100 mensagens (mais antiga primeiro). Abrir a conversa marca como lidas as dos outros. */
+export async function apiGetFranchiseChatMessages(side: FranchiseChatSide, conversationId: string): Promise<FranchiseChatMessage[]> {
+  const list = await apiGet<ApiChatMessage[]>(chatPath(side, conversationId, "?limit=100"));
+  const last = list[list.length - 1];
+  const key = `${side}:${conversationId}`;
+  if (last && !last.sender.mine && markedRead.get(key) !== last.id) {
+    markedRead.set(key, last.id);
+    void apiPost(chatPath(side, conversationId, "/read"), {}).catch(() => markedRead.delete(key));
+  }
+  return list.map(toChatMessage);
+}
+
+export async function apiSendFranchiseChatMessage(side: FranchiseChatSide, conversationId: string, body: string): Promise<FranchiseChatMessage> {
+  const sent = await apiPost<ApiChatMessage>(chatPath(side, conversationId), { body: body.trim(), client_id: crypto.randomUUID() });
+  return toChatMessage(sent);
 }

@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", async () => (await import("./test-support")).routerModuleMock());
+// O bloco de plano tem os testes dele (`plans/plan-card.test.tsx`).
+vi.mock("@/components/admin/plans/plan-card", () => ({ PlanCard: () => <div data-testid="plan-card" /> }));
 const patch = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/admin/admin-client", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/admin/admin-client")>()), adminPatchPlain: patch }));
 
@@ -214,5 +216,20 @@ describe("WorkspaceSummaryTab · agência", () => {
   it("workspace de marca não tem selo", () => {
     renderSummary();
     expect(screen.queryByRole("heading", { name: "Selo de verificação" })).not.toBeInTheDocument();
+  });
+});
+
+describe("WorkspaceSummaryTab · plano", () => {
+  it("marca mostra o bloco de plano; agência não tem plano", () => {
+    const wrap = (workspace: ReturnType<typeof makeDetail>) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkspaceSummaryTab workspace={workspace} onOpenTab={vi.fn()} />
+      </QueryClientProvider>
+    );
+    const { unmount } = render(wrap(makeDetail()));
+    expect(screen.getByTestId("plan-card")).toBeInTheDocument();
+    unmount();
+    render(wrap({ ...makeDetail(), account_type: "agency" as const }));
+    expect(screen.queryByTestId("plan-card")).not.toBeInTheDocument();
   });
 });
