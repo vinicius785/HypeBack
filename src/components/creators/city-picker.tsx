@@ -7,7 +7,7 @@ import { searchCities, searchPlaces, type CityPlace } from "@/lib/city-search";
  * Campo de busca de cidade com sugestões; escolher uma devolve o ponto central e o raio sugerido.
  * Com `mode="place"` busca endereço (rua, bairro, CEP, ponto de referência) em vez de cidade.
  */
-export function CityPicker({ onPick, mode = "city" }: { onPick: (city: CityPlace) => void; mode?: "city" | "place" }) {
+export function CityPicker({ onPick, mode = "city", placeholder }: { onPick: (city: CityPlace) => void; mode?: "city" | "place"; placeholder?: string }) {
   const search = mode === "place" ? searchPlaces : searchCities;
   const noun = mode === "place" ? "endereços" : "cidades";
   const [text, setText] = useState("");
@@ -50,7 +50,7 @@ export function CityPicker({ onPick, mode = "city" }: { onPick: (city: CityPlace
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={mode === "place" ? "Buscar cidade, bairro, rua ou CEP (ex.: Vila Mariana, São Paulo)" : "Buscar cidade (ex.: Ribeirão Preto)"}
+          placeholder={placeholder ?? (mode === "place" ? "Buscar cidade, bairro, rua ou CEP (ex.: Vila Mariana, São Paulo)" : "Buscar cidade (ex.: Ribeirão Preto)")}
           autoComplete="off"
           aria-controls={listId}
         />

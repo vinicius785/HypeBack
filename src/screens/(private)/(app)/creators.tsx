@@ -194,6 +194,8 @@ function parseOrder(order: string): {
 // ---------------------------------------------------------------------------
 
 const RADIUS_OPTIONS = [2, 5, 10, 25, 50, 100, 200];
+/** No mapa o raio é um seletor curto; o valor atual entra na lista se não for um destes. */
+const MAP_RADIUS_OPTIONS = [2, 10, 50, 200];
 
 const DEFAULT_RADIUS_KM = 50;
 
@@ -789,6 +791,13 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
     setView((v) => (v === "map" ? "grid" : v));
   }
 
+  /** Limpa o lugar da busca estando no mapa: continua no mapa, que volta ao convite para escolher outro lugar. */
+  function clearMapPlace() {
+    setNearMeLocation(null);
+    setMapSelectedId(null);
+    setRadiusKm(DEFAULT_RADIUS_KM);
+  }
+
   /** Remove todos os critérios (mantém a ordenação escolhida e a visualização, exceto o mapa). */
   function clearCriteria() {
     setFilters((prev) => ({ ...EMPTY_FILTERS, sort: prev.sort }));
@@ -895,7 +904,7 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
                   onRemove: () => setFilter(k, EMPTY_FILTERS[k]),
                 };
               }),
-              ...(nearOn
+              ...(nearOn && view !== "map"
                 ? [
                     {
                       id: "near",
@@ -910,7 +919,7 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
         </PageControls>
 
         <div id="crres" className="fade">
-          {!isLoading && contextLine && (
+          {!isLoading && contextLine && view !== "map" && (
             <p className="cx-res" aria-live="polite">
               {contextLine}
             </p>
@@ -918,11 +927,19 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
 
           {view === "map" ? (
             <div className="crmap cx-map">
-              <div className="cx-maptools">
-                <CityPicker mode="place" onPick={pickMapCity} />
-                <button type="button" className="cx-maploc" disabled={mapLocating} onClick={enableNearFromMap}>
+              <div className={`cx-maptools${nearMeLocation ? " has-place" : ""}`}>
+                <CityPicker
+                  mode="place"
+                  onPick={pickMapCity}
+                  placeholder={nearMeLocation ? `${nearMeLocation.label ?? "Sua localização"} · ${radiusKm} km` : undefined}
+                />
+                {nearMeLocation && (
+                  <button type="button" className="cx-mapclr" onClick={clearMapPlace} aria-label="Remover localização" title="Remover localização">
+                    <I n="x" cls="sm" />
+                  </button>
+                )}
+                <button type="button" className="cx-maploc" disabled={mapLocating} onClick={enableNearFromMap} aria-label="Usar minha localização" title={mapLocating ? "Localizando…" : "Usar minha localização"}>
                   <I n="locate" cls="sm" />
-                  {mapLocating ? "Localizando…" : "Minha localização"}
                 </button>
               </div>
               {mapGeoError && (
@@ -947,7 +964,7 @@ function CatalogTab({ tabs, onTotal }: { tabs: React.ReactNode; onTotal: (n: num
                         items={mapItems}
                         selectedId={mapSelectedGroup ? mapSelectedGroup.user.id : null}
                         onSelect={setMapSelectedId}
-                        radiusOptions={RADIUS_OPTIONS}
+                        radiusOptions={[...new Set([...MAP_RADIUS_OPTIONS, radiusKm])].sort((a, b) => a - b)}
                         onRadiusChange={setRadiusKm}
                         onMoveCenter={moveMapCenter}
                         loading={isLoading || isFetchingNextPage || hasNextPage}

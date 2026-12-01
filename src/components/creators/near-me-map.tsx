@@ -98,22 +98,29 @@ function resolvePhoto(item: CatalogItem): string | undefined {
   return getUploadUrl(item.user.photo ?? item.social_network.photo ?? undefined);
 }
 
-function avatarIcon(item: CatalogItem, size: number, selected = false): L.DivIcon {
+/** Largura e altura (px) do mini cartão do criador no mapa. */
+const CARD_W = 116;
+const CARD_H = 40;
+
+/** Primeiro nome: o cartão é pequeno e o nome completo está no resumo ao tocar. */
+function firstName(name: string | undefined): string {
+  return (name ?? "").trim().split(/\s+/)[0] || "Criador";
+}
+
+/** Mini cartão: foto redonda à esquerda e o primeiro nome; a ponta de baixo aponta para o lugar aproximado. */
+function avatarIcon(item: CatalogItem, selected = false): L.DivIcon {
   const photo = resolvePhoto(item);
   const initial = (item.user.name || "?").trim().charAt(0).toUpperCase();
-  // As iniciais ficam como base; a foto cobre via overlay `background-image`.
-  // Se a foto der 404 (arquivo ausente no backend), o overlay fica transparente
-  // e as iniciais aparecem — sem ícone de imagem quebrada e sem JS inline.
+  // As iniciais ficam como base; a foto cobre via `background-image`. Foto com 404: as iniciais aparecem, sem ícone quebrado.
   const photoLayer = photo
-    ? `<span class="near-me-avatar__photo" style="background-image:url('${escapeHtml(photo)}')"></span>`
+    ? `<span class="nm-card__photo" style="background-image:url('${escapeHtml(photo)}')"></span>`
     : "";
   return L.divIcon({
-    className: `near-me-avatar${selected ? " is-selected" : ""}`,
-    // `--sz` é o diâmetro da foto; anel, bico e iniciais escalam a partir dele (index.css).
-    html: `<span class="near-me-avatar__box" style="--sz:${size}px"><span class="near-me-avatar__ring"><span class="near-me-avatar__initials">${escapeHtml(initial)}</span>${photoLayer}</span><span class="near-me-avatar__nub"></span></span>`,
-    iconSize: [size, size + 8],
-    iconAnchor: [size / 2, size + 6], // ponta inferior aponta para a localização
-    popupAnchor: [0, -(size + 4)],
+    className: `nm-card${selected ? " is-selected" : ""}`,
+    html: `<span class="nm-card__box"><span class="nm-card__av"><span class="nm-card__ini">${escapeHtml(initial)}</span>${photoLayer}</span><b>${escapeHtml(firstName(item.user.name))}</b></span><span class="nm-card__nub"></span>`,
+    iconSize: [CARD_W, CARD_H + 7],
+    iconAnchor: [CARD_W / 2, CARD_H + 7], // ponta inferior aponta para a localização
+    popupAnchor: [0, -(CARD_H + 7)],
   });
 }
 
@@ -187,7 +194,7 @@ function CreatorMarkers({
         const pt = project(item);
         return { id: item.social_network.id, x: pt.x, y: pt.y };
       }),
-      size + 1, // anéis encostando (sem vão): empilha mais fotos na mesma área
+      CARD_W - 12, // cartões lado a lado quase encostando; ao empilhar, o próximo vai para o lugar livre mais próximo
     );
     return {
       clusters: clusters.map((c) => ({ ...c, icon: clusterIcon(c.lead, c.members.length, size + 6) })),
@@ -197,7 +204,7 @@ function CreatorMarkers({
           item,
           selected,
           position: map.unproject([spread[i].x, spread[i].y], zoom),
-          icon: avatarIcon(item, selected ? size + 6 : size, selected),
+          icon: avatarIcon(item, selected),
         };
       }),
     };
@@ -347,7 +354,6 @@ export function NearMeMap({
   const [recenter, setRecenter] = useState(0);
 
   const center: [number, number] = [origin.lat, origin.lng];
-  const cityName = origin.label?.split(",")[0];
 
   return (
     <div className="near-me-map relative overflow-hidden">
@@ -401,13 +407,8 @@ export function NearMeMap({
 
       {loading && <div className="nm-loading" role="status" aria-label="Atualizando resultados" />}
 
-      {/* Onde e quão longe: a região e o raio ficam sempre à vista */}
+      {/* Só o raio fica sobre o mapa: a localização já está na busca e no filtro ativo */}
       <div className="nm-top">
-        <div className="nm-where" title={origin.label ?? "Sua localização"}>
-          <I n="locate" cls="sm" />
-          <b>{cityName ?? origin.label ?? "Perto de você"}</b>
-          {loading && <em>Atualizando…</em>}
-        </div>
         <div className="nm-rad" role="group" aria-label="Raio de busca">
           {radiusOptions.map((v) => (
             <button key={v} type="button" aria-pressed={origin.radiusKm === v} className={origin.radiusKm === v ? "on" : ""} onClick={() => onRadiusChange(v)}>
@@ -423,12 +424,6 @@ export function NearMeMap({
           Buscar nesta área
         </button>
       )}
-
-      <div className="nm-legend" aria-hidden="true">
-        <span>
-          <i className="nm-lg-halo" /> Área aproximada (~1 km)
-        </span>
-      </div>
 
       {detail}
     </div>
