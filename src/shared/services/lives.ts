@@ -11,6 +11,8 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/http-client";
 import { getApiUrl, getAuthToken, getWorkspaceId } from "@/lib/utils/api";
 import type {
+  LiveChatAttachment,
+  LivePollDto,
   BroadcasterCredentials,
   CreateLivePayload,
   Live,
@@ -202,4 +204,58 @@ export async function uploadLiveThumbnail(file: File): Promise<{ url: string }> 
 
   const json = await res.json();
   return (json.data ?? json) as { url: string };
+}
+
+
+// ---------------------------------------------------------------------------
+// Chat da live: arquivo anexado e enquetes (contrato: docs/chat-live-enquetes-arquivos-api.md da API)
+// ---------------------------------------------------------------------------
+
+/** Sobe a foto ou o PDF do comentário (campo `file`, até 10 MB); a `url` volta para o `comment` do socket. */
+export async function uploadLiveChatFile(liveId: string, file: File): Promise<LiveChatAttachment> {
+  const workspaceId = getWorkspaceId();
+  if (!workspaceId) throw new Error("Workspace ID é obrigatório");
+
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await fetch(getApiUrl(`${BASE}/${encodeURIComponent(liveId)}/chat/uploads`), {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Client-Type": "backoffice",
+      Authorization: `Bearer ${getAuthToken() ?? ""}`,
+      "Workspace-Id": workspaceId,
+    },
+    body: formData,
+  });
+  if (!res.ok) {
+    let message = "Não foi possível enviar o arquivo.";
+    try {
+      const body = await res.json();
+      if (typeof body?.message === "string") message = body.message;
+    } catch {
+      /* ignore */
+    }
+    throw Object.assign(new Error(message), { status: res.status });
+  }
+  const json = await res.json();
+  return (json.data ?? json) as LiveChatAttachment;
+}
+
+export interface CreateLivePollPayload {
+  question: string;
+  options: string[];
+  duration_seconds?: number;
+}
+
+export async function listLivePolls(liveId: string): Promise<LivePollDto[]> {
+  return apiGet<LivePollDto[]>(`${BASE}/${encodeURIComponent(liveId)}/polls`);
+}
+
+export async function createLivePoll(liveId: string, payload: CreateLivePollPayload): Promise<LivePollDto> {
+  return apiPost<LivePollDto>(`${BASE}/${encodeURIComponent(liveId)}/polls`, payload);
+}
+
+export async function closeLivePoll(liveId: string, pollId: string): Promise<LivePollDto> {
+  return apiPost<LivePollDto>(`${BASE}/${encodeURIComponent(liveId)}/polls/${encodeURIComponent(pollId)}/close`);
 }

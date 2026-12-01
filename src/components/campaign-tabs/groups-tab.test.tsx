@@ -117,16 +117,23 @@ describe("grupos da campanha", () => {
     expect(within(result).getByText("Conta suspensa")).toBeInTheDocument();
   });
 
-  it("criar grupo usa as opções escolhidas e oferece adicionar participantes", async () => {
+  it("com grupo já criado não oferece criar outro lá embaixo (criar é pela barra da Comunidade)", async () => {
+    renderTab();
+    await screen.findByText("de 2 participantes no grupo");
+    expect(screen.queryByRole("button", { name: "Criar e vincular" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Criar novo grupo")).not.toBeInTheDocument();
+  });
+
+  it("campanha sem grupo: criar usa as opções escolhidas e oferece adicionar participantes", async () => {
+    const created = { ...group, id: "g2", name: "Novo", auto_join_on_approval: false };
+    vi.mocked(service.listCampaignGroups).mockResolvedValueOnce([]).mockResolvedValue([created]);
     vi.mocked(service.createCampaignGroup).mockResolvedValue({ ...group, id: "g2", name: "Novo", auto_join_on_approval: false });
     const user = userEvent.setup();
     renderTab();
-    await screen.findByText("de 2 participantes no grupo");
-    await user.type(screen.getByLabelText("Nome"), "Novo");
+    await user.type(await screen.findByLabelText("Nome"), "Novo");
     await user.type(screen.getByLabelText("Descrição"), "Outro grupo");
-    const forms = document.querySelector(".gnew.more") as HTMLElement;
-    await user.click(within(forms).getByRole("radio", { name: /Só manual/ }));
-    await user.click(within(forms).getByRole("button", { name: "Criar e vincular" }));
+    await user.click(screen.getByRole("radio", { name: /Só manual/ }));
+    await user.click(screen.getByRole("button", { name: "Criar e vincular" }));
 
     await waitFor(() =>
       expect(service.createCampaignGroup).toHaveBeenCalledWith("7", { name: "Novo", description: "Outro grupo", auto_join_on_approval: false, auto_join_on_application: false, remove_on_campaign_exit: false }),

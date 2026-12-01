@@ -11,6 +11,7 @@ import { LiveForm, type LiveFormSubmit } from "@/components/lives/live-form";
 import { LiveStudio } from "@/components/lives/live-studio";
 import { LiveMetrics } from "@/components/lives/live-metrics";
 import { LiveChat } from "@/components/lives/live-chat";
+import { LiveDetails, LivePoster, LiveReadyBar, LiveSummaryBar, LiveMoreMenu, StudioRail, useClock, useCountdown, type ChecklistItem, type StudioPanel } from "@/components/lives/live-control";
 import {
   useCancelLive,
   useEndLive,
@@ -22,8 +23,12 @@ import {
 } from "@/hooks/use-lives";
 import { useLiveSocket } from "@/hooks/use-live-socket";
 import {
+  closeLivePoll,
   createLiveIngress,
+  createLivePoll,
   getLiveIngress,
+  listLivePolls,
+  uploadLiveChatFile,
   uploadLiveThumbnail,
   type LiveIngressCredentials,
 } from "@/shared/services/lives";
@@ -31,7 +36,8 @@ import { useWorkspacePermissions } from "@/contexts/workspace-context";
 import { getUploadUrl } from "@/lib/utils/api";
 
 import "@/styles/prototype-lives-studio.css";
-import type { BroadcasterCredentials, LiveComment } from "@/shared/types";
+import type { BroadcasterCredentials, LiveComment, LivePollDto } from "@/shared/types";
+import { toLivePoll, type NewPoll } from "@/components/lives/live-chat-extras";
 
 export const Route = createFileRoute("/(private)/(app)/lives/$liveId")({
   component: RouteComponent,
@@ -69,10 +75,13 @@ function RouteComponent() {
     null,
   );
   const [comments, setComments] = useState<LiveComment[]>([]);
+  const [pollDtos, setPollDtos] = useState<LivePollDto[]>([]);
+  const [pollNow, setPollNow] = useState(() => Date.now());
   const [views, setViews] = useState(0);
   const [likes, setLikes] = useState(0);
   const [peak, setPeak] = useState(0);
   const [showEdit, setShowEdit] = useState(false);
+  const [panel, setPanel] = useState<StudioPanel | null>(null);
   const [confirm, setConfirm] = useState<
     "end" | "cancel" | "remove" | null
   >(null);
@@ -84,6 +93,56 @@ function RouteComponent() {
 
   const isLive = live?.status === "live";
   const isUpcoming = live?.status === "upcoming";
+  const countdown = useCountdown(live?.scheduled_at, isUpcoming);
+  const clock = useClock(live?.scheduled_at, isUpcoming);
+
+  // Enquetes: lista inicial ao entrar numa live no ar; depois os frames `poll` / `poll_closed` atualizam.
+  const upsertPoll = (poll: LivePollDto) =>
+    setPollDtos((list) => (list.some((p) => p.id === poll.id) ? list.map((p) => (p.id === poll.id ? poll : p)) : [poll, ...list]));
+  useEffect(() => {
+    if (!isLive || !canBroadcast) {
+      setPollDtos([]);
+      return;
+    }
+    let active = true;
+    listLivePolls(liveId)
+      .then((list) => active && setPollDtos(list))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isLive, canBroadcast, liveId]);
+  // O "restam N min" das enquetes abertas anda sem precisar de frame.
+  useEffect(() => {
+    if (!pollDtos.some((p) => p.status === "open" && p.ends_at)) return;
+    const timer = window.setInterval(() => setPollNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [pollDtos]);
+
+  const handleCreatePoll = async (poll: NewPoll) => {
+    try {
+      upsertPoll(
+        await createLivePoll(liveId, {
+          question: poll.question,
+          options: poll.options,
+          ...(poll.durationSeconds ? { duration_seconds: poll.durationSeconds } : {}),
+        }),
+      );
+      toast.success("Enquete aberta.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      toast.error(
+        message.includes("LIVE_POLL_ALREADY_OPEN") ? "Já existe uma enquete aberta. Encerre-a antes de abrir outra." : message || "Não foi possível abrir a enquete.",
+      );
+    }
+  };
+  const handleClosePoll = async (pollId: string) => {
+    try {
+      upsertPoll(await closeLivePoll(liveId, pollId));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível encerrar a enquete.");
+    }
+  };
 
   const handleGenerateIngress = async () => {
     setIngressLoading(true);
@@ -185,6 +244,8 @@ function RouteComponent() {
       ),
     onLikeBurst: (n) => setLikes(n),
     onViewerCount: (n) => setViews(n),
+    onPoll: upsertPoll,
+    onPollClosed: upsertPoll,
     onError: (message) => toast.error(message),
   });
 
@@ -308,6 +369,25 @@ function RouteComponent() {
         : live.recording_status === "failed"
           ? "A gravação não pôde ser processada"
           : "Transmissão encerrada";
+  const checklist: ChecklistItem[] = [
+    { label: "Capa", hint: thumb ? "Enviada" : "Sem capa: aparece só o título (opcional)", state: thumb ? "ok" : "optional" },
+    { label: "Descrição", hint: live.description ? "Preenchida" : "Ajuda o público a saber do que se trata", state: live.description ? "ok" : "optional" },
+    { label: "Encoder externo (OBS)", hint: ingress ? "Servidor e chave prontos" : "Opcional: só se for transmitir por OBS ou vMix", state: ingress ? "ok" : "optional" },
+    { label: "Horário", hint: stateText ?? "Defina quando a live começa", state: "ok" },
+  ];
+  const railTabs: Array<{ id: StudioPanel; label: string; icon: string }> = [
+    { id: "chat", label: "Chat", icon: "msg" },
+    { id: "about", label: "Detalhes", icon: "notepad" },
+    ...(!isUpcoming && !isCancelled ? [{ id: "stats" as const, label: "Métricas", icon: "chart" }] : []),
+    ...((isUpcoming || isLive) && canBroadcast ? [{ id: "encoder" as const, label: "Transmissão", icon: "link" }] : []),
+  ];
+  // Antes da live o chat está vazio: abre em "Detalhes"; durante e depois, no chat.
+  const activePanel: StudioPanel = panel && railTabs.some((tab) => tab.id === panel) ? panel : isUpcoming ? "about" : "chat";
+  const summaryItems = [
+    { label: "Espectadores", value: views.toLocaleString("pt-BR") },
+    { label: "Curtidas", value: likes.toLocaleString("pt-BR") },
+    ...(isEnded ? [{ label: "Duração", value: live.duration_seconds != null ? `${Math.floor(live.duration_seconds / 60)} min` : "—" }] : []),
+  ];
   const showVod = isEnded && !!vodUrl && live.recording_status === "ready";
   const confirmPending =
     endMutation.isPending || cancelMutation.isPending || removeMutation.isPending;
@@ -316,24 +396,19 @@ function RouteComponent() {
     <>
       <div className="pv">
         <div className="wrap" style={{ maxWidth: "none" }}>
-          <Link
-            to="/lives"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              color: "var(--muted)",
-              fontSize: 14,
-              fontWeight: 600,
-              marginBottom: 14,
-            }}
-          >
-            <I n="back" cls="sm" />
-            Voltar para Lives
-          </Link>
+          <nav className="lvc-crumb" aria-label="Você está em">
+            <Link to="/lives" className="lvc-back">
+              <I n="back" cls="sm" />
+              Comunidade
+            </Link>
+            <i aria-hidden="true">/</i>
+            <b>Lives</b>
+          </nav>
 
-          <div className="head fade lvhd">
-            <div>
+
+          <section className="lvs-page lvk" aria-label="Estúdio">
+          <header className="lvc-hd">
+            <div className="lvc-id">
               <div className="lvs-hd-t">
                 <h1>{live.title}</h1>
                 <span className={`pill${isLive ? " k" : ""}`}>
@@ -341,68 +416,64 @@ function RouteComponent() {
                   {statusMeta.label}
                 </span>
               </div>
-              {stateText && <p className="lvs-hd-meta">{stateText}</p>}
+              <ul className="lvc-meta">
+                {timeLabel ? (
+                  <li>
+                    <I n={isLive ? "video" : "cal"} cls="sm" />
+                    {stateText}
+                  </li>
+                ) : null}
+                {countdown ? (
+                  <li className="soon">
+                    <I n="clock" cls="sm" />
+                    {countdown}
+                  </li>
+                ) : null}
+                {live.host_display_name ? (
+                  <li>
+                    <I n="user" cls="sm" />
+                    {live.host_display_name}
+                  </li>
+                ) : null}
+              </ul>
             </div>
 
             {canBroadcast && (
-              <div className="btns" style={{ flexWrap: "wrap" }}>
+              <div className="lvc-act">
                 {isUpcoming && (
-                  <>
-                    <button type="button" className="btn out" onClick={() => setShowEdit(true)}>
-                      Editar
-                    </button>
-                    <button type="button" className="btn out" onClick={() => setConfirm("cancel")}>
-                      Cancelar
-                    </button>
-                  </>
+                  <button type="button" className="lvc-b" onClick={() => setShowEdit(true)}>
+                    <I n="gear" cls="sm" />
+                    Editar
+                  </button>
                 )}
                 {(isUpcoming || isLive) && (
-                  <button
-                    type="button"
-                    className="btn out"
-                    onClick={handleGenerateIngress}
-                    disabled={ingressLoading}
-                  >
-                    {ingressLoading
-                      ? "Carregando RTMP..."
-                      : ingress
-                        ? "Ver credenciais RTMP"
-                        : "Configurar OBS (RTMP)"}
+                  <button type="button" className="lvc-b" onClick={handleGenerateIngress} disabled={ingressLoading}>
+                    <I n="link" cls="sm" />
+                    {ingressLoading ? "Carregando…" : ingress ? "Credenciais RTMP" : "Configurar OBS"}
                   </button>
                 )}
                 {isUpcoming && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={handleStart}
-                    disabled={startMutation.isPending}
-                  >
+                  <button type="button" className="lvc-b go" onClick={handleStart} disabled={startMutation.isPending}>
                     <i className="lvx-rec" style={{ margin: 0 }} />
-                    {startMutation.isPending ? "Iniciando..." : "Ir ao vivo"}
+                    {startMutation.isPending ? "Iniciando…" : "Ir ao vivo"}
                   </button>
                 )}
                 {isLive && !broadcaster && (
-                  <button type="button" className="btn dng2" onClick={() => setConfirm("end")}>
+                  <button type="button" className="lvc-b stop" onClick={() => setConfirm("end")}>
+                    <I n="x" cls="sm" />
                     Encerrar live
                   </button>
                 )}
-                {!isLive && (
-                  <button
-                    type="button"
-                    className="btn out"
-                    style={{ color: "var(--danger)" }}
-                    onClick={() => setConfirm("remove")}
-                  >
-                    <I n="trash" cls="sm" />
-                    Remover
-                  </button>
-                )}
+                <LiveMoreMenu
+                  items={[
+                    ...(isUpcoming ? [{ label: "Cancelar agendamento", icon: "ban", onClick: () => setConfirm("cancel") }] : []),
+                    ...(!isLive ? [{ label: "Remover live", icon: "trash", danger: true, onClick: () => setConfirm("remove") }] : []),
+                  ]}
+                />
               </div>
             )}
-          </div>
-
-          <section className="lvs-page" aria-label="Estúdio">
-            {/* Vídeo: estúdio (ao vivo) / gravação / estado estático */}
+          </header>
+            {/* Palco: estúdio (ao vivo) / gravação / estado estático, com a barra de controles embaixo */}
             {isLive && broadcaster ? (
               <LiveStudio
                 credentials={broadcaster}
@@ -413,140 +484,120 @@ function RouteComponent() {
                 startedAt={live.started_at}
                 onEnd={canBroadcast ? () => setConfirm("end") : undefined}
               />
-            ) : (
+            ) : showVod ? (
               <div className="lvs-l">
                 <div className="lvs-fr">
-                  <div className={`lvs-v${showVod ? " vod" : ""}`}>
-                    {showVod ? (
-                      <video
-                        key={vodUrl}
-                        controls
-                        playsInline
-                        poster={thumb}
-                        src={vodUrl}
-                      />
-                    ) : thumb ? (
-                      <img src={thumb} alt={live.title} style={{ opacity: 0.6 }} />
-                    ) : null}
+                  <div className="lvs-v vod">
+                    <video key={vodUrl} controls playsInline poster={thumb} src={vodUrl} />
                   </div>
-                  {!showVod && (
-                    <div className="lvs-ov">
-                      {isLive ? (
-                        <>
-                          <div className="lvs-sp" />
-                          <span>Preparando estúdio de transmissão...</span>
-                        </>
-                      ) : (
-                        <>
-                          <I
-                            n={isUpcoming ? "clock" : isCancelled ? "ban" : "video"}
-                          />
-                          <span>{stageMsg}</span>
-                        </>
-                      )}
-                    </div>
-                  )}
                 </div>
+                <LiveSummaryBar items={summaryItems} />
+              </div>
+            ) : isLive ? (
+              <div className="lvs-l">
+                <div className="lvs-fr">
+                  <div className="lvs-ov">
+                    <div className="lvs-sp" />
+                    <span>Preparando estúdio de transmissão...</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="lvs-l idle">
+                <LivePoster
+                  cover={thumb}
+                  title={live.title}
+                  host={live.host_display_name}
+                  clock={isUpcoming ? clock : null}
+                  icon={isCancelled ? "ban" : "video"}
+                  message={stageMsg}
+                />
+                {isUpcoming ? <LiveReadyBar items={checklist} /> : isEnded ? <LiveSummaryBar items={summaryItems} /> : null}
               </div>
             )}
 
-            {/* Painel lateral: título, métricas, RTMP, chat */}
-            <div className="lvs-r">
-              <div className="lvs-h">
-                <div>
-                  <small>
-                    {isLive ? "Estúdio" : "Sala de controle"} · {statusMeta.label}
-                    {live.host_display_name ? ` · ${live.host_display_name}` : ""}
-                  </small>
-                  <h3>{live.title}</h3>
-                </div>
-              </div>
+            {/* Painel do estúdio: muda conforme a aba do trilho */}
+            <div className="lvs-r lvk-panel" role="tabpanel">
+              {activePanel === "chat" &&
+                (isUpcoming ? (
+                  <LiveChat comments={[]} idle showComposer />
+                ) : isLive ? (
+                  <LiveChat
+                    comments={comments}
+                    connected={liveSocket.connected}
+                    onSend={liveSocket.sendComment}
+                    onUpload={(file) => uploadLiveChatFile(liveId, file)}
+                    polls={pollDtos.map((dto) => toLivePoll(dto, pollNow))}
+                    onCreatePoll={handleCreatePoll}
+                    onClosePoll={handleClosePoll}
+                  />
+                ) : (
+                  <LiveChat comments={[]} idle idleText="O chat ao vivo fica disponível apenas durante a transmissão." />
+                ))}
 
-              {live.description && <p className="lvs-ds">{live.description}</p>}
-
-              {!isUpcoming && !isCancelled && (
-                <LiveMetrics
-                  views={views}
-                  likes={likes}
-                  peak={peak}
-                  durationSeconds={isEnded ? live.duration_seconds : undefined}
-                  isLive={isLive}
+              {activePanel === "about" && (
+                <LiveDetails
+                  cover={thumb}
+                  title={live.title}
+                  description={live.description}
+                  rows={[
+                    { icon: "cal", label: isUpcoming ? "Agendada para" : isLive ? "No ar desde" : "Data", value: timeLabel ?? "—" },
+                    { icon: "user", label: "Apresentador", value: live.host_display_name || "Nome do workspace" },
+                    { icon: "users", label: "Criada por", value: live.creator?.name ?? "—" },
+                  ]}
                 />
               )}
 
-              {/* Destino RTMP externo (OBS/vMix) — #41 */}
-              {(isUpcoming || isLive) && ingress && (
-                <div className="lvs-rt">
-                  <b>Encoder externo (OBS, vMix…)</b>
-                  <small>
-                    {isUpcoming
-                      ? "Configure o encoder agora. Inicie a transmissão no OBS somente depois de clicar em ‘Ir ao vivo’."
-                      : "No seu encoder, use o servidor e a chave abaixo. A transmissão entra nesta mesma live."}
-                  </small>
-                  <div className="row">
-                    <input readOnly aria-label="Servidor (RTMP URL)" value={ingress.rtmp_url} />
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => copyToClipboard(ingress.rtmp_url, "Servidor")}
-                    >
-                      Copiar
-                    </button>
-                  </div>
-                  <div className="row">
-                    <input
-                      readOnly
-                      type="password"
-                      aria-label="Chave de transmissão (Stream Key)"
-                      value={ingress.stream_key}
-                    />
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() =>
-                        copyToClipboard(ingress.stream_key, "Chave de transmissão")
-                      }
-                    >
-                      Copiar
-                    </button>
-                  </div>
-                </div>
+              {activePanel === "stats" && (
+                <LiveMetrics views={views} likes={likes} peak={peak} durationSeconds={isEnded ? live.duration_seconds : undefined} isLive={isLive} />
               )}
 
-              {isUpcoming ? (
-                <LiveChat comments={[]} idle />
-              ) : isLive ? (
-                <LiveChat
-                  comments={comments}
-                  connected={liveSocket.connected}
-                  onSend={liveSocket.sendComment}
-                />
-              ) : (
-                <LiveChat
-                  comments={[]}
-                  idle
-                  idleText="O chat ao vivo fica disponível apenas durante a transmissão."
-                />
+              {activePanel === "encoder" && (
+                <section className="lvc-card lvs-rt" aria-label="Encoder externo">
+                  <h4>Encoder externo (OBS, vMix…)</h4>
+                  {ingress ? (
+                    <>
+                      <small>
+                        {isUpcoming
+                          ? "Configure o encoder agora. Inicie a transmissão no OBS somente depois de clicar em ‘Ir ao vivo’."
+                          : "No seu encoder, use o servidor e a chave abaixo. A transmissão entra nesta mesma live."}
+                      </small>
+                      <div className="row">
+                        <input readOnly aria-label="Servidor (RTMP URL)" value={ingress.rtmp_url} />
+                        <button type="button" className="btn" onClick={() => copyToClipboard(ingress.rtmp_url, "Servidor")}>
+                          Copiar
+                        </button>
+                      </div>
+                      <div className="row">
+                        <input readOnly type="password" aria-label="Chave de transmissão (Stream Key)" value={ingress.stream_key} />
+                        <button type="button" className="btn" onClick={() => copyToClipboard(ingress.stream_key, "Chave de transmissão")}>
+                          Copiar
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <small>Transmita por um programa externo (OBS, vMix) gerando o servidor e a chave desta live.</small>
+                      {canBroadcast ? (
+                        <button type="button" className="btn" onClick={handleGenerateIngress} disabled={ingressLoading}>
+                          {ingressLoading ? "Carregando…" : "Gerar servidor e chave"}
+                        </button>
+                      ) : null}
+                    </>
+                  )}
+                </section>
               )}
 
               {isLive && confirm === "end" && (
                 <div className="lvs-ft on">
                   <div className="lvs-cf">
                     <b>Encerrar a transmissão?</b>
-                    <small>
-                      Os espectadores serão desconectados e a gravação ficará disponível no
-                      histórico quando processada.
-                    </small>
+                    <small>Os espectadores serão desconectados e a gravação ficará disponível no histórico quando processada.</small>
                     <div>
                       <button type="button" className="btn out" onClick={() => setConfirm(null)}>
                         Continuar ao vivo
                       </button>
-                      <button
-                        type="button"
-                        className="btn dng2"
-                        onClick={handleConfirm}
-                        disabled={confirmPending}
-                      >
+                      <button type="button" className="btn dng2" onClick={handleConfirm} disabled={confirmPending}>
                         Encerrar
                       </button>
                     </div>
@@ -554,6 +605,8 @@ function RouteComponent() {
                 </div>
               )}
             </div>
+
+            <StudioRail tabs={railTabs} value={activePanel} onChange={setPanel} />
           </section>
         </div>
       </div>

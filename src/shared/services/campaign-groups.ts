@@ -238,45 +238,60 @@ export interface CampaignGroupUpload {
 export interface CampaignGroupPost {
   id: string;
   content: string;
-  /** Foto da publicação (uma por mensagem); `null` ou ausente quando não há. */
+  /** Foto da mensagem (uma por mensagem); `null` ou ausente quando não há. */
   image_url?: string | null;
   /** URLs de PDFs anexados (até 3); `[]` quando não há. */
   attachments: string[];
+  /** Origem da mensagem (legado das publicações); hoje quem manda do painel é identificado por `author_id`. */
   origin: string;
   created_at: string;
   author_name: string;
+  /** Id de quem escreveu (para marcar "as minhas" do lado direito). */
+  author_id?: string;
 }
 
-/** Publicações já enviadas ao grupo (mais recentes primeiro). */
+/** Mensagem do chat do grupo como a API devolve (mesmo formato do app). */
+interface CampaignGroupMessageDto {
+  id: string;
+  text: string | null;
+  created_at: string;
+  image_url?: string | null;
+  attachments?: Array<string | { url?: string }> | null;
+  author?: { id?: string | number; name?: string } | null;
+}
+
+function messageToPost(message: CampaignGroupMessageDto): CampaignGroupPost {
+  return {
+    id: String(message.id),
+    content: message.text ?? "",
+    image_url: message.image_url ?? null,
+    attachments: (message.attachments ?? []).map((a) => (typeof a === "string" ? a : (a?.url ?? ""))).filter(Boolean),
+    origin: "app",
+    created_at: message.created_at,
+    author_name: message.author?.name ?? "",
+    author_id: message.author?.id != null ? String(message.author.id) : undefined,
+  };
+}
+
+/**
+ * Mensagens do CHAT do grupo (o que o app mostra dentro do grupo), das mais novas para as mais antigas. As rotas
+ * `.../posts` criam publicação do feed "Para você", não mensagem de chat: o chat usa `.../messages`.
+ */
 export async function listCampaignGroupPosts(
   campaignId: string,
   groupId: string,
   params: { page: number; per_page: number },
 ): Promise<ApiPage<CampaignGroupPost>> {
-  const query = new URLSearchParams({
-    page: String(params.page),
-    per_page: String(params.per_page),
-  });
+  const query = new URLSearchParams({ limit: String(params.per_page) });
   const response = await fetch(
-    getApiUrl(
-      `${base(campaignId)}/${encodeURIComponent(groupId)}/posts?${query}`,
-    ),
+    getApiUrl(`${base(campaignId)}/${encodeURIComponent(groupId)}/messages?${query}`),
     { headers: headers() },
   );
-  const page = await parse<ApiPage<CampaignGroupPost>>(
+  const page = await parse<ApiPage<CampaignGroupMessageDto>>(
     response,
-    "Falha ao carregar publicações do grupo",
+    "Falha ao carregar as mensagens do grupo",
   );
-  // `attachments` é lista de URLs; tolera item como objeto `{ url }` e ausência do campo.
-  return {
-    ...page,
-    data: page.data.map((post) => ({
-      ...post,
-      attachments: ((post.attachments ?? []) as Array<string | { url?: string }>)
-        .map((a) => (typeof a === "string" ? a : (a?.url ?? "")))
-        .filter(Boolean),
-    })),
-  };
+  return { ...page, data: (page.data ?? []).map(messageToPost) };
 }
 
 /**
@@ -314,32 +329,24 @@ export async function uploadCampaignGroupAttachment(
   return body.data;
 }
 
+/** Manda uma mensagem para o chat do grupo (texto até 2000, uma foto e até 3 PDFs já enviados pelo upload de anexos). */
 export async function createCampaignGroupPost(
   campaignId: string,
   groupId: string,
   content: string,
   media: { imageUrl?: string | null; attachments?: string[] } = {},
 ): Promise<void> {
-  const clientRequestId =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (token) => {
-          const random = Math.floor(Math.random() * 16);
-          const value = token === "x" ? random : (random & 0x3) | 0x8;
-          return value.toString(16);
-        });
   const response = await shieldFetch(
-    getApiUrl(`${base(campaignId)}/${encodeURIComponent(groupId)}/posts`),
+    getApiUrl(`${base(campaignId)}/${encodeURIComponent(groupId)}/messages`),
     {
       method: "POST",
       headers: headers(true),
       body: JSON.stringify({
-        content,
+        ...(content ? { text: content } : {}),
         ...(media.imageUrl ? { image_url: media.imageUrl } : {}),
         ...(media.attachments && media.attachments.length > 0 ? { attachments: media.attachments } : {}),
-        client_request_id: clientRequestId,
       }),
     },
   );
-  await parse(response, "Falha ao publicar no grupo");
+  await parse(response, "Falha ao enviar a mensagem ao grupo");
 }

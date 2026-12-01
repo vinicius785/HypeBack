@@ -16,12 +16,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 
 import { getAuthToken } from "@/lib/utils/api";
-import type { LiveComment } from "@/shared/types";
+import type { LiveChatAttachment, LiveComment, LivePollDto } from "@/shared/types";
 
 type LiveFrame =
   | { type: "comment"; data: LiveComment }
   | { type: "like_burst"; data: { likes_count: number } }
-  | { type: "viewer_count"; data: { views_count: number } };
+  | { type: "viewer_count"; data: { views_count: number } }
+  | { type: "poll"; data: LivePollDto }
+  | { type: "poll_closed"; data: LivePollDto };
 
 interface UseLiveSocketOptions {
   liveId: string | null | undefined;
@@ -29,6 +31,10 @@ interface UseLiveSocketOptions {
   onComment?: (comment: LiveComment) => void;
   onLikeBurst?: (likesCount: number) => void;
   onViewerCount?: (viewsCount: number) => void;
+  /** Enquete aberta ou com a contagem atualizada (no máximo 1 por segundo). */
+  onPoll?: (poll: LivePollDto) => void;
+  /** Resultado final da enquete (fechada à mão, por tempo ou ao fim da live). */
+  onPollClosed?: (poll: LivePollDto) => void;
   onError?: (message: string) => void;
 }
 
@@ -43,15 +49,17 @@ export function useLiveSocket({
   onComment,
   onLikeBurst,
   onViewerCount,
+  onPoll,
+  onPollClosed,
   onError,
 }: UseLiveSocketOptions) {
   const socketRef = useRef<Socket | null>(null);
   const [connected, setConnected] = useState(false);
   // Refs evitam reconectar quando só a identidade dos callbacks muda.
-  const handlers = useRef({ onComment, onLikeBurst, onViewerCount, onError });
+  const handlers = useRef({ onComment, onLikeBurst, onViewerCount, onPoll, onPollClosed, onError });
   useEffect(() => {
-    handlers.current = { onComment, onLikeBurst, onViewerCount, onError };
-  }, [onComment, onLikeBurst, onViewerCount, onError]);
+    handlers.current = { onComment, onLikeBurst, onViewerCount, onPoll, onPollClosed, onError };
+  }, [onComment, onLikeBurst, onViewerCount, onPoll, onPollClosed, onError]);
 
   useEffect(() => {
     if (!enabled || !liveId) return;
@@ -87,6 +95,12 @@ export function useLiveSocket({
         case "viewer_count":
           handlers.current.onViewerCount?.(frame.data.views_count);
           break;
+        case "poll":
+          handlers.current.onPoll?.(frame.data);
+          break;
+        case "poll_closed":
+          handlers.current.onPollClosed?.(frame.data);
+          break;
       }
     });
 
@@ -98,10 +112,11 @@ export function useLiveSocket({
     };
   }, [liveId, enabled]);
 
-  const sendComment = useCallback((content: string): boolean => {
+  const sendComment = useCallback((content: string, attachment?: LiveChatAttachment): boolean => {
     const socket = socketRef.current;
     const clean = content.trim();
-    if (!socket?.connected || clean.length === 0 || clean.length > 200) {
+    // Com arquivo o texto é opcional; sem arquivo precisa ter texto.
+    if (!socket?.connected || clean.length > 200 || (clean.length === 0 && !attachment)) {
       return false;
     }
     const clientMessageId =
@@ -111,7 +126,8 @@ export function useLiveSocket({
     socket.emit("comment", {
       type: "comment",
       data: {
-        content: clean,
+        ...(clean ? { content: clean } : {}),
+        ...(attachment ? { attachments: [{ url: attachment.url, name: attachment.name, size: attachment.size }] } : {}),
         client_message_id: clientMessageId,
       },
     });

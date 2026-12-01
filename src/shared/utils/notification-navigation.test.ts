@@ -13,7 +13,7 @@ import {
   type IncomingCampaignDeepLink,
 } from "./notification-navigation";
 
-const VISIBLE = new Set(["dashboard", "selection", "management", "groups", "contracts", "metrics"]);
+const VISIBLE = new Set(["dashboard", "selection", "management", "contracts", "metrics"]);
 
 const link = (
   over: Partial<IncomingCampaignDeepLink> = {},

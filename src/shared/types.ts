@@ -1093,7 +1093,29 @@ export interface LiveComment {
   live_id: string;
   author: LiveCommentAuthor;
   content: string;
+  /** Arquivo anexado (foto ou PDF); lista vazia quando é só texto. */
+  attachments?: LiveChatAttachment[];
   created_at: string;
+}
+
+/** Anexo de um comentário da live: sobe antes por `POST /chat/uploads`. */
+export interface LiveChatAttachment {
+  url: string;
+  name: string;
+  size: number;
+  type?: "image" | "pdf";
+}
+
+/** Enquete da live como a API devolve (REST e frames `poll` / `poll_closed`). */
+export interface LivePollDto {
+  id: string;
+  question: string;
+  status: "open" | "closed";
+  ends_at: string | null;
+  total_votes: number;
+  options: Array<{ id: string; label: string; votes: number; percent: number }>;
+  created_at: string;
+  closed_at: string | null;
 }
 
 // ===========================================================================

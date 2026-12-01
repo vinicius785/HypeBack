@@ -628,3 +628,25 @@
   .pv .apj-td-side, .pv .apj-td-col *, .pv .apj-tm-sec > *, .pv .apj-pop2, .pv .apj-td-status > span, .pv .apj-st-row, .pv .apj-tm-comment, .pv .apj-tm-act li, .pv .apj-tm-row, .pv .apj-st-new, .pv .apj-tk { animation: none !important; }
   .pv .apj-tk:hover, .pv .apj-dz[data-over], .pv button.apj-chip:active { transform: none; }
 }
+
+/* Cartão de projeto no padrão do cartão de campanha (.cc): capa grande, caixa sobreposta, faixa de números */
+.pv .cc.apj-card { width: auto; padding: 0; gap: 0; overflow: visible; border-radius: 32px; box-shadow: 0 1px 0 rgba(5,5,5,.03); cursor: pointer; }
+.pv .cc.apj-card:hover { transform: translateY(-4px); box-shadow: 0 24px 36px -22px rgba(5,5,5,.45); }
+.pv .cc.apj-card .cc-img { height: 150px; border-radius: 32px 32px 0 0; pointer-events: none; }
+.pv .cc.apj-card .cc-tags { pointer-events: none; }
+.pv .cc.apj-card .cc-box { border-radius: 28px; padding: 16px 18px 18px; gap: 14px; margin-top: -24px; pointer-events: none; }
+.pv .apj-ini { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.45); font-size: 56px; font-weight: 600; letter-spacing: -.06em; }
+.pv .cc.apj-card .cc-id { align-items: center; }
+.pv .apj-brand { flex: none; display: grid; place-items: center; overflow: hidden; background: #9e2cfa; color: #fff; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.pv .apj-brand img { width: 100%; height: 100%; object-fit: cover; }
+.pv .apj-idt { min-width: 0; flex: 1; }
+.pv .apj-idt b { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .apj-idt .apj-who { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.pv .cc.apj-card .apj-menu { pointer-events: auto; position: relative; z-index: 3; }
+.pv .cc.apj-card .cc-st b { font-size: 15px; white-space: nowrap; }
+.pv .apj-cap { margin: -2px 2px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.pv .apj-cap-d { display: inline-flex; align-items: center; gap: 6px; }
+.pv .cc.apj-card[data-closed="true"] { background: #fff; }
+.pv .cc.apj-card[data-closed="true"] .cc-img { filter: grayscale(.6); opacity: .85; }
+.pv .cc.apj-card .apj-open { border-radius: 32px; }
+.pv .apj-cap { flex-direction: column; align-items: flex-start; gap: 5px; }

@@ -22,15 +22,9 @@ const WD = [
   "quinta-feira", "sexta-feira", "sábado",
 ];
 const pad = (n: number) => String(n).padStart(2, "0");
-const SLOTS: string[] = (() => {
-  const sl: string[] = [];
-  for (let h = 9; h <= 21; h++) {
-    sl.push(`${pad(h)}:00`);
-    if (h < 21) sl.push(`${pad(h)}:30`);
-  }
-  sl.push("21:30");
-  return sl;
-})();
+const QUICK = ["10:00", "14:00", "18:00", "20:00"];
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const MINUTES = Array.from({ length: 12 }, (_, k) => k * 5);
 
 export interface LiveFormSubmit {
   title: string;
@@ -49,11 +43,50 @@ interface LiveFormProps {
   };
   /** URL já resolvida da thumbnail atual (modo edição). */
   initialThumbnailUrl?: string | null;
+  /** Como a pessoa chegou ("Agendar live" ou "Transmitir agora"); a edição usa a data da live. */
+  initialMode?: "now" | "schedule";
   submitLabel: string;
   submittingLabel: string;
   isSubmitting: boolean;
   onSubmit: (values: LiveFormSubmit, thumbnailFile: File | null) => void;
   onCancel?: () => void;
+}
+
+/** Coluna rolável de horas ou minutos: a escolhida fica no centro e a lista "encaixa" ao rolar. */
+function TimeWheel({ label, values, value, onPick }: { label: string; values: number[]; value: number; onPick: (v: number) => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = list.current?.querySelector<HTMLElement>("button.on");
+    const box = list.current;
+    if (!el || !box) return;
+    box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
+  }, [value]);
+  const move = (event: React.KeyboardEvent, delta: number) => {
+    event.preventDefault();
+    const index = values.indexOf(value);
+    const next = values[Math.min(values.length - 1, Math.max(0, (index < 0 ? 0 : index) + delta))];
+    onPick(next);
+  };
+  return (
+    <div className="lvw" role="listbox" aria-label={label} ref={list}>
+      {values.map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="option"
+          aria-selected={v === value}
+          className={v === value ? "on" : ""}
+          onClick={() => onPick(v)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") move(event, 1);
+            else if (event.key === "ArrowUp") move(event, -1);
+          }}
+        >
+          {pad(v)}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function splitIso(iso?: string | null): { date: string; time: string } {
@@ -70,6 +103,7 @@ function splitIso(iso?: string | null): { date: string; time: string } {
 export function LiveForm({
   initial,
   initialThumbnailUrl,
+  initialMode,
   submitLabel,
   submittingLabel,
   isSubmitting,
@@ -88,7 +122,7 @@ export function LiveForm({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [host, setHost] = useState(initial?.host_display_name ?? "");
   const [mode, setMode] = useState<"now" | "schedule">(
-    initialScheduled ? "schedule" : "now",
+    initialScheduled ? "schedule" : initial ? "now" : (initialMode ?? "now"),
   );
   const [scheduledDate, setScheduledDate] = useState(initialSplit.date);
   const [scheduledTime, setScheduledTime] = useState(initialSplit.time);
@@ -191,6 +225,10 @@ export function LiveForm({
   };
 
   const [hh, mm] = (scheduledTime || "00:00").split(":");
+  const hNum = Math.min(23, Number(hh) || 0);
+  const mNum = Math.min(59, Number(mm) || 0);
+  // Minutos de 5 em 5; se a live já tem um minuto "quebrado" (edição), ele entra na lista para continuar escolhido.
+  const minuteValues = MINUTES.includes(mNum) ? MINUTES : [...MINUTES, mNum].sort((a, b) => a - b);
   const setHM = (h: string, m: string) =>
     setScheduledTime(`${h.padStart(2, "0")}:${m.padStart(2, "0")}`);
 
@@ -334,18 +372,24 @@ export function LiveForm({
     const dt = scheduledDate ? new Date(`${scheduledDate}T12:00:00`) : null;
     return (
       <>
-        <div className="n4tm lvf-wt">
-          <button type="button" className={mode === "now" ? "on" : ""} onClick={() => setMode("now")}>
-            <I n="video" cls="sm" />
-            Transmitir agora
+        <div className="lvf-ch" role="radiogroup" aria-label="Quando transmitir">
+          <button type="button" role="radio" aria-checked={mode === "now"} className={mode === "now" ? "on" : ""} onClick={() => setMode("now")}>
+            <span>
+              <I n="video" />
+            </span>
+            <div>
+              <b>Transmitir agora</b>
+              <small>Você entra no estúdio assim que criar</small>
+            </div>
           </button>
-          <button
-            type="button"
-            className={mode === "schedule" ? "on" : ""}
-            onClick={() => setMode("schedule")}
-          >
-            <I n="cal" cls="sm" />
-            Agendar para depois
+          <button type="button" role="radio" aria-checked={mode === "schedule"} className={mode === "schedule" ? "on" : ""} onClick={() => setMode("schedule")}>
+            <span>
+              <I n="cal" />
+            </span>
+            <div>
+              <b>Agendar para depois</b>
+              <small>Escolha o dia e o horário da transmissão</small>
+            </div>
           </button>
         </div>
         {mode === "schedule" ? (
@@ -361,60 +405,42 @@ export function LiveForm({
                 <small>Escolha o horário</small>
               </div>
               {tried && errors.schedule ? <small className="nfe">{errors.schedule}</small> : null}
-              <div className="lvq-tl">
-                {SLOTS.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    className={scheduledTime === t ? "on" : ""}
-                    onClick={() => setScheduledTime(t)}
-                  >
+              <div className="lvt-big" aria-live="polite">
+                <b>
+                  {pad(hNum)}
+                  <i>:</i>
+                  {pad(mNum)}
+                </b>
+                <small>No horário do seu dispositivo</small>
+              </div>
+              <div className="lvt-wheels">
+                <span className="lvt-band" aria-hidden="true" />
+                <TimeWheel label="Hora" values={HOURS} value={hNum} onPick={(v) => setHM(String(v), String(mNum))} />
+                <i className="lvt-sep" aria-hidden="true">:</i>
+                <TimeWheel label="Minutos" values={minuteValues} value={mNum} onPick={(v) => setHM(String(hNum), String(v))} />
+              </div>
+              <div className="lvt-quick" role="group" aria-label="Horários sugeridos">
+                {QUICK.map((t) => (
+                  <button key={t} type="button" className={scheduledTime === t ? "on" : ""} onClick={() => setScheduledTime(t)}>
                     {t}
                   </button>
                 ))}
               </div>
-              <div className="lvq-c">
-                <span>Outro horário</span>
-                <div className="lvf-ti">
-                  <input
-                    inputMode="numeric"
-                    maxLength={2}
-                    value={hh}
-                    aria-label="Hora"
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/\D/g, "").slice(0, 2);
-                      setHM(String(Math.min(23, Number(v || 0))), mm);
-                    }}
-                  />
-                  <i>:</i>
-                  <input
-                    inputMode="numeric"
-                    maxLength={2}
-                    value={mm}
-                    aria-label="Minutos"
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/\D/g, "").slice(0, 2);
-                      setHM(hh, String(Math.min(59, Number(v || 0))));
-                    }}
-                  />
-                </div>
-              </div>
             </div>
           </div>
         ) : (
-          <div className="lvq-now">
-            <span>
-              <I n="video" />
-            </span>
-            <b>Você entra no estúdio assim que criar</b>
-            <small>Cria a live pronta para você iniciar já pela sala de controle.</small>
-          </div>
+          <p className="lvf-nowhint">A live fica pronta para iniciar pela sala de controle, sem data marcada.</p>
         )}
       </>
     );
   };
 
   const last = step === STEPS.length - 1;
+  const summaryLabel = (() => {
+    if (!scheduledDate) return "";
+    const d = new Date(`${scheduledDate}T12:00:00`);
+    return `${WD[d.getDay()].split("-")[0]}, ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} às ${scheduledTime || "00:00"}`;
+  })();
 
   return createPortal(
     <div className="pv">
@@ -424,7 +450,7 @@ export function LiveForm({
           <div className="sh-h cm-h">
             <div>
               <small>{initial ? "Editar" : "Nova live"}</small>
-              <h2>{initial ? "Editar live" : "Criar live"}</h2>
+              <h2>{initial ? "Editar live" : mode === "schedule" ? "Agendar live" : "Transmitir agora"}</h2>
             </div>
             {onCancel ? (
               <button type="button" className="round" onClick={onCancel} aria-label="Fechar">
@@ -466,6 +492,12 @@ export function LiveForm({
             ) : (
               <small>{STEPS[0][1]}</small>
             )}
+            {step && mode === "schedule" && scheduledDate ? (
+              <small className="lvf-sum">
+                <I n="cal" cls="sm" />
+                {summaryLabel}
+              </small>
+            ) : null}
             <span style={{ flex: 1 }} />
             {last ? (
               <button
@@ -475,7 +507,7 @@ export function LiveForm({
                 disabled={isSubmitting}
               >
                 <I n={mode === "now" ? "video" : "check"} cls="sm" />
-                {isSubmitting ? submittingLabel : submitLabel}
+                {isSubmitting ? submittingLabel : !initial && mode === "schedule" ? "Agendar live" : submitLabel}
               </button>
             ) : (
               <button type="button" className="btn" onClick={goNext}>

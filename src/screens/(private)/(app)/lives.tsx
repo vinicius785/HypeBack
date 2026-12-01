@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { toast } from "sonner";
 
+import { CommunityCampaignPicker, CommunityGroupsSection, CommunityNewGroup } from "@/components/community/community-groups-section";
 import { I } from "@/components/prototype/ui";
 import {
   LiveBigCard,
@@ -15,6 +16,7 @@ import {
   LiveSchedCard,
   compact,
 } from "@/components/lives/live-card";
+import { useCommunityGroups } from "@/hooks/use-community-groups";
 import { useCancelLive, useEndLive, useLives } from "@/hooks/use-lives";
 import { useWorkspacePermissions } from "@/contexts/workspace-context";
 import type { Live, LiveStatusFilter } from "@/shared/types";
@@ -62,8 +64,11 @@ function RouteComponent() {
   const navigate = useNavigate();
   const permissions = useWorkspacePermissions();
   const canWrite = permissions.community_lives_write;
+  const [section, setSection] = useState<"lives" | "groups">("lives");
   const [activeTab, setActiveTab] = useState<LiveStatusFilter>("live");
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // Campanha aberta na seção Grupos ("" = visão geral de todas).
+  const [groupsCampaign, setGroupsCampaign] = useState("");
 
   const {
     data,
@@ -94,7 +99,27 @@ function RouteComponent() {
     moveInd();
     window.addEventListener("resize", moveInd);
     return () => window.removeEventListener("resize", moveInd);
-  }, [moveInd, activeTab, location.pathname]);
+  }, [moveInd, activeTab, section, location.pathname]);
+
+  // Ao trocar Lives/Grupos as subabas abrem ou fecham (a largura anima): o indicador acompanha quadro a quadro, sem a
+  // transição própria dele, e só volta a deslizar quando a barra assenta.
+  useLayoutEffect(() => {
+    const seg = segRef.current;
+    if (!seg) return;
+    seg.classList.add("settling");
+    const start = performance.now();
+    let frame = 0;
+    const tick = () => {
+      moveInd();
+      if (performance.now() - start < 650) frame = requestAnimationFrame(tick);
+      else seg.classList.remove("settling");
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      seg.classList.remove("settling");
+    };
+  }, [section, moveInd]);
 
   const stats = useMemo(
     () => ({
@@ -104,12 +129,14 @@ function RouteComponent() {
     [lives],
   );
 
+  const groups = useCommunityGroups(permissions.campaigns_read);
+
   // Rotas filhas (/lives/new, /lives/$liveId) renderizam via Outlet.
   if (location.pathname !== "/lives") {
     return <Outlet />;
   }
 
-  const goNew = () => navigate({ to: "/lives/new" });
+  const goNew = (modo?: "agendar" | "agora") => navigate({ to: "/lives/new", search: { modo } });
 
   const onEnd = (live: Live) =>
     endMutation.mutate(live.id, {
@@ -139,7 +166,7 @@ function RouteComponent() {
     </div>
   );
 
-  if (!permissions.community_lives_read) {
+  if (section === "lives" && !permissions.community_lives_read) {
     return wrap(
       <div className="ov-empty big lvx-em">
         <span>
@@ -182,7 +209,7 @@ function RouteComponent() {
           <b>{empty.title}</b>
           <small>{empty.description}</small>
           {canWrite && (activeTab === "live" || activeTab === "upcoming") && (
-            <button type="button" className="btn" onClick={goNew}>
+            <button type="button" className="btn" onClick={() => goNew(activeTab === "live" ? "agora" : "agendar")}>
               <I n={activeTab === "live" ? "video" : "plus"} cls="sm" />
               {activeTab === "live" ? "Transmitir agora" : "Agendar live"}
             </button>
@@ -222,7 +249,7 @@ function RouteComponent() {
               type="button"
               className="lvx-c lvx-nw"
               style={{ ["--k" as string]: lives.length }}
-              onClick={goNew}
+              onClick={() => goNew(activeTab === "upcoming" ? "agendar" : undefined)}
             >
               <span>
                 <I n="plus" />
@@ -307,44 +334,75 @@ function RouteComponent() {
     <>
       <div className="head fade lvhd">
         <div>
-          <h1>Lives</h1>
-          <p>Transmita ao vivo para a sua audiência e acompanhe o desempenho.</p>
+          <h1>Comunidade</h1>
+          <p>
+            {section === "groups"
+              ? "Os grupos de cada campanha: veja todos de uma vez ou abra um para gerenciar."
+              : "Transmita ao vivo para a sua audiência e acompanhe o desempenho."}
+          </p>
         </div>
-        {canWrite && (
-          <div className="btns">
-            <button type="button" className="btn out" onClick={goNew}>
+      </div>
+      <div className="tools fade lvtl cmg-bar">
+        <div className="seg cmg-sec" role="tablist" aria-label="Seção da comunidade">
+          <button type="button" role="tab" aria-selected={section === "lives"} className={section === "lives" ? "on" : ""} onClick={() => setSection("lives")}>
+            Lives
+          </button>
+          <div className={`cmg-x${section === "lives" ? " open" : ""}`} aria-hidden={section !== "lives"} onTransitionEnd={moveInd}>
+            <div className="cmg-xi">
+            <div className="seg cmg-sub" id="lvseg" ref={segRef}>
+              <i className="ind" ref={indRef} />
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  tabIndex={section === "lives" ? 0 : -1}
+                  className={activeTab === t.id ? "on" : ""}
+                  onClick={() => {
+                    setConfirmId(null);
+                    setActiveTab(t.id);
+                  }}
+                >
+                  {t.id === "live" && <i className="lvx-dot" />}
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            </div>
+          </div>
+          <button type="button" role="tab" aria-selected={section === "groups"} className={section === "groups" ? "on" : ""} onClick={() => setSection("groups")}>
+            Grupos
+          </button>
+          {permissions.campaigns_read ? (
+            <div className={`cmg-x${section === "groups" ? " open" : ""}`} aria-hidden={section !== "groups"}>
+              <div className="cmg-xi">
+              <CommunityCampaignPicker value={groupsCampaign} onChange={setGroupsCampaign} rows={groups.rows} tabIndex={section === "groups" ? 0 : -1} />
+              </div>
+            </div>
+          ) : null}
+        </div>
+        {section === "lives" && canWrite ? (
+          <div className="cmg-new">
+            <button type="button" className="btn out" onClick={() => goNew("agendar")}>
               <I n="cal" cls="sm" />
               Agendar live
             </button>
-            <button type="button" className="btn" onClick={goNew}>
+            <button type="button" className="btn" onClick={() => goNew("agora")}>
               <i className="lvx-rec" />
               Transmitir agora
             </button>
           </div>
-        )}
+        ) : null}
+        {section === "groups" && !groupsCampaign && permissions.campaigns_read && permissions.campaigns_write ? (
+          <CommunityNewGroup rows={groups.rows} onPick={setGroupsCampaign} />
+        ) : null}
       </div>
-      <div className="tools fade lvtl">
-        <div className="seg" id="lvseg" ref={segRef}>
-          <i className="ind" ref={indRef} />
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={activeTab === t.id ? "on" : ""}
-              onClick={() => {
-                setConfirmId(null);
-                setActiveTab(t.id);
-              }}
-            >
-              {t.id === "live" && <i className="lvx-dot" />}
-              {t.label}
-            </button>
-          ))}
+      {section === "groups" ? (
+        <CommunityGroupsSection campaignId={groupsCampaign} onSelectCampaign={setGroupsCampaign} data={groups} />
+      ) : (
+        <div className="fade lvrs" key={activeTab}>
+          {body()}
         </div>
-      </div>
-      <div className="fade lvrs" key={activeTab}>
-        {body()}
-      </div>
+      )}
     </>,
   );
 }

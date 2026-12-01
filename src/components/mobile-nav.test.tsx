@@ -117,7 +117,7 @@ describe("MobileNav no escopo do workspace (app)", () => {
     expect(sheet.getAllByText("Workspace").some((el) => el.tagName === "SMALL")).toBe(true);
     expect(sheet.getByRole("button", { name: /Acme/ })).toBeInTheDocument();
     expect(sheet.getByText("Gestão de campanhas")).toBeInTheDocument();
-    expect(sheet.getByRole("button", { name: "Lives" })).toBeInTheDocument();
+    expect(sheet.getByRole("button", { name: "Comunidade" })).toBeInTheDocument();
     expect(sheet.getByText("Administração")).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: "Backoffice" })).toBeInTheDocument();
     // a estrutura do Admin não se replica no ambiente do cliente

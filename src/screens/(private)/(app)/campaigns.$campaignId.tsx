@@ -23,7 +23,6 @@ import { ManagementTab } from "@/components/campaign-tabs/management-tab";
 import { InfluencerSelectionTab } from "@/components/campaign-tabs/influencer-selection-tab";
 import { ContractsTab } from "@/components/campaign-tabs/contracts-tab";
 import { MetricsTab } from "@/components/campaign-tabs/metrics-tab";
-import { GroupsTab } from "@/components/campaign-tabs/groups-tab";
 import { CampaignDeleteModal } from "@/components/campaign-delete-modal";
 import { CampaignBoostAction } from "@/components/campaign-boost-action";
 import { ShareCampaignModal } from "@/components/share-campaign-modal";
@@ -379,7 +378,7 @@ function RouteComponent() {
   >(undefined);
 
   const dtabsRef = useRef<HTMLElement>(null);
-  const topTabKey = activeTab === "dashboard" ? "overview" : ["tasks", "groups", "contracts", "metrics"].includes(activeTab) ? "gest" : "manage";
+  const topTabKey = activeTab === "dashboard" ? "overview" : ["tasks", "contracts", "metrics"].includes(activeTab) ? "gest" : "manage";
   useLayoutEffect(() => {
     const root = dtabsRef.current;
     if (!root) return;
@@ -567,13 +566,6 @@ function RouteComponent() {
             onHighlightContentConsumed={handleHighlightContentConsumed}
           />
         );
-      case "groups":
-        return (
-          <GroupsTab
-            campaignId={campaignId}
-            canWrite={permissions.campaigns_write}
-          />
-        );
       case "selection":
         return (
           <InfluencerSelectionTab
@@ -628,10 +620,9 @@ function RouteComponent() {
   const FLOWS = [
     "selection",
   ];
-  const GEST_IDS = ["tasks", "groups", "contracts", "metrics"];
+  const GEST_IDS = ["tasks", "contracts", "metrics"];
   const GEST_LABEL: Record<string, string> = {
     tasks: "Tarefas",
-    groups: "Comunidade",
     contracts: "Contratos",
     metrics: "Métricas e conteúdos",
   };
@@ -662,7 +653,7 @@ function RouteComponent() {
   const pickTop = (t: "overview" | "manage" | "gest") => {
     if (t === "overview") setActiveTab("dashboard");
     else if (t === "manage") setActiveTab("management");
-    else setActiveTab(gestSubs[0] ?? "groups");
+    else setActiveTab(gestSubs[0] ?? "contracts");
   };
 
   return (
