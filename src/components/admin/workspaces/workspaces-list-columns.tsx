@@ -1,4 +1,5 @@
 import { AdminBadge, AdminEntityCell, AdminStatusBadge, type AdminTableColumn } from "@/components/admin/platform";
+import { PlanChip } from "@/components/admin/plans/plan-chip";
 import {
   formatBRLFromCents,
   formatDate,
@@ -154,6 +155,13 @@ export function buildWorkspaceColumns(definitions: Record<string, string> | unde
           <WorkspaceActivityLine activity={w.activity} />
         </div>
       ),
+    },
+    {
+      key: "plan",
+      header: "Plano",
+      width: "96px",
+      definition: <p>Plano atual: a concessão ativa e não vencida; sem ela, o plano padrão (Free). Agência não tem plano.</p>,
+      cell: (w) => <PlanChip plan={w.plan} />,
     },
     {
       key: "campaigns",
