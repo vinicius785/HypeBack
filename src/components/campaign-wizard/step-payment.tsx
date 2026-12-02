@@ -266,7 +266,7 @@ export function StepPayment({ formData, updateFormData, tried }: WizardStepProps
       extra = (
         <div className="pd one">
           <div className="pfields">
-            <p className="ncap">Cada criador informa o próprio valor ao se candidatar à campanha.</p>
+            <p className="ncap">Cada criador informa o próprio valor ao se inscrever na campanha.</p>
           </div>
         </div>
       );

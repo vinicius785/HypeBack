@@ -73,7 +73,7 @@ export const TREND: GrowthTrend = {
     campaigns_new_pct: null,
   },
   verdict: "piorando",
-  rule: "Última semana fechada contra a média das 3 anteriores em contas novas, candidaturas e campanhas novas: ±10% por métrica; 2 de 3 na mesma direção decidem.",
+  rule: "Última semana fechada contra a média das 3 anteriores em contas novas, inscrições e campanhas novas: ±10% por métrica; 2 de 3 na mesma direção decidem.",
 };
 
 export const FUNNEL: GrowthFunnel = {

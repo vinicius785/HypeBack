@@ -57,7 +57,7 @@ export const CAMPAIGN_DEFINITIONS: Record<string, string> = {
   workspace_owner: 'Não existe "responsável pela campanha" no banco: este é o proprietário do workspace.',
   participants: "Total = todas as participações; em andamento = os 14 estados que ocupam vaga.",
   deliveries_published: 'Conteúdos com status "publicado".',
-  pending_actions: "Participações aguardando ação do time do cliente.",
+  pending_actions: "Participações aguardando ação da equipe da marca.",
   committed_cents: "Reservas em aberto desta campanha (influencer_balance_entries com status reserved).",
   released_cents: 'Valor liberado a criadores desta campanha (pending_release + available + withdrawn). Não é "pago via PIX".',
   budget: BUDGET_DEFINITION,

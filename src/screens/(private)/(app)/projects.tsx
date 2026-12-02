@@ -68,7 +68,7 @@ function ProjectsPage() {
     </div>
   );
 
-  const header = (actions?: React.ReactNode) => <PageHeader title="Projetos" subtitle="Organize tarefas e entregas do time." actions={actions} />;
+  const header = (actions?: React.ReactNode) => <PageHeader title="Projetos" subtitle="Organize tarefas e entregas da equipe." actions={actions} />;
 
   if (!isAgency) {
     return wrap(
@@ -167,8 +167,8 @@ function ProjectsPage() {
         title="Seu primeiro projeto começa aqui"
         description={
           can.canCreate
-            ? "Projetos reúnem as tarefas, os prazos e os arquivos de uma entrega do time num só lugar."
-            : "Projetos reúnem as tarefas, os prazos e os arquivos de uma entrega do time. Peça a quem administra o workspace para criar o primeiro."
+            ? "Projetos reúnem as tarefas, os prazos e os arquivos de uma entrega da equipe num só lugar."
+            : "Projetos reúnem as tarefas, os prazos e os arquivos de uma entrega da equipe. Peça a quem administra o workspace para criar o primeiro."
         }
         action={newButton ?? undefined}
       >

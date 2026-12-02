@@ -57,7 +57,7 @@ function RouteComponent() {
   } else if (pathname.startsWith("/lives/")) {
     title = "Sala de controle";
   } else if (pathname === "/lives") {
-    title = "Comunidade";
+    title = "Lives";
   }
 
   // Páginas já portadas para o novo visual trazem o próprio título.

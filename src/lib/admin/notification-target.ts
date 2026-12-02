@@ -11,7 +11,7 @@ export const TARGET_SCREENS_PLAIN = [
   { value: "community_content", label: "Conteúdos" },
   { value: "community_groups", label: "Grupos" },
   { value: "profile", label: "Perfil" },
-  { value: "wallet", label: "Carteira" },
+  { value: "wallet", label: "Saldo" },
   { value: "media_kit", label: "Mídia kit" },
   { value: "social_networks", label: "Redes sociais" },
   { value: "campaign_history", label: "Histórico de campanhas" },

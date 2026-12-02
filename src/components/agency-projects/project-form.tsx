@@ -205,7 +205,7 @@ export function ProjectForm({ project, onClose, onSaved }: ProjectFormProps) {
               className="ni ta"
               rows={4}
               maxLength={AGENCY_PROJECT_LIMITS.projectDescription}
-              placeholder="Objetivo, escopo e observações para o time"
+              placeholder="Objetivo, escopo e observações para a equipe"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />

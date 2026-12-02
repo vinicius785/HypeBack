@@ -270,11 +270,11 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
           ? [
               `O workspace passa a ser uma conta de ${ACCOUNT_TYPE_LABEL[r.requested_type]}.`,
               "Campanhas, contratos, saldo e permissões não são alterados.",
-              "Quem aprovou e quando ficam registrados, e o time do workspace é avisado.",
+              "Quem aprovou e quando ficam registrados, e a equipe do workspace é avisado.",
             ]
           : [
               "O tipo de conta continua o mesmo.",
-              "O time do workspace é avisado e recebe o motivo que você escrever.",
+              "A equipe do workspace é avisado e recebe o motivo que você escrever.",
               "A decisão fica registrada no histórico.",
             ]
       }
@@ -282,7 +282,7 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
       pending={mutation.isPending}
       pendingLabel={approving ? "Aprovando…" : "Rejeitando…"}
       error={error}
-      reason={approving ? false : { label: "Motivo da rejeição (o time do workspace vê este texto)", placeholder: "Explique por que não foi aprovada" }}
+      reason={approving ? false : { label: "Motivo da rejeição (a equipe do workspace vê este texto)", placeholder: "Explique por que não foi aprovada" }}
       onClose={onClose}
       onConfirm={({ reason }) => {
         setError(null);
@@ -290,7 +290,7 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
           { decision: kind, reason: reason || undefined },
           {
             onSuccess: () => {
-              adminToast.success(approving ? "Solicitação aprovada. O tipo de conta foi alterado." : "Solicitação rejeitada. O time foi avisado.");
+              adminToast.success(approving ? "Solicitação aprovada. O tipo de conta foi alterado." : "Solicitação rejeitada. A equipe foi avisado.");
               onClose();
             },
             onError: (e) => setError(describeAdminError(e)),

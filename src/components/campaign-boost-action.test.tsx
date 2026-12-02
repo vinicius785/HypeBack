@@ -53,15 +53,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("CampaignBoostAction · os três estados", () => {
-  it("disponível: botão 'Impulsionar' com a explicação do Boost", async () => {
+  it("disponível: botão 'Usar Boost' com a explicação do Boost", async () => {
     renderHeader();
-    const button = await screen.findByRole("button", { name: "Impulsionar" });
+    const button = await screen.findByRole("button", { name: "Usar Boost" });
     expect(button).toBeEnabled();
     // o balãozinho explica o Boost ao passar o mouse (e some ao sair)
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     await userEvent.hover(button);
     const bubble = screen.getByRole("tooltip");
-    expect(bubble).toHaveTextContent("Impulsionar (Boost)");
+    expect(bubble).toHaveTextContent("Usar Boost");
     expect(bubble).toHaveTextContent(BOOST_HINT);
     expect(bubble).toHaveTextContent("1º lugar no Explorar e na seção “Campanhas em destaque” do app");
     expect(button).toHaveAccessibleDescription(expect.stringContaining(BOOST_HINT));
@@ -122,7 +122,7 @@ describe("CampaignBoostAction · botão desabilitado, com explicação", () => {
     ["inscrições fechadas", { registrationOpen: false }, /inscrições abertas/],
   ] as const)("%s", async (_name, props, text) => {
     renderHeader(props);
-    const button = await screen.findByRole("button", { name: "Impulsionar" });
+    const button = await screen.findByRole("button", { name: "Usar Boost" });
     expect(button).toBeDisabled();
     // o botão desabilitado não recebe o mouse: o balão abre pelo invólucro e traz o motivo
     await userEvent.hover(button.parentElement as HTMLElement);
@@ -134,7 +134,7 @@ describe("CampaignBoostAction · botão desabilitado, com explicação", () => {
 describe("CampaignBoostAction · primeiras 24 horas", () => {
   it("campanha criada há menos de 24 h: botão desabilitado e diz quando libera", async () => {
     renderHeader({ createdAt: "2026-11-12T03:00:00Z" }); // libera 13/11 às 00:00 em Brasília
-    const button = await screen.findByRole("button", { name: "Impulsionar" });
+    const button = await screen.findByRole("button", { name: "Usar Boost" });
     expect(button).toBeDisabled();
     await userEvent.hover(button.parentElement as HTMLElement);
     expect(screen.getByRole("tooltip")).toHaveTextContent(/primeiras 24 horas.*libera amanhã às 00:00/);
@@ -142,10 +142,10 @@ describe("CampaignBoostAction · primeiras 24 horas", () => {
 
   it("criada há mais de 24 h, ou sem a data: o botão libera", async () => {
     const { unmount } = renderHeader({ createdAt: "2026-11-11T14:00:00Z" });
-    expect(await screen.findByRole("button", { name: "Impulsionar" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Usar Boost" })).toBeEnabled();
     unmount();
     renderHeader({});
-    expect(await screen.findByRole("button", { name: "Impulsionar" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Usar Boost" })).toBeEnabled();
   });
 });
 
@@ -154,28 +154,28 @@ describe("CampaignBoostAction · usar o Boost", () => {
     svc.activateCampaignBoost.mockResolvedValue(ACTIVE);
     const user = userEvent.setup();
     renderHeader();
-    await user.click(await screen.findByRole("button", { name: "Impulsionar" }));
+    await user.click(await screen.findByRole("button", { name: "Usar Boost" }));
 
-    expect(screen.getByText("Usar o Boost agora?")).toBeInTheDocument();
+    expect(screen.getByText("Usar Boost agora?")).toBeInTheDocument();
     expect(screen.getByText("A campanha ficará em destaque por 24 horas e não será possível usar de novo.")).toBeInTheDocument();
     expect(svc.activateCampaignBoost).not.toHaveBeenCalled();
 
     // depois do POST o servidor já devolve o detalhe com o Boost ativo (o que a nova consulta traz)
     svc.getCampaign.mockResolvedValue({ id: ID, boost: ACTIVE });
-    await user.click(screen.getByRole("button", { name: "Usar o Boost" }));
+    await user.click(screen.getByRole("button", { name: "Ativar Boost" }));
     await waitFor(() => expect(svc.activateCampaignBoost).toHaveBeenCalledTimes(1));
     expect(svc.activateCampaignBoost).toHaveBeenCalledWith(ID);
     await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Boost ativado! Sua campanha está em destaque até 11:00"));
     expect(await screen.findByRole("timer")).toHaveTextContent("23:00:00");
-    expect(screen.queryByText("Usar o Boost agora?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Usar Boost agora?")).not.toBeInTheDocument();
   });
 
   it("cancelar a confirmação não chama o POST", async () => {
     const user = userEvent.setup();
     renderHeader();
-    await user.click(await screen.findByRole("button", { name: "Impulsionar" }));
+    await user.click(await screen.findByRole("button", { name: "Usar Boost" }));
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByText("Usar o Boost agora?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Usar Boost agora?")).not.toBeInTheDocument();
     expect(svc.activateCampaignBoost).not.toHaveBeenCalled();
   });
 
@@ -184,8 +184,8 @@ describe("CampaignBoostAction · usar o Boost", () => {
     svc.activateCampaignBoost.mockReturnValue(new Promise<CampaignBoost>((resolve) => (finish = resolve)));
     const user = userEvent.setup();
     renderHeader();
-    await user.click(await screen.findByRole("button", { name: "Impulsionar" }));
-    await user.click(screen.getByRole("button", { name: "Usar o Boost" }));
+    await user.click(await screen.findByRole("button", { name: "Usar Boost" }));
+    await user.click(screen.getByRole("button", { name: "Ativar Boost" }));
     const sending = await screen.findByRole("button", { name: "Ativando…" });
     expect(sending).toBeDisabled();
     await user.click(sending);
@@ -197,9 +197,9 @@ describe("CampaignBoostAction · usar o Boost", () => {
     svc.activateCampaignBoost.mockRejectedValue(Object.assign(new Error("O Boost desta campanha já foi usado."), { status: 409, code: "BOOST_ALREADY_USED" }));
     const user = userEvent.setup();
     renderHeader();
-    await user.click(await screen.findByRole("button", { name: "Impulsionar" }));
+    await user.click(await screen.findByRole("button", { name: "Usar Boost" }));
     svc.getCampaign.mockResolvedValue({ id: ID, boost: USED });
-    await user.click(screen.getByRole("button", { name: "Usar o Boost" }));
+    await user.click(screen.getByRole("button", { name: "Ativar Boost" }));
 
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith("O Boost desta campanha já foi usado."));
     expect(toasts.success).not.toHaveBeenCalled();
@@ -211,9 +211,9 @@ describe("CampaignBoostAction · usar o Boost", () => {
     svc.activateCampaignBoost.mockRejectedValue(Object.assign(new Error("Falha de rede"), { status: 0 }));
     const user = userEvent.setup();
     renderHeader();
-    await user.click(await screen.findByRole("button", { name: "Impulsionar" }));
-    await user.click(screen.getByRole("button", { name: "Usar o Boost" }));
+    await user.click(await screen.findByRole("button", { name: "Usar Boost" }));
+    await user.click(screen.getByRole("button", { name: "Ativar Boost" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Falha de rede");
-    expect(screen.getByRole("button", { name: "Usar o Boost" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Ativar Boost" })).toBeEnabled();
   });
 });

@@ -437,7 +437,7 @@ export function StepCreators({ formData, updateFormData, fieldErrors, tried }: W
           <SectionCard
             icon={<I n="sparkles" cls="sm" />}
             title="Nichos"
-            sub="Cada nicho dá um estilo ao seu time"
+            sub="Cada nicho dá um estilo à sua equipe"
             className={`wide ${rev("n", r2)}`.trim()}
             right={
               selectedMain.length ? (

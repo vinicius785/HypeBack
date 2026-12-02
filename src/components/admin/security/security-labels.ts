@@ -9,7 +9,7 @@ export const SEVERITY_TONE: Record<SecurityAlertSeverity, AdminBadgeTone> = { hi
 /** "App" (mobile-app) e "Painel" (backoffice); canal desconhecido ou ausente não inventa rótulo. */
 export function channelLabel(channel: SecurityAlertChannel | undefined): string | null {
   if (channel === "mobile-app") return "App";
-  if (channel === "backoffice") return "Painel";
+  if (channel === "backoffice") return "Backoffice";
   return null;
 }
 

@@ -18,7 +18,7 @@ export function growthFigure(
 
 export const ENGAGEMENT_LABEL: Record<string, string> = {
   app_open: "Abriu o app",
-  application: "Candidatura",
+  application: "Inscrição",
   script: "Roteiro",
   content: "Conteúdo",
   chat: "Chat da campanha",
@@ -51,7 +51,7 @@ export const FUNNEL_LABEL: Record<string, string> = {
   signups: "Cadastros",
   accounts_active: "Contas ativas",
   email_confirmed: "E-mail confirmado",
-  applied: "Já se candidataram",
+  applied: "Já se inscreveram",
   used_app_30d: "Usaram o app em 30 dias",
 };
 

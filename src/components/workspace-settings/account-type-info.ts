@@ -8,6 +8,6 @@ export const ACCOUNT_TYPE_INFO: Record<AccountType, { description: string; point
   },
   agency: {
     description: "Empresa que gerencia campanhas de diferentes marcas e clientes.",
-    points: ["Cadastra várias marcas dentro do workspace e vincula cada campanha a uma delas.", "Mantém um elenco próprio de criadores, convidados pela agência.", "O time pode atuar em todas as marcas ou só nas que forem atribuídas."],
+    points: ["Cadastra várias marcas dentro do workspace e vincula cada campanha a uma delas.", "Mantém um elenco próprio de criadores, convidados pela agência.", "A equipe pode atuar em todas as marcas ou só nas que forem atribuídas."],
   },
 };

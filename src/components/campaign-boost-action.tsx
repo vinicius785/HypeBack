@@ -32,7 +32,7 @@ export interface CampaignBoostActionProps {
   createdAt?: string | null;
 }
 
-export const BOOST_HINT = "Coloque sua campanha em destaque para os creators por 24 horas. Cada campanha tem direito a 1 Boost.";
+export const BOOST_HINT = "Coloque sua campanha em destaque para os criadores por 24 horas. Cada campanha tem direito a 1 Boost.";
 const BOOST_WHERE = "Ela fica em 1º lugar no Explorar e na seção “Campanhas em destaque” do app, e depois volta ao normal.";
 
 /**
@@ -81,7 +81,7 @@ function useNow(enabled: boolean): number {
 
 /** Por que o botão está desabilitado (ou `null` se pode usar). */
 function disabledReason({ published, registrationOpen, canWrite, unlocksAt, now }: Pick<CampaignBoostActionProps, "published" | "registrationOpen" | "canWrite"> & { unlocksAt: string | null; now: number }): string | null {
-  if (!canWrite) return "Você não tem permissão para impulsionar campanhas.";
+  if (!canWrite) return "Você não tem permissão para usar o Boost.";
   if (!published) return "Só campanhas publicadas podem ser impulsionadas. Publique a campanha para usar o Boost.";
   if (registrationOpen === false) return "Só campanhas com inscrições abertas podem ser impulsionadas.";
   if (unlocksAt) return `Nas primeiras 24 horas a campanha já fica em destaque. O Boost libera ${formatBoostEnd(unlocksAt, now)}.`;
@@ -91,7 +91,7 @@ function disabledReason({ published, registrationOpen, canWrite, unlocksAt, now 
 /**
  * Boost da campanha, nas ações do cabeçalho (cada campanha tem direito a 1 Boost: destaque para os criadores por 24 horas,
  * em 1º lugar no Explorar e em "Campanhas em destaque" do app). Três estados:
- *  - disponível: botão "Impulsionar" (a confirmação vem antes do POST); desabilitado, com a explicação, se a campanha não
+ *  - disponível: botão "Usar Boost" (a confirmação vem antes do POST); desabilitado, com a explicação, se a campanha não
  *    está publicada, está com inscrições fechadas ou a pessoa não pode escrever;
  *  - ativo: pílula preta com luz roxa, um raio que pulsa e o cronômetro do que falta (a dica traz o horário do fim, em
  *    Brasília);
@@ -173,7 +173,7 @@ export function CampaignBoostAction({ campaignId, boost, published, registration
   const reason = disabledReason({ published, registrationOpen, canWrite, unlocksAt: boostUnlocksAt(createdAt, now), now });
   return (
     <>
-      <BoostBubble title="Impulsionar (Boost)" content={`${BOOST_HINT} ${BOOST_WHERE}`} note={reason}>
+      <BoostBubble title="Usar Boost" content={`${BOOST_HINT} ${BOOST_WHERE}`} note={reason}>
         {({ describedBy }) => (
           <button
             type="button"
@@ -184,14 +184,14 @@ export function CampaignBoostAction({ campaignId, boost, published, registration
             onClick={() => setConfirming(true)}
           >
             <I n="sparkles" cls="sm" />
-            Impulsionar
+            Usar Boost
           </button>
         )}
       </BoostBubble>
 
       {confirming
         ? createPortal(
-            <Modal title="Usar o Boost agora?" onClose={close} panelClassName="max-w-md">
+            <Modal title="Usar Boost agora?" onClose={close} panelClassName="max-w-md">
               <p className="mb-6 text-sm text-neutral-600">
                 A campanha ficará em destaque por 24 horas e não será possível usar de novo.
               </p>
@@ -205,7 +205,7 @@ export function CampaignBoostAction({ campaignId, boost, published, registration
                   Cancelar
                 </Button>
                 <Button type="button" className="min-w-[120px] flex-1" disabled={mutation.isPending} onClick={confirm}>
-                  {mutation.isPending ? "Ativando…" : "Usar o Boost"}
+                  {mutation.isPending ? "Ativando…" : "Ativar Boost"}
                 </Button>
               </div>
             </Modal>,

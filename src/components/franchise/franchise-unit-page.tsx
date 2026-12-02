@@ -71,7 +71,7 @@ export function FranchiseUnitPage() {
             <dd>{unitName}</dd>
           </div>
           <div>
-            <dt>Rede</dt>
+            <dt>Marca-mãe</dt>
             <dd>{franchisorName}</dd>
           </div>
           <div>

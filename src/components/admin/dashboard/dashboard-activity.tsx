@@ -56,7 +56,7 @@ export function DashboardActivity({ query }: { query: UseQueryResult<AdminFeedRe
       <AdminEmptyState
         compact
         title="Nenhuma atividade ainda"
-        description="Ações do time e fatos da plataforma aparecem aqui assim que acontecerem."
+        description="Ações da equipe e fatos da plataforma aparecem aqui assim que acontecerem."
       />
     );
   } else {

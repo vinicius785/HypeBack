@@ -51,7 +51,7 @@ export function AdminTeamInviteDialog({
       open
       eyebrow="Equipe da plataforma"
       title="Convidar pessoa para a equipe"
-      description="A pessoa recebe um e-mail e aceita o convite ao entrar no painel com esse mesmo e-mail (se ainda não tiver conta, cria uma). Só então ganha acesso ao Admin."
+      description="A pessoa recebe um e-mail e aceita o convite ao entrar no Backoffice com esse mesmo e-mail (se ainda não tiver conta, cria uma). Só então ganha acesso ao Admin."
       confirmLabel="Enviar convite"
       pendingLabel="Enviando…"
       pending={mutation.isPending}

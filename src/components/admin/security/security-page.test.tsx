@@ -235,7 +235,7 @@ describe("Segurança: alertas", () => {
     expect(within(row).getByText("Baixa")).toBeInTheDocument();
     expect(within(row).getByText("Visto")).toBeInTheDocument();
     const detail = await openFirstAlert(user);
-    expect(detail.getByText("Painel")).toBeInTheDocument();
+    expect(detail.getByText("Backoffice")).toBeInTheDocument();
     expect(detail.getByRole("img", { name: "Gravidade Baixa, Conta vigiada" })).toBeInTheDocument();
     expect(detail.getByText("Visto em 10/11/2026 10:00")).toBeInTheDocument();
     expect(detail.getByText("“Era a própria pessoa”")).toBeInTheDocument();
@@ -336,7 +336,7 @@ describe("Segurança: alertas de ações no Admin (admin_action)", () => {
     expect(drawer().getByRole("heading", { level: 2, name: "Papel na equipe da plataforma alterado — Fulano Alvo" })).toBeInTheDocument();
     expect(drawer().getByText(/Feito por Marina Alves/)).toBeInTheDocument();
     expect(detail.queryByText("App")).toBeNull();
-    expect(detail.queryByText("Painel")).toBeNull();
+    expect(detail.queryByText("Backoffice")).toBeNull();
     expect(detail.queryByText("Conta vigiada")).toBeNull();
   });
 
@@ -466,7 +466,7 @@ describe("Segurança: alertas de ataque à API", () => {
     expect(detail.getByText(/5 tentativas negadas em 10 min vindas do IP/)).toBeInTheDocument();
     expect(detail.getAllByText("198.51.100.9").length).toBeGreaterThan(0);
     expect(detail.queryByText("App")).toBeNull();
-    expect(detail.queryByText("Painel")).toBeNull();
+    expect(detail.queryByText("Backoffice")).toBeNull();
     expect(drawer().queryByText(/Feito por|Conta suspeita:/)).toBeNull();
     expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
     // rota e status ficam em "Detalhes técnicos"
@@ -666,7 +666,7 @@ describe("Segurança: todos os tipos de alerta da sentinela", () => {
     expect(detail.getByText("Rede anônima")).toBeInTheDocument();
     expect(detail.getByText("18 tentativas bloqueadas de rede anônima (Tor/VPN) em 15 min")).toBeInTheDocument();
     expect(detail.queryByText("App")).toBeNull();
-    expect(detail.queryByText("Painel")).toBeNull();
+    expect(detail.queryByText("Backoffice")).toBeNull();
     expect(detail.queryByRole("button", { name: "Ver conta" })).toBeNull();
   });
 
@@ -757,7 +757,7 @@ describe("Segurança: conta vigiada com IP e aparelho", () => {
     serve({ alerts: [{ ...ALERT, details: { channel: "backoffice", ip: "203.0.113.8", device: "Windows", new_ip: false, user_agent: null } }] });
     const first = await renderPage();
     const detail = await openFirstAlert(first.user);
-    expect(detail.getByText("Painel")).toBeInTheDocument();
+    expect(detail.getByText("Backoffice")).toBeInTheDocument();
     expect(detail.getByText(/Windows/, { selector: ".adm-td-what" })).toHaveTextContent("Windows · IP 203.0.113.8");
     expect(detail.queryByText("IP novo")).toBeNull();
     first.unmount();

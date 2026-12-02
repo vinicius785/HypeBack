@@ -48,7 +48,7 @@ const COPY: Record<WorkspaceAction, ActionCopy> = {
   },
   reactivate: {
     title: "Reativar workspace",
-    description: "O workspace volta ao estado ativo e o time do cliente volta a acessá-lo.",
+    description: "O workspace volta ao estado ativo e a equipe da marca volta a acessá-lo.",
     confirm: "Reativar",
     pending: "Reativando…",
     done: "Workspace reativado.",
@@ -76,7 +76,7 @@ const COPY: Record<WorkspaceAction, ActionCopy> = {
   },
   restore: {
     title: "Restaurar workspace",
-    description: "O workspace excluído será restaurado e volta a existir para o time do cliente.",
+    description: "O workspace excluído será restaurado e volta a existir para a equipe da marca.",
     confirm: "Restaurar",
     pending: "Restaurando…",
     done: "Workspace restaurado.",

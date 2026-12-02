@@ -106,7 +106,7 @@ function SeenDialog({
           value={note}
           maxLength={NOTE_MAX}
           readOnly={mutation.isPending}
-          placeholder="Ex.: conferi com o time, foi a própria pessoa."
+          placeholder="Ex.: conferi com a equipe, foi a própria pessoa."
           data-adm-autofocus
           onChange={(event) => setNote(event.target.value)}
         />

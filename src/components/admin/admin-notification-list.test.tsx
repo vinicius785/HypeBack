@@ -150,7 +150,7 @@ describe("AdminNotificationList · tabela", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Detalhes de “Carteira liberada”" }));
     expect(screen.getByText("Ao tocar, abre")).toBeInTheDocument();
-    expect(screen.getByText("Carteira")).toBeInTheDocument();
+    expect(screen.getByText("Saldo")).toBeInTheDocument();
   });
 
   it("a linha abre os detalhes que ela corta: mensagem inteira, link, canais e criador", async () => {
