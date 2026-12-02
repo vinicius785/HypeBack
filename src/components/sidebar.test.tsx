@@ -118,7 +118,7 @@ describe("WORKSPACE_NAV (clientes)", () => {
           ["Campanhas", "/campaigns"],
           ["Franquias", "/franchise"],
           ["Criadores", "/creators"],
-          ["Lives", "/lives"],
+          ["Comunidade", "/lives"],
         ],
       ],
       ["Financeiro", [["Financeiro", "/financial"]]],
@@ -143,7 +143,7 @@ describe("WORKSPACE_NAV (clientes)", () => {
     const perm = (label: string) => WORKSPACE_NAV.flatMap((g) => g.items).find((i) => i.label === label)?.permission;
     expect(perm("Campanhas")).toBe("campaigns_read");
     expect(perm("Criadores")).toBe("catalog_read");
-    expect(perm("Lives")).toBe("community_lives_read");
+    expect(perm("Comunidade")).toBe("community_lives_read");
     expect(perm("Financeiro")).toBe("financial_read");
     expect(perm("Início")).toBeUndefined();
   });
@@ -178,7 +178,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     render(<Sidebar />);
     expect(screen.getByRole("button", { name: /Acme/ })).toHaveAttribute("aria-haspopup", "listbox");
     const items = within(nav());
-    for (const label of ["Início", "Campanhas", "Criadores", "Lives", "Financeiro"]) {
+    for (const label of ["Início", "Campanhas", "Criadores", "Comunidade", "Financeiro"]) {
       expect(items.getByRole("button", { name: label })).toBeInTheDocument();
     }
     for (const group of ["Workspace", "Gestão de campanhas", "Financeiro"]) {
@@ -218,7 +218,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     const items = within(nav());
     expect(items.getByRole("button", { name: "Início" })).toBeInTheDocument();
     expect(items.getByRole("button", { name: /Campanhas/ })).toBeInTheDocument();
-    for (const hidden of ["Marcas", "Projetos", "Criadores", "Lives", "Financeiro", "Backoffice"]) {
+    for (const hidden of ["Marcas", "Projetos", "Criadores", "Comunidade", "Financeiro", "Backoffice"]) {
       expect(items.queryByRole("button", { name: hidden })).not.toBeInTheDocument();
     }
   });
@@ -265,7 +265,7 @@ describe("Sidebar (escopo do workspace, como no app)", () => {
     expect(items.queryByRole("button", { name: "Financeiro" })).not.toBeInTheDocument();
     expect(items.queryByRole("group", { name: "Financeiro" })).not.toBeInTheDocument();
     expect(items.queryByRole("button", { name: "Criadores" })).not.toBeInTheDocument();
-    expect(items.queryByRole("button", { name: "Lives" })).not.toBeInTheDocument();
+    expect(items.queryByRole("button", { name: "Comunidade" })).not.toBeInTheDocument();
     expect(within(items.getByRole("group", { name: "Gestão de campanhas" })).getAllByRole("button")).toHaveLength(1);
   });
 
