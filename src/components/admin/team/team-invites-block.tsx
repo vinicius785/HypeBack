@@ -104,7 +104,7 @@ export function TeamInvitesBlock({ enabled }: { enabled: boolean }) {
       width: "minmax(0, 2fr)",
       primary: true,
       cell: (invite) => (
-        <AdminEntityCell name={invite.email} subtitle={invite.invited_by ? `Convidado por ${invite.invited_by}` : undefined} size={36} />
+        <AdminEntityCell name={invite.email} subtitle={invite.invited_by?.name ? `Convidado por ${invite.invited_by.name}` : undefined} size={36} />
       ),
     },
     {

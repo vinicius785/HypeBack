@@ -135,7 +135,7 @@ export function useAdminInviteTeamMember() {
 
 /** `POST /admin/platform-team/invites/:id/resend`: reenvia o e-mail e renova o prazo (72 h). */
 export function useAdminResendTeamInvite() {
-  return useAdminMutation<AdminPlatformInviteResult, { id: number }>({
+  return useAdminMutation<AdminPlatformInviteResult, { id: string }>({
     mutationFn: ({ id }, idempotencyKey) =>
       adminPost<AdminPlatformInviteResult>(adminPath`/admin/platform-team/invites/${id}/resend`, {}, { idempotencyKey }),
     invalidate: AFTER_INVITE_CHANGE,
@@ -144,7 +144,7 @@ export function useAdminResendTeamInvite() {
 
 /** `POST /admin/platform-team/invites/:id/cancel`: cancela o convite (motivo obrigatório). */
 export function useAdminCancelTeamInvite() {
-  return useAdminMutation<unknown, { id: number; reason: string }>({
+  return useAdminMutation<unknown, { id: string; reason: string }>({
     mutationFn: ({ id, reason }, idempotencyKey) =>
       adminPost(adminPath`/admin/platform-team/invites/${id}/cancel`, { reason }, { idempotencyKey }),
     invalidate: AFTER_INVITE_CHANGE,

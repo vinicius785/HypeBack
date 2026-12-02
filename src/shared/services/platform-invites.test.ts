@@ -10,10 +10,10 @@ const respond = (status: number, body: unknown) =>
 describe("convites da equipe da plataforma (quem recebe)", () => {
   it("traduz o contrato da API para o que o cartão usa", async () => {
     respond(200, {
-      data: [{ id: 7, role: "support", role_label: "Suporte", role_description: "Atende pedidos", invited_by_name: "Vini", expires_at: "2026-12-05T00:00:00Z", can_accept: false }],
+      data: [{ id: "0ff3909c-uuid", role: "support", role_label: "Suporte", role_description: "Atende pedidos", invited_by_name: "Vini", expires_at: "2026-12-05T00:00:00Z", can_accept: false }],
     });
     expect(await listMyPlatformInvites()).toEqual([
-      { id: 7, role: "support", roleLabel: "Suporte", roleDescription: "Atende pedidos", invitedByName: "Vini", expiresAt: "2026-12-05T00:00:00Z", canAccept: false },
+      { id: "0ff3909c-uuid", role: "support", roleLabel: "Suporte", roleDescription: "Atende pedidos", invitedByName: "Vini", expiresAt: "2026-12-05T00:00:00Z", canAccept: false },
     ]);
   });
 

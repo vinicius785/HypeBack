@@ -21,7 +21,7 @@ export function useMyPlatformInvites({ enabled = true }: { enabled?: boolean } =
 export function useAcceptPlatformInvite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => acceptMyPlatformInvite(id),
+    mutationFn: (id: string) => acceptMyPlatformInvite(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: MY_PLATFORM_INVITES_KEY }),
   });
 }
@@ -29,7 +29,7 @@ export function useAcceptPlatformInvite() {
 export function useDeclinePlatformInvite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => declineMyPlatformInvite(id),
+    mutationFn: (id: string) => declineMyPlatformInvite(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: MY_PLATFORM_INVITES_KEY }),
   });
 }
