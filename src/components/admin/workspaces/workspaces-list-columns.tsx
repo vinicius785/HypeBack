@@ -67,7 +67,7 @@ function OwnerCell({ workspace }: { workspace: AdminWorkspaceListItem }) {
             {owner.email}
             <br />
             <AdminBadge tone="warn" size="sm" title={owner.pending_step?.label}>
-              Dono ainda não confirmou o e-mail
+              Proprietário ainda não confirmou o e-mail
             </AdminBadge>
           </>
         ) : (

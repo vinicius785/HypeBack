@@ -47,8 +47,8 @@ async function fill({ type = "brand", name = "Marca Nova", owner = "Dona Nova", 
   const user = userEvent.setup();
   await user.selectOptions(screen.getByLabelText("Tipo da conta"), type);
   await user.type(screen.getByLabelText("Nome da marca ou agência"), name);
-  await user.type(screen.getByLabelText("Nome do dono"), owner);
-  await user.type(screen.getByLabelText("E-mail do dono"), email);
+  await user.type(screen.getByLabelText("Nome do proprietário"), owner);
+  await user.type(screen.getByLabelText("E-mail do proprietário"), email);
   await user.type(screen.getByLabelText(/^Motivo/), reason);
   return user;
 }
@@ -64,27 +64,27 @@ describe("WorkspaceCreateDialog (Nova conta)", () => {
   it("abre com o texto de apoio do convite e o botão travado até tudo estar válido", async () => {
     renderDialog();
     expect(screen.getByRole("dialog", { name: "Nova conta" })).toBeInTheDocument();
-    expect(screen.getByText("O dono recebe um e-mail de convite com um código para definir a senha. O código vale 7 dias.")).toBeInTheDocument();
+    expect(screen.getByText("O proprietário recebe um e-mail de convite com um código para definir a senha. O código vale 7 dias.")).toBeInTheDocument();
     expect(create()).toBeDisabled();
     const user = await fill();
     expect(create()).toBeEnabled();
     // um campo fora do limite trava de novo
-    await user.clear(screen.getByLabelText("Nome do dono"));
-    await user.type(screen.getByLabelText("Nome do dono"), "A");
+    await user.clear(screen.getByLabelText("Nome do proprietário"));
+    await user.type(screen.getByLabelText("Nome do proprietário"), "A");
     expect(create()).toBeDisabled();
   });
 
   it("valida os limites no cliente: nomes de 2 a 100, e-mail válido até 254 (o motivo de 5 a 500 é do próprio diálogo)", async () => {
     renderDialog();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("E-mail do dono"), "isso-nao-e-email");
+    await user.type(screen.getByLabelText("E-mail do proprietário"), "isso-nao-e-email");
     await user.tab();
     expect(screen.getByText(/Informe um e-mail válido/)).toBeInTheDocument();
     await user.click(screen.getByLabelText("Nome da marca ou agência"));
     await user.tab();
     expect(screen.getByText("O nome deve ter de 2 a 100 caracteres.")).toBeInTheDocument();
     expect(screen.getByLabelText("Nome da marca ou agência")).toHaveAttribute("maxlength", "100");
-    expect(screen.getByLabelText("E-mail do dono")).toHaveAttribute("maxlength", "254");
+    expect(screen.getByLabelText("E-mail do proprietário")).toHaveAttribute("maxlength", "254");
   });
 
   it("envia o corpo do contrato (e-mail aparado e em minúsculas), com Idempotency-Key v4, e no sucesso avisa e abre o workspace", async () => {
