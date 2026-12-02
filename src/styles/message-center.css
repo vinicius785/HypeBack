@@ -192,3 +192,40 @@
 .pv .mc-recover .btn { height: 38px; width: 100%; justify-content: center; gap: 8px; font-size: 13px; background: #fff; box-shadow: 0 0 0 1.5px rgba(5,5,5,.14) inset; }
 .pv .mc-recover .btn:hover:not(:disabled) { box-shadow: 0 0 0 1.5px #0a0a0b inset; }
 .pv .mc-recover small { color: var(--muted); font-size: 12px; }
+
+/* ===== Canais com nome (novo canal, detalhes, lista de pessoas) ===== */
+.pv .tg-av { display: grid; place-items: center; border-radius: 16px; background: var(--ink); flex: none; }
+.pv .tg-form { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 22px; padding: 6px 24px 24px; }
+.pv .tg-f { display: flex; flex-direction: column; gap: 9px; font-size: 13px; min-width: 0; }
+.pv .tg-f > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-weight: 700; }
+.pv .tg-f > span em { font-style: normal; font-weight: 500; color: var(--muted); font-size: 12px; }
+.pv .tg-f > input, .pv .tg-inline input { height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--bg); font: inherit; font-size: 14.5px; outline: 0; min-width: 0; }
+.pv .tg-f > input:focus, .pv .tg-inline input:focus { box-shadow: 0 0 0 2px var(--ink); }
+.pv .tg-inline { display: flex; gap: 8px; }
+.pv .tg-inline input { flex: 1; }
+.pv .tg-inline .btn { height: 44px; white-space: nowrap; }
+.pv .tg-name { font-size: 16px; letter-spacing: -.02em; }
+.pv .tg-pick { display: flex; flex-direction: column; gap: 8px; }
+.pv .tg-ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; scrollbar-width: thin; }
+.pv .tg-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; cursor: pointer; transition: background .2s; }
+.pv .tg-row:hover { background: var(--bg); }
+.pv .tg-row.static { cursor: default; }
+.pv .tg-row.static:hover { background: none; }
+.pv .tg-row input { position: absolute; opacity: 0; pointer-events: none; }
+.pv .tg-row > .tg-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pv .tg-row .iav { flex: none; }
+.pv .tg-row b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .tg-row small { color: var(--muted); font-size: 12px; }
+.pv .tg-ck { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(5,5,5,.2); transition: background .2s; }
+.pv .tg-ck .ico { width: 13px; height: 13px; }
+.pv .tg-row.on .tg-ck { background: var(--ink); color: #fff; box-shadow: none; }
+.pv .tg-row:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
+.pv .tg-row:has(input:disabled) { cursor: default; opacity: .7; }
+.pv .tg-none { margin: 4px 2px; color: var(--muted); font-size: 13px; }
+.pv .tg-rm { flex: none; height: 30px; padding: 0 12px; border-radius: 99px; background: var(--bg); font-size: 12px; font-weight: 700; color: #b91c1c; }
+.pv .tg-rm:hover { background: #fef2f2; }
+.pv .tg-act { display: flex; justify-content: flex-end; gap: 8px; }
+.pv .tg-danger { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1.5px solid var(--bg); }
+.pv .tg-leave { color: #b91c1c; }
+.pv .tg-det-btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.pv .tg-form .btn:disabled { opacity: .45; cursor: not-allowed; }

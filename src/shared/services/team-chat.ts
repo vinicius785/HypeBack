@@ -22,11 +22,23 @@ export type TeamChatMessage = {
   client_id: string | null;
 };
 /** `Conversation` do contrato (o nome curto já é usado pela aba Criadores). */
+/** Canal com nome (`kind: "group"`): só vem preenchido nele; no canal "Equipe" e no 1 a 1 é `null`. */
+export type TeamChatGroupInfo = {
+  name: string;
+  archived: boolean;
+  archived_at: string | null;
+  /** `user_id` de quem criou o canal. */
+  created_by: number | null;
+  members_count: number;
+  /** A pessoa logada participa do canal (owner/admin enxergam canais de que não participam). */
+  is_member: boolean;
+};
 export type TeamChatConversation = {
   id: string;
-  kind: "channel" | "direct";
+  kind: "channel" | "direct" | "group";
   title: string; // "Equipe" no canal; nome do outro no 1 a 1
   peer: { user_id: number; name: string; avatar: string | null } | null; // só em direct
+  group?: TeamChatGroupInfo | null; // só em group
   last_message: {
     body: string;
     sender_id: number;
@@ -195,11 +207,23 @@ export function mapConversation(raw: unknown): TeamChatConversation {
   const o = (raw ?? {}) as Record<string, unknown>;
   const peer = o.peer as Record<string, unknown> | null | undefined;
   const last = o.last_message as Record<string, unknown> | null | undefined;
-  const kind = o.kind === "direct" ? "direct" : "channel";
+  const kind = o.kind === "direct" ? "direct" : o.kind === "group" ? "group" : "channel";
+  const group = o.group as Record<string, unknown> | null | undefined;
   return {
     id: str(o.id),
     kind,
-    title: str(o.title) || (kind === "channel" ? "Equipe" : peer ? str(peer.name) : ""),
+    title: str(o.title) || (kind === "channel" ? "Equipe" : kind === "group" ? str(group?.name) : peer ? str(peer.name) : ""),
+    group:
+      kind === "group" && group
+        ? {
+            name: str(group.name),
+            archived: group.archived === true,
+            archived_at: strOrNull(group.archived_at),
+            created_by: group.created_by == null ? null : num(group.created_by),
+            members_count: Math.max(0, num(group.members_count)),
+            is_member: group.is_member !== false,
+          }
+        : null,
     peer:
       kind === "direct" && peer
         ? { user_id: num(peer.user_id), name: str(peer.name), avatar: strOrNull(peer.avatar) }
@@ -326,4 +350,87 @@ export async function getTeamChatUnread(): Promise<TeamChatUnread> {
     for (const [id, n] of Object.entries(data.by_conversation as Record<string, unknown>)) by[id] = Math.max(0, num(n));
   }
   return { total: Math.max(0, num(data?.total)), by_conversation: by };
+}
+
+
+// ── Canais com nome (contrato: docs/comunicacao-interna-api.md da API; owner/admin gerenciam) ───────────────────────
+
+/** Nome do canal: 1 a 80 caracteres; até 200 pessoas ao criar. */
+export const TEAM_CHAT_GROUP_NAME_MAX = 80;
+export const TEAM_CHAT_GROUP_MAX_MEMBERS = 200;
+
+/** Códigos de recusa dos canais, com o texto para a pessoa. */
+const GROUP_ERROR_TEXT: Record<string, string> = {
+  TEAM_CHAT_GROUP_FORBIDDEN: "Só o dono ou um administrador do workspace gerencia os canais.",
+  TEAM_CHAT_GROUP_INVALID_MEMBERS: "Alguma pessoa escolhida não faz parte da equipe deste workspace.",
+  TEAM_CHAT_GROUP_ARCHIVED: "Este canal está arquivado: só leitura.",
+};
+
+/** Texto de erro de uma operação de canal (código do servidor quando conhecido; senão a mensagem ou o padrão). */
+export function groupErrorText(error: unknown, fallback: string): string {
+  const code = (error as { code?: unknown; error?: unknown } | null)?.code ?? (error as { error?: unknown } | null)?.error;
+  if (typeof code === "string" && GROUP_ERROR_TEXT[code]) return GROUP_ERROR_TEXT[code];
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+export type TeamChatGroupMember = { user_id: number; name: string; avatar: string | null; role: string };
+
+const groupPath = (groupId: string) => `/team-chat/groups/${encodeURIComponent(groupId)}`;
+
+export async function createTeamChatGroup(input: { name: string; member_ids?: number[] }): Promise<TeamChatConversation> {
+  const response = await fetch(getApiUrl("/team-chat/groups"), {
+    method: "POST",
+    headers: headers(true),
+    body: JSON.stringify({ name: input.name.trim(), ...(input.member_ids?.length ? { member_ids: input.member_ids } : {}) }),
+  });
+  return mapConversation(await parse<unknown>(response, "Não foi possível criar o canal"));
+}
+
+export async function renameTeamChatGroup(groupId: string, name: string): Promise<TeamChatConversation> {
+  const response = await fetch(getApiUrl(groupPath(groupId)), {
+    method: "PATCH",
+    headers: headers(true),
+    body: JSON.stringify({ name: name.trim() }),
+  });
+  return mapConversation(await parse<unknown>(response, "Não foi possível renomear o canal"));
+}
+
+export async function setTeamChatGroupArchived(groupId: string, archived: boolean): Promise<TeamChatConversation> {
+  const response = await fetch(getApiUrl(`${groupPath(groupId)}/${archived ? "archive" : "unarchive"}`), {
+    method: "POST",
+    headers: headers(true),
+  });
+  return mapConversation(await parse<unknown>(response, archived ? "Não foi possível arquivar o canal" : "Não foi possível desarquivar o canal"));
+}
+
+/** Canais (inclusive arquivados, quando pedido): o dono e os administradores enxergam todos; os demais, só os seus. */
+export async function listTeamChatGroups(options: { includeArchived?: boolean } = {}): Promise<TeamChatConversation[]> {
+  const search = new URLSearchParams({ per_page: "100" });
+  if (options.includeArchived) search.set("include_archived", "true");
+  const response = await fetch(getApiUrl(`/team-chat/groups?${search.toString()}`), { headers: headers() });
+  const data = await parse<unknown[]>(response, "Não foi possível carregar os canais", true);
+  return (Array.isArray(data) ? data : []).map(mapConversation);
+}
+
+export async function listTeamChatGroupMembers(groupId: string): Promise<TeamChatGroupMember[]> {
+  const response = await fetch(getApiUrl(`${groupPath(groupId)}/members`), { headers: headers() });
+  const data = await parse<unknown[]>(response, "Não foi possível carregar os membros do canal");
+  return (Array.isArray(data) ? data : []).map(mapMember);
+}
+
+export async function addTeamChatGroupMembers(groupId: string, userIds: number[]): Promise<TeamChatGroupMember[]> {
+  const response = await fetch(getApiUrl(`${groupPath(groupId)}/members`), {
+    method: "POST",
+    headers: headers(true),
+    body: JSON.stringify({ user_ids: userIds }),
+  });
+  const data = await parse<unknown[]>(response, "Não foi possível adicionar ao canal");
+  return (Array.isArray(data) ? data : []).map(mapMember);
+}
+
+/** Tira uma pessoa do canal; a própria pessoa saindo é o mesmo pedido. */
+export async function removeTeamChatGroupMember(groupId: string, userId: number): Promise<void> {
+  const response = await fetch(getApiUrl(`${groupPath(groupId)}/members/${userId}`), { method: "DELETE", headers: headers() });
+  if (response.ok) return;
+  throw buildApiError(response.status, await readBody(response), "Não foi possível tirar a pessoa do canal");
 }

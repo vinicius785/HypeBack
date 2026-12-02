@@ -27,11 +27,11 @@ export function attachmentSummary(attachments: Pick<TeamChatAttachment, "mime_ty
 /** Prévia da lista: no canal leva o nome de quem falou; no 1 a 1 só marca as minhas ("Você: "). */
 export function conversationPreview(conversation: TeamChatConversation, me: number | null): string {
   const last = conversation.last_message;
-  if (!last) return conversation.kind === "channel" ? "Converse com toda a equipe" : "Nenhuma mensagem ainda";
+  if (!last) return conversation.kind === "channel" ? "Converse com toda a equipe" : conversation.kind === "group" ? "Nenhuma mensagem no canal ainda" : "Nenhuma mensagem ainda";
   const text = last.body.trim() || (last.has_attachments ? "Anexo" : "");
   const mine = me != null && last.sender_id === me;
   if (mine) return `Você: ${text}`;
-  if (conversation.kind === "channel") return `${last.sender_name.split(/\s+/)[0] || "Alguém"}: ${text}`;
+  if (conversation.kind === "channel" || conversation.kind === "group") return `${last.sender_name.split(/\s+/)[0] || "Alguém"}: ${text}`;
   return text;
 }
 
