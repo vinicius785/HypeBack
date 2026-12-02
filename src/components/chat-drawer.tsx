@@ -18,6 +18,7 @@ import { TeamChatTab } from "@/components/team-chat/team-chat-tab";
 import { FranchiseChatTab } from "@/components/franchise/franchise-chat-tab";
 import { useFranchiseAccess, useFranchiseChatConversations } from "@/hooks/use-franchise";
 import { useNotifications } from "@/hooks/use-notifications";
+import { useCampaignInboxUnread } from "@/hooks/use-campaign-inbox";
 import { useTeamChat } from "@/hooks/use-team-chat";
 import { useTeamChatEnabled, useTeamChatUnread } from "@/hooks/use-team-chat-queries";
 
@@ -70,7 +71,10 @@ function ChatDrawerButtonInner() {
   const notificationsQuery = useNotifications();
   const notifications = notificationsQuery.data ?? [];
   const workspaceId = useWorkspaceQueryKey();
-  const creatorsUnread = useMemo(() => countCreatorsUnread(notifications), [notifications]);
+  // Selo dos criadores: a soma da caixa única da API (todas as campanhas); sem ela, a das notificações.
+  const inboxUnread = useCampaignInboxUnread();
+  const notificationsUnread = useMemo(() => countCreatorsUnread(notifications), [notifications]);
+  const creatorsUnread = inboxUnread.isSuccess ? inboxUnread.data.total_unread : notificationsUnread;
   const enabled = useTeamChatEnabled();
   const teamQuery = useTeamChatUnread(enabled);
   // Dentro do layout do app o socket é do `TeamChatProvider` (sobrevive à troca de topo entre as telas); fora dele,
