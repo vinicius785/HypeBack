@@ -12,3 +12,10 @@ vi.mock("@/hooks/use-workspace-plan", () => ({
   usePlanGate: () => () => true,
   usePlanFeature: () => true,
 }));
+
+// A caixa única de conversas vem da API; nos testes ela fica "indisponível" (a aba Criadores usa a lista de antes), salvo nos testes
+// que a mockam por conta própria.
+vi.mock("@/hooks/use-campaign-inbox", () => ({
+  useCampaignInbox: () => ({ data: undefined, isSuccess: false, isLoading: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: () => undefined }),
+  useCampaignInboxUnread: () => ({ data: undefined, isSuccess: false }),
+}));

@@ -7,8 +7,10 @@ import { ConversationRow } from "@/components/message-center/conversation-row";
 import { FilterRow, ListSearch, ListSkeleton, StateBlock, type ListFilter } from "@/components/message-center/list-parts";
 import { Av, I } from "@/components/prototype/ui";
 import { useCampaigns } from "@/hooks/use-campaigns";
+import { useCampaignInbox } from "@/hooks/use-campaign-inbox";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useWorkspaceQueryKey, withWorkspaceKey } from "@/hooks/use-workspace-query-key";
+import { inboxToConversation } from "@/shared/services/campaign-inbox";
 import { getCampaignUsers } from "@/shared/services/campaign-users";
 import { fmtTime } from "@/shared/utils/chat-time";
 
@@ -42,6 +44,11 @@ export function CreatorsChatTab({ top, request, extra, onExtraChange, onThreadCh
   const [filter, setFilter] = useState<ListFilter>("all");
   const navigate = useNavigate();
   const { data: notifications = [], isLoading: loadingNotifications } = useNotifications();
+  // Caixa única da API (todas as campanhas, por última mensagem, com não lidas). Sem ela (API antiga, plano sem a chave ou sem acesso),
+  // a aba segue como antes: lista montada das notificações, do que o navegador lembra e do "Recuperar conversas antigas".
+  const inbox = useCampaignInbox();
+  const inboxOn = inbox.isSuccess;
+  const inboxConvs = useMemo(() => (inbox.data?.pages ?? []).flatMap((page) => page.items).map(inboxToConversation), [inbox.data]);
 
   // Pedido de abertura (botão "Chat" de um criador na campanha): entra na lista mesmo sem notificação.
   useLayoutEffect(() => {
@@ -113,16 +120,17 @@ export function CreatorsChatTab({ top, request, extra, onExtraChange, onThreadCh
   };
 
   const convs = useMemo(() => {
-    const base = mergeConversations(buildConversations(notifications), stored);
+    const base = inboxOn ? inboxConvs : mergeConversations(buildConversations(notifications), stored);
     const withAv = (c: Conversation) => ({ ...c, avatar: c.avatar || avatars.get(c.id) });
     if (extra && !base.some((c) => c.id === extra.id)) return [extra, ...base].map(withAv);
     return base.map(withAv);
-  }, [notifications, stored, extra, avatars]);
+  }, [inboxOn, inboxConvs, notifications, stored, extra, avatars]);
 
   useEffect(() => {
-    if (loadingNotifications || convs.length === 0) return;
+    // Com a caixa da API não há o que lembrar no navegador.
+    if (inboxOn || loadingNotifications || convs.length === 0) return;
     saveStoredConversations(workspaceId, convs);
-  }, [convs, workspaceId, loadingNotifications]);
+  }, [inboxOn, convs, workspaceId, loadingNotifications]);
 
   const current = convs.find((c) => c.id === sel) ?? null;
   useLayoutEffect(() => {
@@ -153,7 +161,7 @@ export function CreatorsChatTab({ top, request, extra, onExtraChange, onThreadCh
   };
 
   let body;
-  if (loadingNotifications && emptyAll) {
+  if ((loadingNotifications || inbox.isLoading) && emptyAll) {
     body = <ListSkeleton label="Carregando conversas..." />;
   } else if (emptyAll) {
     body = (
@@ -212,6 +220,14 @@ export function CreatorsChatTab({ top, request, extra, onExtraChange, onThreadCh
           <ListSearch value={q} onChange={setQ} placeholder="Buscar criador ou campanha" />
           <FilterRow filter={filter} onFilter={setFilter} unread={unreadCount} />
           <div className="mc-items">{body}</div>
+          {inboxOn && inbox.hasNextPage ? (
+            <div className="mc-recover">
+              <button type="button" className="btn out" onClick={() => void inbox.fetchNextPage()} disabled={inbox.isFetchingNextPage}>
+                {inbox.isFetchingNextPage ? "Carregando…" : "Carregar mais conversas"}
+              </button>
+            </div>
+          ) : null}
+          {inboxOn ? null : (
           <div className="mc-recover">
             <button type="button" className="btn out" onClick={recover} disabled={!!recovering || allCampaigns.length === 0}>
               <I n="refresh" cls={`sm${recovering ? " spin" : ""}`} />
@@ -227,6 +243,7 @@ export function CreatorsChatTab({ top, request, extra, onExtraChange, onThreadCh
               <small>{recoveredN === 0 ? "Nenhuma conversa antiga encontrada." : `${recoveredN} ${recoveredN === 1 ? "conversa recuperada" : "conversas recuperadas"}.`}</small>
             ) : null}
           </div>
+          )}
         </>
       }
       thread={
