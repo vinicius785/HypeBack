@@ -476,7 +476,7 @@ function NichesRow({
 
       {open && (
         <Modal
-          title="Nichos do influenciador"
+          title="Nichos do criador"
           onClose={() => setOpen(false)}
           panelClassName="max-w-md"
         >
@@ -576,7 +576,7 @@ function PricesTriggerAndModal({
       >
         <div className="flex min-w-0 flex-col">
           <span className="text-[10px] font-semibold uppercase tracking-wide text-primary-700">
-            Preços do influenciador
+            Preços do criador
           </span>
         </div>
         <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary-700">
@@ -635,7 +635,7 @@ function PricesDetailModal({
 
   return (
     <Modal
-      title={hasRequirements ? "Custo para esta campanha" : "Preços do influenciador"}
+      title={hasRequirements ? "Custo para esta campanha" : "Preços do criador"}
       onClose={onClose}
       panelClassName="max-w-md"
     >
@@ -664,7 +664,7 @@ function PricesDetailModal({
         {extraRows.length > 0 && (
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-              {hasRequirements ? "Outros preços do influenciador" : "Formatos precificados"}
+              {hasRequirements ? "Outros preços do criador" : "Formatos precificados"}
             </p>
             <div className="flex flex-col divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-neutral-50/40">
               {extraRows.map((row) => (
@@ -695,7 +695,7 @@ function PricesDetailModal({
                 <Icon name="TriangleAlert" size={14} color="#b45309" />
                 <span>
                   {missingRequired === 1
-                    ? "1 formato sem preço definido pelo influenciador. Será necessário negociar antes da aprovação."
+                    ? "1 formato sem preço definido pelo criador. Será necessário negociar antes da aprovação."
                     : `${missingRequired} formatos sem preço definido. Será necessário negociar antes da aprovação.`}
                 </span>
               </p>

@@ -26,7 +26,7 @@ function RouteComponent() {
 
         <p className="text-[15px] leading-relaxed text-neutral-500">
           A partir de agora você tem acesso à nossa plataforma completa para
-          conectar sua marca aos influenciadores certos.
+          conectar sua marca aos criadores certos.
         </p>
       </div>
 

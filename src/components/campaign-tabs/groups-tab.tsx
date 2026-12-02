@@ -144,7 +144,7 @@ export function GroupsTab({ campaignId, canWrite }: GroupsTabProps) {
           maxLength={80}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Ex.: Creators da campanha"
+          placeholder="Ex.: Criadores da campanha"
           autoComplete="off"
         />
       </label>

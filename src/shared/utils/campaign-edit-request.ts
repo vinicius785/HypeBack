@@ -136,7 +136,7 @@ export function buildCampaignUpdatePayloadFromForm(
         if (formData.paymentFixedAmount) {
           baseDetails.amount = currencyToNumber(formData.paymentFixedAmount);
           baseDetails.currency = "BRL";
-          baseDetails.description = withBonus("Pagamento fixo por influenciador");
+          baseDetails.description = withBonus("Pagamento fixo por criador");
         }
         break;
       case "swap":

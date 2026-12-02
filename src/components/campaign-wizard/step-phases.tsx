@@ -392,7 +392,7 @@ export function StepPhases({ formData, updateFormData, tried }: WizardStepProps)
         {rightsOn ? (
           <div className="n4rt fin">
             <div className="n4rg">
-              <label className="n4l">Onde a imagem do influenciador será usada?</label>
+              <label className="n4l">Onde a imagem do criador será usada?</label>
               <div className="nchips">
                 {USOS.map((u) => {
                   const on = usosSel.includes(u);
@@ -594,7 +594,7 @@ export function StepPhases({ formData, updateFormData, tried }: WizardStepProps)
                     on={p.requiresProductReceipt === true}
                     onChange={(v) => patch(i, { requiresProductReceipt: v })}
                     label="Exigir confirmação de recebimento nesta fase"
-                    sub="O conteúdo só poderá ser enviado depois que o influenciador confirmar que recebeu o produto."
+                    sub="O conteúdo só poderá ser enviado depois que o criador confirmar que recebeu o produto."
                   />
                 </div>
               ) : null}

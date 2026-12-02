@@ -136,7 +136,7 @@ export function ShareCampaignModal({
       <div className="flex flex-col gap-6">
         <div className="min-w-0 flex flex-col gap-2 text-sm text-neutral-700 leading-relaxed">
           <p>
-            Envie esse link para convidar influenciadores externos. Eles poderão visualizar os detalhes da campanha e confirmar a participação diretamente pelo link.
+            Envie esse link para convidar criadores externos. Eles poderão visualizar os detalhes da campanha e confirmar a participação diretamente pelo link.
           </p>
         </div>
         <div className="flex flex-col gap-2">

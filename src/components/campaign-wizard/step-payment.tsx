@@ -11,7 +11,7 @@ import "@/styles/cpa-modes.css";
 
 const PAYS: Array<[string, string, string]> = [
   ["fixed", "Valor fixo por conteúdo", "Você define quanto paga por conteúdo publicado"],
-  ["price", "Preço definido pelo influenciador", "Cada criador propõe o próprio valor ao se candidatar"],
+  ["price", "Preço definido pelo criador", "Cada criador propõe o próprio valor ao se candidatar"],
   ["individual_price", "Valor individual por criador", "Você negocia e define o valor de cada pessoa"],
   ["swap", "Permuta", "O pagamento é em produtos ou serviços"],
   ["cpa", "CPA (custo por ação)", "Paga por ações geradas, como cliques e compras"],
@@ -27,7 +27,7 @@ const PICON: Record<string, string> = {
 };
 const PSHORT: Record<string, string> = {
   fixed: "Valor fixo",
-  price: "Preço do influenciador",
+  price: "Preço do criador",
   individual_price: "Valor individual",
   swap: "Permuta",
   cpa: "CPA",
@@ -394,7 +394,7 @@ export function StepPayment({ formData, updateFormData, tried }: WizardStepProps
                   <label className="n4l">Observações</label>
                   <input
                     className="ni"
-                    placeholder="Informações para o influenciador"
+                    placeholder="Informações para o criador"
                     autoComplete="off"
                     value={p.notes ?? ""}
                     onChange={(e) => patchProduct(p.id, { notes: e.target.value })}

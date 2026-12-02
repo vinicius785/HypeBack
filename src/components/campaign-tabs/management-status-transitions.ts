@@ -99,7 +99,7 @@ const TRANSITION_NOTES: Record<string, string> = {
   "script_correction->script_pending": "Novo roteiro enviado após correção",
   "script_correction->rejected": "Removido da campanha",
   // script_pending
-  "script_pending->awaiting_shipment": "Roteiro aprovado, produto sendo enviado ao influenciador",
+  "script_pending->awaiting_shipment": "Roteiro aprovado, produto sendo enviado ao criador",
   "script_pending->content_pending": "Roteiro aprovado, aguardando conteúdo",
   "script_pending->rejected": "Roteiro recusado",
   // awaiting_shipment

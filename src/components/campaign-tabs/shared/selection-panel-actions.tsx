@@ -174,7 +174,7 @@ function SelectionPanelActionsInner({
           toast.success(`${row.label} aprovado com sucesso!`);
           setReserveRow(null);
         },
-        onError: (e: Error) => toast.error(e?.message || "Erro ao aprovar influenciador"),
+        onError: (e: Error) => toast.error(e?.message || "Erro ao aprovar criador"),
       },
     );
   };
@@ -202,7 +202,7 @@ function SelectionPanelActionsInner({
       },
       {
         onSuccess: () => toast.success(`${row.label} movido para curadoria!`),
-        onError: (e: Error) => toast.error(e?.message || "Erro ao mover influenciador"),
+        onError: (e: Error) => toast.error(e?.message || "Erro ao mover criador"),
       },
     );
   };
@@ -217,10 +217,10 @@ function SelectionPanelActionsInner({
       },
       {
         onSuccess: () => {
-          toast.success("Influenciador reprovado");
+          toast.success("Criador reprovado");
           setRejectRow(null);
         },
-        onError: (e: Error) => toast.error(e?.message || "Erro ao reprovar influenciador"),
+        onError: (e: Error) => toast.error(e?.message || "Erro ao reprovar criador"),
       },
     );
   };

@@ -193,7 +193,7 @@ export async function getInfluencerProfile(
 
   if (!request.ok) {
     if (request.status === 404) {
-      const error = new Error("Influenciador não encontrado") as any;
+      const error = new Error("Criador não encontrado") as any;
       error.status = 404;
       throw error;
     }
@@ -237,7 +237,7 @@ export async function getPublicInfluencerProfile(
 
   if (!request.ok) {
     if (request.status === 404) {
-      const error = new Error("Influenciador não encontrado") as Error & { status?: number };
+      const error = new Error("Criador não encontrado") as Error & { status?: number };
       error.status = 404;
       throw error;
     }

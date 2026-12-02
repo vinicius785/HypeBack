@@ -31,7 +31,7 @@ export function RejectionModal({ influencer, onConfirm, onClose }: RejectionModa
   };
 
   return (
-    <Modal title="Reprovar influenciador" onClose={handleClose}>
+    <Modal title="Reprovar criador" onClose={handleClose}>
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-4">
           <Avatar src={influencer.avatar} alt={influencer.name} size="lg" />
@@ -43,8 +43,8 @@ export function RejectionModal({ influencer, onConfirm, onClose }: RejectionModa
 
         <div className="bg-danger-50 rounded-2xl p-4">
           <p className="text-sm text-danger-900">
-            O feedback é obrigatório ao reprovar um influenciador. Ele será enviado ao
-            influenciador para que possa entender o motivo da reprovação.
+            O feedback é obrigatório ao reprovar um criador. Ele será enviado ao
+            criador para que possa entender o motivo da reprovação.
           </p>
         </div>
 

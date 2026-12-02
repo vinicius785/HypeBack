@@ -11,7 +11,7 @@ const CAMPAIGN_TAB_DEFS: Array<{
   agencyOnly?: boolean;
 }> = [
   { id: "dashboard", label: "Dashboard", visible: (p) => p.campaigns_read },
-  { id: "selection", label: "Seleção de influenciadores", visible: (p) => p.influencers_read },
+  { id: "selection", label: "Seleção de criadores", visible: (p) => p.influencers_read },
   { id: "management", label: "Gerenciamento", visible: (p) => p.campaigns_read },
   { id: "tasks", label: "Tarefas", visible: (p) => p.campaigns_read, gestao: true, agencyOnly: true },
   { id: "contracts", label: "Contratos", visible: (p) => p.contracts_read, gestao: true },

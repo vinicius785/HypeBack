@@ -252,7 +252,7 @@ export function SendContractModal({
   // -----------------------------------------------------------------------
   const validate = (): boolean => {
     const next: Record<string, string> = {};
-    if (!influencerId) next.influencerId = "Selecione um influenciador.";
+    if (!influencerId) next.influencerId = "Selecione um criador.";
 
     if (!representativeEmail.trim()) {
       next.representativeEmail = "Obrigatório.";
@@ -449,10 +449,10 @@ export function SendContractModal({
             {/* Influenciador */}
             <div className="flex flex-col gap-1.5">
               <label className={labelClass}>
-                Influenciador <span className="text-red-500">*</span>
+                Criador <span className="text-red-500">*</span>
               </label>
               <Select
-                placeholder="Selecione o influenciador"
+                placeholder="Selecione o criador"
                 options={influencerOptions}
                 value={influencerId}
                 onChange={(v) => {
@@ -477,7 +477,7 @@ export function SendContractModal({
                 </div>
               )}
               <p className={fieldHint}>
-                O e-mail do influenciador será buscado automaticamente no
+                O e-mail do criador será buscado automaticamente no
                 cadastro do app mobile e não é exibido aqui.
               </p>
             </div>
@@ -801,7 +801,7 @@ function SignersSection({
         )}
       </div>
       <p className="text-xs text-neutral-500">
-        Envio simultâneo para os 3 signatários da marca + influenciador. Use
+        Envio simultâneo para os 3 signatários da marca + criador. Use
         e-mails distintos.
       </p>
 

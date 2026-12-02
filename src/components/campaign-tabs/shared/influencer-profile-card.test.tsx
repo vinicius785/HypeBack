@@ -75,7 +75,7 @@ describe("InfluencerProfileCard — nichos e sub-nichos", () => {
     fireEvent.click(screen.getByRole("button", { name: /ver mais 1 nicho/i }));
 
     expect(
-      screen.getByRole("heading", { name: "Nichos do influenciador" })
+      screen.getByRole("heading", { name: "Nichos do criador" })
     ).toBeInTheDocument();
     expect(screen.getByText("Skincare")).toBeInTheDocument();
     expect(screen.getByText(/3 nichos/)).toBeInTheDocument();

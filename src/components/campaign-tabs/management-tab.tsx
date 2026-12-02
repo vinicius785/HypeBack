@@ -594,12 +594,12 @@ export function ManagementTab({
             targetStatus,
             "Aprovado pelo usuário",
           );
-          toast.success("Influenciador aprovado com sucesso!");
+          toast.success("Criador aprovado com sucesso!");
           setIsModalOpen(false);
           setSelectedInfluencer(null);
         },
         onError: (error: Error) => {
-          toast.error(error?.message || "Erro ao aprovar influenciador");
+          toast.error(error?.message || "Erro ao aprovar criador");
         },
       },
     );
@@ -607,7 +607,7 @@ export function ManagementTab({
 
   const handleReject = (influencer: ExtendedInfluencer, feedback: string) => {
     if (!feedback.trim()) {
-      toast.error("Feedback é obrigatório ao recusar influenciador");
+      toast.error("Feedback é obrigatório ao recusar criador");
       return;
     }
 
@@ -633,14 +633,14 @@ export function ManagementTab({
             "rejected",
             feedback,
           );
-          toast.success("Influenciador recusado");
+          toast.success("Criador recusado");
           setIsRejectModalOpen(false);
           setRejectFeedback("");
           setIsModalOpen(false);
           setSelectedInfluencer(null);
         },
         onError: (error: Error) => {
-          toast.error(error?.message || "Erro ao recusar influenciador");
+          toast.error(error?.message || "Erro ao recusar criador");
         },
       },
     );
@@ -1836,7 +1836,7 @@ export function ManagementTab({
       {/* Modal de Rejeição */}
       {!readOnly && selectedInfluencer && isRejectModalOpen && (
         <Modal
-          title="Recusar influenciador"
+          title="Recusar criador"
           onClose={() => {
             setIsRejectModalOpen(false);
             setRejectFeedback("");
@@ -1865,8 +1865,8 @@ export function ManagementTab({
 
             <div className="bg-danger-50 rounded-2xl p-4">
               <p className="text-sm text-danger-900">
-                O feedback é obrigatório ao recusar um influenciador. Ele será
-                enviado ao influenciador para que possa entender o motivo da
+                O feedback é obrigatório ao recusar um criador. Ele será
+                enviado ao criador para que possa entender o motivo da
                 recusa.
               </p>
             </div>

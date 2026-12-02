@@ -85,10 +85,10 @@ export function useBulkAddInfluencers(campaignId: string) {
       queryClient.invalidateQueries({
         queryKey: ["campaigns", campaignId, "influencer-selection"],
       });
-      toast.success("Influenciadores adicionados com sucesso");
+      toast.success("Criadores adicionados com sucesso");
     },
     onError: (error: Error) => {
-      const message = error?.message || "Erro ao adicionar influenciadores";
+      const message = error?.message || "Erro ao adicionar criadores";
       toast.error(message);
     },
   });

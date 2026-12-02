@@ -435,7 +435,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                         )}
                       </span>
                       <span></span>
-                      <span>Influenciador</span>
+                      <span>Criador</span>
                       <span>Status</span>
                       <span className="r">{readOnly ? "" : "Ação"}</span>
                     </div>
@@ -643,7 +643,7 @@ function ContractSide({
     ["Expira em", formatDay(row.expiration_at), false],
   ];
   const signers: Array<[string, string, boolean]> = [
-    ["Influenciador", row.influencer_name, done],
+    ["Criador", row.influencer_name, done],
   ];
   if (row.representative_email)
     signers.push(["Representante da marca", row.representative_email, sent]);
@@ -837,7 +837,7 @@ function ContractDetailModal({
           <p className="text-sm font-semibold text-neutral-900">Signatários</p>
           <div className="flex flex-col gap-1 text-xs text-neutral-600">
             <SignerLine
-              label="Influenciador"
+              label="Criador"
               value="Resolvido pelo cadastro do app"
             />
             <SignerLine

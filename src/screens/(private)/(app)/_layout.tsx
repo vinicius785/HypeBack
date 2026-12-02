@@ -41,7 +41,7 @@ function RouteComponent() {
   } else if (pathname === "/campaigns/new") {
     title = "Criação de campanha";
   } else if (pathname.includes("/influencer/")) {
-    title = "Perfil do influenciador";
+    title = "Perfil do criador";
   } else if (pathname.includes("/edit")) {
     title = "Editar campanha";
   } else if (pathname.startsWith("/campaigns/")) {

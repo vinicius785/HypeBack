@@ -22,7 +22,7 @@ export const Route = createFileRoute("/(public)/campaigns/$campaignId/invite")({
 });
 
 const PAYMENT_LABEL: Record<string, string> = {
-  fixed: "Pagamento fixo por influenciador",
+  fixed: "Pagamento fixo por criador",
   swap: "Permuta",
   cpa: "CPA (por ação)",
   cpm: "CPM",
@@ -544,7 +544,7 @@ function InviteView({
                     <p style={cpa ? { whiteSpace: "pre-line" } : undefined}>
                       {(cpa ? cpa.detail : paymentText) ||
                         (fixed != null
-                          ? "Pagamento fixo por influenciador."
+                          ? "Pagamento fixo por criador."
                           : "Os valores e condições são alinhados com a marca após a aprovação.")}
                     </p>
                   </div>

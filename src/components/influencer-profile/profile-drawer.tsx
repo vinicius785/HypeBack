@@ -85,7 +85,7 @@ export function InfluencerProfileDrawer({ influencerId, onClose }: InfluencerPro
           <div className="pf-sc">
             {failed ? (
               <p style={{ padding: "40px 0", textAlign: "center", fontWeight: 600 }}>
-                {is404 ? "Influenciador não encontrado." : "Erro ao carregar perfil."}
+                {is404 ? "Criador não encontrado." : "Erro ao carregar perfil."}
               </p>
             ) : (
               <>
@@ -127,8 +127,8 @@ export function InfluencerProfileDrawer({ influencerId, onClose }: InfluencerPro
         className="btn out pf-sv"
         onClick={() => setShowSaveModal(true)}
         disabled={disabled}
-        aria-label="Salvar influenciador"
-        title="Salvar este influenciador em uma lista"
+        aria-label="Salvar criador"
+        title="Salvar este criador em uma lista"
       >
         <I n="heart" cls="sm" />
         <span className="pf-lb">Salvar</span>
@@ -174,7 +174,7 @@ export function InfluencerProfileDrawer({ influencerId, onClose }: InfluencerPro
         {showSaveModal && !disabled && (
           <ListMembershipModal
             userId={userIdNum}
-            influencerName={influencer.name ?? "Influenciador"}
+            influencerName={influencer.name ?? "Criador"}
             onClose={() => setShowSaveModal(false)}
           />
         )}
@@ -182,7 +182,7 @@ export function InfluencerProfileDrawer({ influencerId, onClose }: InfluencerPro
           <CampaignPickerModal
             mode={campaignAction}
             influencerId={String(influencer.id)}
-            influencerName={influencer.name ?? "Influenciador"}
+            influencerName={influencer.name ?? "Criador"}
             profileIds={profileIds}
             onClose={() => setCampaignAction(null)}
           />

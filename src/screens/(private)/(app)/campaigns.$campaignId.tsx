@@ -884,9 +884,9 @@ function RouteComponent() {
                   O que é o Descobrir?
                 </p>
                 <p className="text-sm text-primary-800">
-                  O Descobrir permite que influenciadores encontrem e se inscrevam na sua campanha.
+                  O Descobrir permite que criadores encontrem e se inscrevam na sua campanha.
                   Ao ativar, sua campanha ficará visível na seção de descoberta do app, aumentando
-                  o alcance e facilitando o processo de seleção de influenciadores.
+                  o alcance e facilitando o processo de seleção de criadores.
                 </p>
               </div>
               <p className="text-sm text-neutral-600">
