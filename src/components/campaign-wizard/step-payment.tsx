@@ -11,7 +11,7 @@ import "@/styles/cpa-modes.css";
 
 const PAYS: Array<[string, string, string]> = [
   ["fixed", "Valor fixo por conteúdo", "Você define quanto paga por conteúdo publicado"],
-  ["price", "Preço definido pelo criador", "Cada criador propõe o próprio valor ao se candidatar"],
+  ["price", "Preço definido pelo criador", "Cada criador propõe o próprio valor ao se inscrever"],
   ["individual_price", "Valor individual por criador", "Você negocia e define o valor de cada pessoa"],
   ["swap", "Permuta", "O pagamento é em produtos ou serviços"],
   ["cpa", "CPA (custo por ação)", "Paga por ações geradas, como cliques e compras"],
