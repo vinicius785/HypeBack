@@ -15,7 +15,7 @@ import type { AdminUserKind } from "@/shared/admin-platform.types";
 export const USER_KIND_TEXT: Record<AdminUserKind, string> = {
   brand: "Marca",
   agency: "Agência",
-  admin: "Administrador",
+  admin: "Administrador da plataforma",
   creator: "Criador",
 };
 

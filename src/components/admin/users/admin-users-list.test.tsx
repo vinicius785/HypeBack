@@ -219,7 +219,7 @@ describe("lista de usuários: conteúdo", () => {
     await renderList();
     await screen.findByText("Rafael Teixeira");
     const [user, , workspaces, , , session] = cellsOf(dataRows()[2]);
-    expect(within(user).getByText("Administrador")).toBeInTheDocument();
+    expect(within(user).getByText("Administrador da plataforma")).toBeInTheDocument();
     expect(within(user).getByText("Admin da plataforma")).toBeInTheDocument();
     expect(workspaces).toHaveTextContent("—");
     expect(session).toHaveTextContent("aprox. há 5 dias");

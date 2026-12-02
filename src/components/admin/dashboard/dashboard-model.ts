@@ -29,7 +29,7 @@ export type DashboardAreaId = "workspaces" | "users" | "creators" | "campaigns";
 /** Texto de apoio ao lado do tipo do número. Com `label` e `definition`, ganha o "i" com a regra do número que cita. */
 export interface DashboardHint {
   text: string;
-  /** Nome do número que o texto cita ("Novos clientes no período"): vai no botão "Como é calculado". */
+  /** Nome do número que o texto cita ("Novas marcas no período"): vai no botão "Como é calculado". */
   label?: string;
   definition?: string;
   /** O texto depende do período escolhido: some enquanto o período novo carrega. */
@@ -110,15 +110,15 @@ export function buildDashboardAreas(overview: AdminOverview | undefined, range: 
   return {
     workspaces: {
       id: "workspaces",
-      title: "Clientes",
+      title: "Marcas",
       columns: { lg: 2, md: 2, sm: 2 },
       stats: [
         {
           id: "workspaces.total",
-          label: "Clientes",
+          label: "Marcas",
           figure: workspaces?.total,
           to: link(WORKSPACES),
-          hint: newInPeriodHint(workspaces?.new_in_period, "Novos clientes no período"),
+          hint: newInPeriodHint(workspaces?.new_in_period, "Novas marcas no período"),
         },
         {
           id: "workspaces.active",

@@ -103,7 +103,7 @@ export function targetTypeLabel(type: string): string {
 
 /** Papel de quem fez a ação. */
 export function actorRoleLabel(role: string): string {
-  if (role === "platform_admin") return "Administrador";
+  if (role === "platform_admin") return "Administrador da plataforma";
   if (role === "platform_staff") return "Equipe";
   return role;
 }

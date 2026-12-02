@@ -56,14 +56,14 @@ export const USER_STATUS_LABEL: Record<AdminUserAccountStatus, string> = {
 
 export const USER_KIND_LABEL: Record<AdminUserKind, string> = {
   creator: "Criador",
-  brand: "Cliente",
+  brand: "Marca",
   agency: "Agência",
-  admin: "Administrador",
+  admin: "Administrador da plataforma",
 };
 
 export const WORKSPACE_ROLE_LABEL: Record<AdminWorkspaceRole, string> = {
   owner: "Proprietário",
-  admin: "Administrador",
+  admin: "Administrador do workspace",
   member: "Membro",
   aprovador: "Aprovador",
   observador: "Observador",

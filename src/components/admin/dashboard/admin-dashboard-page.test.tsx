@@ -149,7 +149,7 @@ function renderPage() {
   );
 }
 
-/** Os cartões do Resumo (Clientes, Criadores…) e as seções (Precisa de atenção…) são regiões; um nome só pode casar com uma. */
+/** Os cartões do Resumo (Marcas, Criadores…) e as seções (Precisa de atenção…) são regiões; um nome só pode casar com uma. */
 const region = (name: string | RegExp) => {
   const all = screen.getAllByRole("region", { name });
   const numbers = screen.queryByRole("region", { name: "Resumo" });
@@ -190,7 +190,7 @@ const apiError = (status: number) => toAdminApiError(status, undefined);
 const routeMissing = (path: string) => toAdminApiError(404, { message: `Cannot GET /api/backoffice${path}` });
 
 async function loaded() {
-  await waitFor(() => expect(moreOf(region("Clientes"), "Ativos")).toBe("27"));
+  await waitFor(() => expect(moreOf(region("Marcas"), "Ativos")).toBe("27"));
   await screen.findByText("Saques de criadores travados");
   await screen.findByText("Workspace suspenso: Aurora Beauty Studio");
 }
@@ -250,7 +250,7 @@ describe("cabeçalho", () => {
     const summary = screen.getByRole("region", { name: "Resumo" });
     expect(summary.querySelector(".adm-card-h")).toBeNull();
     const cards = within(summary).getAllByRole("region");
-    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Clientes", "Criadores", "Usuários", "Campanhas"]);
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Marcas", "Criadores", "Usuários", "Campanhas"]);
     for (const column of cards) {
       expect(column.classList.contains("adm-sum-card")).toBe(true);
       expect(column.querySelector("h3")).toBeNull();
@@ -283,13 +283,13 @@ describe("carregando", () => {
     api.adminList.mockImplementation(never);
     const { container } = renderPage();
 
-    for (const name of ["Clientes", "Usuários", "Criadores", "Campanhas", ATTENTION, "Atividade recente"]) {
+    for (const name of ["Marcas", "Usuários", "Criadores", "Campanhas", ATTENTION, "Atividade recente"]) {
       expect(region(name)).toBeInTheDocument();
     }
     // quatro cartões, um número principal cada: todos em esqueleto; as linhas pequenas ficam com o rótulo e "—"
     const busy = container.querySelectorAll('.adm-fig[aria-busy="true"]');
     expect(busy).toHaveLength(4);
-    expect(moreOf(region("Clientes"), "Ativos")).toBe("—");
+    expect(moreOf(region("Marcas"), "Ativos")).toBe("—");
     expect(moreOf(region("Usuários"), "Ativos hoje")).toBe("—");
     expect(screen.queryByText("Não apurado")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -298,14 +298,14 @@ describe("carregando", () => {
     expect(screen.queryByText("Tudo em ordem")).not.toBeInTheDocument();
     expect(screen.queryByText("Nenhuma atividade ainda")).not.toBeInTheDocument();
     // o cartão em esqueleto já é clicável
-    expect(within(region("Clientes")).getByRole("link", { name: "Ver Clientes" })).toBeInTheDocument();
+    expect(within(region("Marcas")).getByRole("link", { name: "Ver Marcas" })).toBeInTheDocument();
   });
 
   it("cada seção carrega por conta própria: a que já respondeu aparece enquanto as outras esperam", async () => {
     api.adminGetEnvelope.mockImplementation(never);
     api.adminFeed.mockImplementation(never);
     renderPage();
-    await waitFor(() => expect(moreOf(region("Clientes"), "Ativos")).toBe("27"));
+    await waitFor(() => expect(moreOf(region("Marcas"), "Ativos")).toBe("27"));
     expect(screen.getByText("Carregando alertas…")).toBeInTheDocument();
     expect(screen.getByText("Carregando atividade…")).toBeInTheDocument();
   });
@@ -315,12 +315,12 @@ describe("números", () => {
   it("clientes: o total é o número principal (tipo no 'i', '+N no período'); ativos vira linha de texto", async () => {
     renderPage();
     await loaded();
-    const clients = region("Clientes");
-    expect(valueOf(card(clients, "Clientes"))).toBe("50");
-    expect(kindOf(card(clients, "Clientes"))).toBe("Posição atual");
+    const clients = region("Marcas");
+    expect(valueOf(card(clients, "Marcas"))).toBe("50");
+    expect(kindOf(card(clients, "Marcas"))).toBe("Posição atual");
     // o tipo não é selo no corpo do cartão: só no "i"
     expect(clients.querySelector(".adm-kind")).toBeNull();
-    expect(card(clients, "Clientes")).toHaveTextContent("+6 no período");
+    expect(card(clients, "Marcas")).toHaveTextContent("+6 no período");
     expect(moreOf(clients, "Ativos")).toBe("27");
     // as demais estatísticas não são cartões nem números grandes
     expect(clients.querySelectorAll(".adm-fig")).toHaveLength(1);
@@ -369,33 +369,33 @@ describe("números", () => {
   it("o número principal leva a definição do servidor, no 'i' ao lado do rótulo", async () => {
     renderPage();
     await loaded();
-    const button = within(card(region("Clientes"), "Clientes")).getByRole("button", { name: "Como é calculado: Clientes" });
-    expect(button).toHaveAccessibleDescription(/Definição de clientes\./);
+    const button = within(card(region("Marcas"), "Marcas")).getByRole("button", { name: "Como é calculado: Marcas" });
+    expect(button).toHaveAccessibleDescription(/Definição de marcas\./);
     // as linhas de texto não têm "i"
-    expect(within(region("Clientes")).queryByRole("button", { name: "Como é calculado: Ativos" })).not.toBeInTheDocument();
+    expect(within(region("Marcas")).queryByRole("button", { name: "Como é calculado: Ativos" })).not.toBeInTheDocument();
   });
 
   it("o texto de apoio não tem um segundo 'i': a definição do número citado entra no 'i' do rótulo, com o nome dele", async () => {
     renderPage();
     await loaded();
-    const clients = card(region("Clientes"), "Clientes");
+    const clients = card(region("Marcas"), "Marcas");
     expect(clients.querySelectorAll(".adm-info")).toHaveLength(1);
-    expect(within(clients).getByRole("button", { name: "Como é calculado: Clientes" })).toHaveAccessibleDescription(
-      /Novos clientes no período: Definição de novos clientes\./,
+    expect(within(clients).getByRole("button", { name: "Como é calculado: Marcas" })).toHaveAccessibleDescription(
+      /Novas marcas no período: Definição de novas marcas\./,
     );
-    expect(screen.queryByRole("button", { name: "Como é calculado: Novos clientes no período" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Como é calculado: Novas marcas no período" })).not.toBeInTheDocument();
   });
 
   it("zero que existe no banco aparece como zero (não é 'não apurado')", async () => {
     serve({ overview: () => ({ ...OVERVIEW, workspaces: { ...OVERVIEW.workspaces, active: figure(0, "stock", "x") } }) });
     renderPage();
-    await waitFor(() => expect(moreOf(region("Clientes"), "Ativos")).toBe("0"));
+    await waitFor(() => expect(moreOf(region("Marcas"), "Ativos")).toBe("0"));
   });
 });
 
 describe("o número principal leva à lista com o mesmo filtro", () => {
   const TARGETS: ReadonlyArray<[panel: string, label: string, href: string]> = [
-    ["Clientes", "Clientes", "/admin/workspaces"],
+    ["Marcas", "Marcas", "/admin/workspaces"],
     ["Usuários", "Usuários", "/admin/users"],
     ["Criadores", "Criadores", "/admin/creators?status=active"],
     ["Campanhas", "Publicadas", "/admin/campaigns?status=published"],
@@ -412,7 +412,7 @@ describe("o número principal leva à lista com o mesmo filtro", () => {
     await loaded();
     await waitFor(() => expect(moreOf(region("Usuários"), "Ativos hoje")).toBe("2"));
     for (const [panel, label] of [
-      ["Clientes", "Ativos"],
+      ["Marcas", "Ativos"],
       ["Usuários", "Ativos hoje"],
       ["Criadores", "Criados no período"],
       ["Campanhas", "Inscrições hoje"],
@@ -420,7 +420,7 @@ describe("o número principal leva à lista com o mesmo filtro", () => {
       expect(within(region(panel)).queryByRole("link", { name: `Ver ${label}` })).not.toBeInTheDocument();
     }
     // cada cartão tem exatamente um link: o do número principal
-    for (const name of ["Clientes", "Usuários", "Criadores", "Campanhas"]) {
+    for (const name of ["Marcas", "Usuários", "Criadores", "Campanhas"]) {
       expect(within(region(name)).getAllByRole("link")).toHaveLength(1);
     }
   });
@@ -446,7 +446,7 @@ describe("Precisa de atenção", () => {
     expect(rows.map((row) => row.querySelector("small")?.getAttribute("data-severity"))).toEqual(["critical", "critical", "warning", "warning", "info", "warning"]);
     expect(rows.map((row) => row.querySelector(".adm-dash-row-n")?.textContent)).toEqual(["1", "1", "5", "3", "2", "2"]);
     // as duas sugestões que não couberam ficam de fora
-    expect(within(panel).queryByText("Clientes sem atividade há mais de 30 dias")).not.toBeInTheDocument();
+    expect(within(panel).queryByText("Marcas sem atividade há mais de 30 dias")).not.toBeInTheDocument();
     expect(within(panel).queryByText("Criadores com cadastro incompleto há mais de 14 dias")).not.toBeInTheDocument();
   });
 
@@ -524,7 +524,7 @@ describe("Precisa de atenção", () => {
     const panel = region(ATTENTION);
     expect(await within(panel).findByRole("alert")).toHaveTextContent("Muitas tentativas em pouco tempo");
     // os números e a atividade seguem normais
-    expect(moreOf(region("Clientes"), "Ativos")).toBe("27");
+    expect(moreOf(region("Marcas"), "Ativos")).toBe("27");
     expect(await screen.findByText("Workspace suspenso: Aurora Beauty Studio")).toBeInTheDocument();
     expect(within(panel).queryByText("Tudo em ordem")).not.toBeInTheDocument();
 
@@ -678,13 +678,13 @@ describe("falhas nos números", () => {
     // o estado de erro troca o resumo inteiro (primeiro vem o esqueleto): espera o alerta e só então pega a região
     expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas em pouco tempo");
     const panel = screen.getByRole("region", { name: "Resumo" });
-    expect(screen.queryByRole("region", { name: "Clientes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Marcas" })).not.toBeInTheDocument();
     expect(await screen.findByText("Saques de criadores travados")).toBeInTheDocument();
     expect(await screen.findByText("Workspace suspenso: Aurora Beauty Studio")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole("button", { name: "Tentar de novo" }));
-    await waitFor(() => expect(moreOf(region("Clientes"), "Ativos")).toBe("27"));
+    await waitFor(() => expect(moreOf(region("Marcas"), "Ativos")).toBe("27"));
     expect(within(screen.getByRole("region", { name: "Resumo" })).queryByRole("alert")).not.toBeInTheDocument();
     expect(api.adminGet).toHaveBeenCalledTimes(2);
   });
@@ -818,19 +818,19 @@ describe("período", () => {
     await userEvent.click(screen.getByRole("button", { name: "Hoje" }));
     await waitFor(() => expect(moreOf(region("Criadores"), "Criados no período")).toBe("—"));
     // posição de agora: continua com o valor, sem piscar
-    expect(moreOf(region("Clientes"), "Ativos")).toBe("27");
+    expect(moreOf(region("Marcas"), "Ativos")).toBe("27");
     expect(card(region("Campanhas"), "Publicadas")).not.toHaveAttribute("aria-busy");
     expect(card(region("Criadores"), "Criadores")).not.toHaveAttribute("aria-busy");
     // o '+6 no período' é do período anterior: some até chegar o novo
-    expect(card(region("Clientes"), "Clientes")).not.toHaveTextContent("no período");
+    expect(card(region("Marcas"), "Marcas")).not.toHaveTextContent("no período");
 
     resolveSeven({
       ...OVERVIEW,
-      workspaces: { ...OVERVIEW.workspaces, new_in_period: figure(2, "realized", "Definição de novos clientes.") },
+      workspaces: { ...OVERVIEW.workspaces, new_in_period: figure(2, "realized", "Definição de novas marcas.") },
       creators: { ...OVERVIEW.creators, new_in_period: figure(12, "realized", "x") },
     });
     await waitFor(() => expect(moreOf(region("Criadores"), "Criados no período")).toBe("12"));
-    expect(card(region("Clientes"), "Clientes")).toHaveTextContent("+2 no período");
+    expect(card(region("Marcas"), "Marcas")).toHaveTextContent("+2 no período");
   });
 
   it("falha no período novo: erro, em vez de números do período anterior como se fossem do novo", async () => {
@@ -845,7 +845,7 @@ describe("período", () => {
     await userEvent.click(screen.getByRole("button", { name: "Hoje" }));
     const panel = await screen.findByRole("region", { name: "Resumo" });
     expect(await within(panel).findByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Clientes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Marcas" })).not.toBeInTheDocument();
   });
 
   describe("personalizado", () => {

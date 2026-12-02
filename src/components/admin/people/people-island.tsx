@@ -202,12 +202,12 @@ export function PeopleIsland({ current, children }: { current: PeopleSection; ch
           <div>
             <small>Workspaces suspensos</small>
             <b>{n(wsSuspended.data?.meta.total)}</b>
-            <span>clientes bloqueados</span>
+            <span>marcas bloqueadas</span>
           </div>
           <div>
             <small>Workspaces arquivados</small>
             <b>{n(wsArchived.data?.meta.total)}</b>
-            <span>clientes encerrados</span>
+            <span>marcas encerradas</span>
           </div>
         </div>
       }

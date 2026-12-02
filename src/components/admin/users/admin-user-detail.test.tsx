@@ -136,7 +136,7 @@ describe("detalhe do usuário: cabeçalho e dados", () => {
     await renderDetail();
     const header = pageHeader();
     expect(within(header).getByText("Admin da plataforma")).toBeInTheDocument();
-    expect(within(header).getByText("Administrador")).toBeInTheDocument();
+    expect(within(header).getByText("Administrador da plataforma")).toBeInTheDocument();
   });
 
   it("dados da conta (aba Resumo, a padrão): telefone, e-mail verificado, documento mascarado, cadastro e identificador; o e-mail só no cabeçalho", async () => {

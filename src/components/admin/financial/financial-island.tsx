@@ -45,8 +45,8 @@ export function FinancialIsland({ toolsRef, tab, onTab, period }: Props) {
       }
       end={
         <div className="isl-live" role="group" aria-label="Agora">
-          <AdminIslandStat icon={<I n="lock" cls="sm" />} anim="bob" value={text("custody")} label="Em custódia" hint="Dinheiro dos clientes guardado pela plataforma agora" />
-          <AdminIslandStat icon={<I n="arrup" cls="sm" />} anim="rise" tone="ok" value={text("funded_in_period")} label="Aportes no período" hint="Quanto os clientes colocaram na plataforma no período escolhido" />
+          <AdminIslandStat icon={<I n="lock" cls="sm" />} anim="bob" value={text("custody")} label="Em custódia" hint="Dinheiro das marcas guardado pela plataforma agora" />
+          <AdminIslandStat icon={<I n="arrup" cls="sm" />} anim="rise" tone="ok" value={text("funded_in_period")} label="Aportes no período" hint="Quanto as marcas colocaram na plataforma no período escolhido" />
         </div>
       }
       toolsRef={toolsRef}
@@ -60,7 +60,7 @@ export function FinancialIsland({ toolsRef, tab, onTab, period }: Props) {
           <div>
             <small>Saldo livre</small>
             <b>{text("free_balance")}</b>
-            <span>dos clientes, sem destino</span>
+            <span>das marcas, sem destino</span>
           </div>
           <div>
             <small>Disponível para saque</small>

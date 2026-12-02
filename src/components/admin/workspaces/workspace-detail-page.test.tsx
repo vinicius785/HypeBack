@@ -84,14 +84,14 @@ describe("WorkspaceDetailPage · cabeçalho", () => {
     expect(screen.getByRole("link", { name: "Workspaces" })).toHaveAttribute("href", "/admin/workspaces");
   });
 
-  it("nome, estado, responsável, 'Cliente desde' e a última atividade como linha discreta", async () => {
+  it("nome, estado, responsável, 'Marca desde' e a última atividade como linha discreta", async () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Café Serra Verde" })).toBeInTheDocument();
     expect(headerBadge("Ativo")).toBeInTheDocument();
     const meta = document.querySelector(".adm-head-meta") as HTMLElement;
     expect(meta).toHaveTextContent("Responsável Helena Prado");
-    expect(meta).toHaveTextContent("Cliente desde 12/03/2025");
+    expect(meta).toHaveTextContent("Marca desde 12/03/2025");
     expect(meta).toHaveTextContent("Última atividade há 3 dias");
     // a regra da última atividade mora no "i" (o Resumo não repete a data)
     expect(within(meta).getByRole("button", { name: "Como é calculado: Última atividade" })).toHaveAccessibleDescription(

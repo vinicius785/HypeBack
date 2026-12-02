@@ -311,7 +311,7 @@ export function AdminUsersList({ kind }: { kind?: "creator" } = {}) {
     <AdminPage>
       <AdminPageHeader
         title="Pessoas"
-        subtitle="Quem acessa a plataforma: usuários, criadores e os workspaces dos clientes."
+        subtitle="Quem acessa a plataforma: usuários, criadores e os workspaces das marcas."
         actions={<NewAccountButton />}
       />
 

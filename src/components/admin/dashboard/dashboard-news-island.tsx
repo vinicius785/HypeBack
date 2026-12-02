@@ -9,7 +9,7 @@ import "@/styles/management-board.css";
 import "@/styles/admin-dashboard.css";
 
 const NEWS_LABEL: Record<DashboardNewsKind, string> = {
-  workspace: "Novo cliente",
+  workspace: "Nova marca",
   user: "Novo usuário",
   creator: "Novo criador",
   campaign: "Nova campanha",
