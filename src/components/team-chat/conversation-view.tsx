@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { ThreadHeader } from "@/components/message-center/thread-header";
 import { Av, I } from "@/components/prototype/ui";
+
+import { GroupAvatar } from "./group-parts";
 import { useWorkspaceContext } from "@/contexts/workspace-context";
 import { orderedMessages, useTeamChatMessages } from "@/hooks/use-team-chat-queries";
 import type { TeamChatController } from "@/hooks/use-team-chat";
@@ -19,6 +21,8 @@ interface ConversationViewProps {
   /** `user_id` de quem está logado (para saber quais balões são meus). */
   me: number | null;
   onBack: () => void;
+  /** Canal com nome: abre os detalhes (nome, pessoas, arquivar, sair). */
+  onOpenDetails?: () => void;
 }
 
 const NEAR_BOTTOM_PX = 120;
@@ -36,7 +40,7 @@ function useDocumentVisible(): boolean {
 }
 
 /** Conversa aberta: cabeçalho, histórico (carregar anteriores, rolagem, leitura) e campo de envio. */
-export function ConversationView({ conversation, chat, me, onBack }: ConversationViewProps) {
+export function ConversationView({ conversation, chat, me, onBack, onOpenDetails }: ConversationViewProps) {
   const query = useTeamChatMessages(conversation.id);
   const messages = useMemo(() => orderedMessages(query.data), [query.data]);
   const [pending, setPending] = useState<PendingMessage[]>([]);
@@ -222,6 +226,10 @@ export function ConversationView({ conversation, chat, me, onBack }: Conversatio
   const discard = (localId: string) => setPending((cur) => cur.filter((p) => p.localId !== localId));
 
   const isChannel = conversation.kind === "channel";
+  const isGroup = conversation.kind === "group";
+  const groupArchived = conversation.group?.archived === true;
+  // Canal arquivado é só leitura; quem não participa de um canal (o administrador vendo) também só lê.
+  const groupReason = isGroup ? (groupArchived ? "Este canal está arquivado: só leitura." : conversation.group?.is_member === false ? "Você não participa deste canal. Peça para ser adicionado para enviar mensagens." : null) : null;
   const workspaceName = useWorkspaceContext().selectedWorkspace?.name;
   const peer = conversation.peer;
   const loading = query.isLoading;
@@ -243,7 +251,9 @@ export function ConversationView({ conversation, chat, me, onBack }: Conversatio
       <ThreadHeader
         onBack={onBack}
         avatar={
-          isChannel ? (
+          isGroup ? (
+            <GroupAvatar size={42} />
+          ) : isChannel ? (
             <span className="mc-ch" aria-hidden="true">
               <I n="users" />
             </span>
@@ -251,14 +261,22 @@ export function ConversationView({ conversation, chat, me, onBack }: Conversatio
             <Av name={peer?.name ?? conversation.title} src={peer?.avatar ?? undefined} size={42} />
           )
         }
-        title={isChannel ? "Equipe" : (peer?.name ?? conversation.title)}
+        title={isChannel ? "Equipe" : isGroup ? conversation.title : (peer?.name ?? conversation.title)}
         subtitle={
           <>
-            {isChannel ? "Canal geral" : "Conversa direta"}
-            {" · "}
-            {workspaceName ?? (isChannel ? "todos do workspace" : "mesmo workspace")}
+            {isGroup ? `Canal · ${conversation.group?.members_count ?? 0} ${conversation.group?.members_count === 1 ? "pessoa" : "pessoas"}${groupArchived ? " · arquivado" : ""}` : isChannel ? "Canal geral" : "Conversa direta"}
+            {!isGroup && " · "}
+            {!isGroup && (workspaceName ?? (isChannel ? "todos do workspace" : "mesmo workspace"))}
             {!chat.isConnected && !chat.blocked && <span className="mc-off"> · reconectando...</span>}
           </>
+        }
+        actions={
+          isGroup && onOpenDetails ? (
+            <button type="button" className="btn out tg-det-btn" onClick={onOpenDetails}>
+              <I n="gear" cls="sm" />
+              Detalhes
+            </button>
+          ) : undefined
         }
       />
       <div
@@ -297,7 +315,7 @@ export function ConversationView({ conversation, chat, me, onBack }: Conversatio
               <I n="msg" />
             </span>
             <b>Sem mensagens ainda</b>
-            <small>{isChannel ? "Escreva a primeira mensagem para a equipe." : "Envie a primeira mensagem abaixo."}</small>
+            <small>{isChannel ? "Escreva a primeira mensagem para a equipe." : isGroup ? "Escreva a primeira mensagem para o canal." : "Envie a primeira mensagem abaixo."}</small>
           </div>
         ) : (
           <MessageList conversation={conversation} messages={messages} pending={visiblePending} me={me} onRetry={retry} onDiscard={discard} onMediaLoad={onMediaLoad} unreadFromId={unreadFromId} />
@@ -309,7 +327,7 @@ export function ConversationView({ conversation, chat, me, onBack }: Conversatio
           Novas mensagens
         </button>
       )}
-      <Composer conversationId={conversation.id} blockedReason={chat.blocked?.message ?? null} onSend={handleSend} />
+      <Composer conversationId={conversation.id} blockedReason={chat.blocked?.message ?? groupReason} onSend={handleSend} />
     </>
   );
 }

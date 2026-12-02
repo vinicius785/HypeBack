@@ -8,14 +8,21 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useWorkspaceQueryKey } from "@/hooks/use-workspace-query-key";
 import type { TeamChatController } from "@/hooks/use-team-chat";
 import {
+  useCanManageTeamGroups,
   useOpenDirectConversation,
+  useTeamChatArchivedGroups,
   useTeamChatConversations,
+  useTeamChatGroupMembers,
+  useTeamChatGroupMutations,
   useTeamChatMembers,
 } from "@/hooks/use-team-chat-queries";
-import { isTeamChatRefusalCode, isTeamChatUnavailable, type TeamChatMember } from "@/shared/services/team-chat";
+import { usePlanGate } from "@/hooks/use-workspace-plan";
+import { groupErrorText, isTeamChatRefusalCode, isTeamChatUnavailable, type TeamChatMember } from "@/shared/services/team-chat";
 
 import { ConversationList, type ConversationListStatus } from "./conversation-list";
 import { ConversationView } from "./conversation-view";
+import { GroupDetails } from "./group-details";
+import { NewGroup } from "./new-group";
 import { NewConversation } from "./new-conversation";
 import type { OpenTeamChatRequest } from "./open-team-chat";
 
@@ -33,7 +40,7 @@ interface TeamChatTabProps {
   slots?: ChatSlots;
 }
 
-type View = { kind: "none" } | { kind: "new" } | { kind: "conversation"; id: string };
+type View = { kind: "none" } | { kind: "new" } | { kind: "new-group" } | { kind: "conversation"; id: string } | { kind: "details"; id: string };
 
 /** Aba Equipe da gaveta: conversas entre as pessoas do mesmo workspace (canal geral + 1 a 1). */
 export function TeamChatTab({ top, request, chat, onThreadChange, onInvite, slots }: TeamChatTabProps) {
@@ -46,13 +53,22 @@ export function TeamChatTab({ top, request, chat, onThreadChange, onInvite, slot
   const [pendingRequest, setPendingRequest] = useState<OpenTeamChatRequest | null>(request);
   const openDirect = useOpenDirectConversation();
   const [opening, setOpening] = useState<number | null>(null);
-  const members = useTeamChatMembers(view.kind === "new");
+  const members = useTeamChatMembers(view.kind === "new" || view.kind === "new-group" || view.kind === "details");
+
+  // Canais com nome: quem gerencia é o dono/administrador, e só com a funcionalidade `canais_equipe` no plano (o servidor não barra).
+  const canManageGroups = useCanManageTeamGroups();
+  const planAllows = usePlanGate();
+  const canCreateGroups = canManageGroups && planAllows("canais_equipe");
+  const groupMutations = useTeamChatGroupMutations();
+  const archivedGroups = useTeamChatArchivedGroups(canManageGroups && !unavailable);
 
   const list = conversations.data;
-  const current = view.kind === "conversation" ? (list?.find((c) => c.id === view.id) ?? null) : null;
+  const detailsId = view.kind === "details" ? view.id : null;
+  const current = view.kind === "conversation" || view.kind === "details" ? ((list ?? []).concat(archivedGroups.data ?? []).find((c) => c.id === view.id) ?? null) : null;
+  const groupMembers = useTeamChatGroupMembers(detailsId);
 
   useLayoutEffect(() => {
-    onThreadChange(view.kind === "new" || current !== null);
+    onThreadChange(view.kind === "new" || view.kind === "new-group" || current !== null);
   }, [view.kind, current, onThreadChange]);
 
   useEffect(() => {
@@ -93,7 +109,7 @@ export function TeamChatTab({ top, request, chat, onThreadChange, onInvite, slot
   // continuar fora, volta para a lista em vez de ficar vazio.
   const refetchedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (view.kind !== "conversation" || !list || list.some((c) => c.id === view.id)) return;
+    if (view.kind !== "conversation" || !list || list.some((c) => c.id === view.id) || (archivedGroups.data ?? []).some((c) => c.id === view.id)) return;
     if (refetchedFor.current !== view.id && !conversations.isFetching) {
       refetchedFor.current = view.id;
       void conversations.refetch();
@@ -151,6 +167,9 @@ export function TeamChatTab({ top, request, chat, onThreadChange, onInvite, slot
           onNew={() => setView({ kind: "new" })}
           newOpen={view.kind === "new"}
           newDisabled={chat.blocked !== null}
+          onNewGroup={canCreateGroups ? () => setView({ kind: "new-group" }) : undefined}
+          newGroupOpen={view.kind === "new-group"}
+          archived={canManageGroups ? (archivedGroups.data ?? []) : []}
         />
         </>
       }
@@ -169,8 +188,81 @@ export function TeamChatTab({ top, request, chat, onThreadChange, onInvite, slot
             onBack={() => setView({ kind: "none" })}
             onInvite={onInvite}
           />
+        ) : view.kind === "new-group" && !unavailable ? (
+          <NewGroup
+            members={members.data}
+            isLoading={members.isLoading}
+            isError={members.isError}
+            onRetry={() => void members.refetch()}
+            creating={groupMutations.create.isPending}
+            blockedReason={chat.blocked?.message ?? null}
+            onBack={() => setView({ kind: "none" })}
+            onCreate={({ name, memberIds }) =>
+              groupMutations.create.mutate(
+                { name, member_ids: memberIds },
+                {
+                  onSuccess: (c) => {
+                    toast.success("Canal criado.");
+                    setView({ kind: "conversation", id: c.id });
+                  },
+                  onError: (error) => toast.error(groupErrorText(error, "Não foi possível criar o canal.")),
+                },
+              )
+            }
+          />
+        ) : view.kind === "details" && current && current.kind === "group" ? (
+          <GroupDetails
+            key={current.id}
+            conversation={current}
+            me={me}
+            canManage={canManageGroups}
+            members={groupMembers.data}
+            membersLoading={groupMembers.isLoading}
+            membersError={groupMembers.isError}
+            onRetryMembers={() => void groupMembers.refetch()}
+            candidates={members.data}
+            busy={groupMutations.rename.isPending || groupMutations.addMembers.isPending || groupMutations.removeMember.isPending || groupMutations.setArchived.isPending}
+            onBack={() => setView({ kind: "conversation", id: current.id })}
+            onRename={(name) =>
+              groupMutations.rename.mutate(
+                { id: current.id, name },
+                { onSuccess: () => toast.success("Canal renomeado."), onError: (error) => toast.error(groupErrorText(error, "Não foi possível renomear.")) },
+              )
+            }
+            onAdd={(userIds) =>
+              groupMutations.addMembers.mutate(
+                { id: current.id, userIds },
+                { onSuccess: () => toast.success("Pessoas adicionadas."), onError: (error) => toast.error(groupErrorText(error, "Não foi possível adicionar.")) },
+              )
+            }
+            onRemove={(member) =>
+              groupMutations.removeMember.mutate(
+                { id: current.id, userId: member.user_id },
+                { onSuccess: () => toast.success(`${member.name.split(" ")[0]} saiu do canal.`), onError: (error) => toast.error(groupErrorText(error, "Não foi possível tirar a pessoa.")) },
+              )
+            }
+            onLeave={() =>
+              me != null &&
+              groupMutations.removeMember.mutate(
+                { id: current.id, userId: me },
+                {
+                  onSuccess: () => {
+                    toast.success("Você saiu do canal.");
+                    setView({ kind: "none" });
+                  },
+                  onError: (error) => toast.error(groupErrorText(error, "Não foi possível sair do canal.")),
+                },
+              )
+            }
+            onSetArchived={(archived) =>
+              groupMutations.setArchived.mutate(
+                { id: current.id, archived },
+                { onSuccess: () => toast.success(archived ? "Canal arquivado." : "Canal desarquivado."), onError: (error) => toast.error(groupErrorText(error, "Não foi possível concluir.")) },
+              )
+            }
+          />
         ) : current ? (
-          <ConversationView key={current.id} conversation={current} chat={chat} me={me} onBack={() => setView({ kind: "none" })} />
+          <ConversationView key={current.id} conversation={current} chat={chat} me={me} onBack={() => setView({ kind: "none" })} onOpenDetails={current.kind === "group" ? () => setView({ kind: "details", id: current.id }) : undefined} />
         ) : unavailable ? (
           <StateBlock fill icon="msg" title="Chat da equipe em breve" text="Quando estiver liberado, você conversa aqui com as pessoas do seu workspace." />
         ) : (

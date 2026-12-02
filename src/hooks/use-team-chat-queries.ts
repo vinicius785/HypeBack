@@ -17,7 +17,14 @@ import { useWorkspaceQueryKey, withWorkspaceKey } from "@/hooks/use-workspace-qu
 import { getAuthToken } from "@/lib/utils/api";
 import { shouldRetryQuery } from "@/lib/workspace-state/query-client";
 import {
+  addTeamChatGroupMembers,
+  createTeamChatGroup,
   getTeamChatUnread,
+  listTeamChatGroupMembers,
+  listTeamChatGroups,
+  removeTeamChatGroupMember,
+  renameTeamChatGroup,
+  setTeamChatGroupArchived,
   isTeamChatUnavailable,
   listTeamChatMembers,
   listTeamChatMessages,
@@ -134,6 +141,62 @@ export function useOpenDirectConversation() {
     mutationFn: (userId: number) => openDirectConversation(userId),
     onSuccess: (conversation) => upsertConversation(queryClient, workspaceId, conversation),
   });
+}
+
+// ── Canais com nome ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const GROUPS_ROOT = "groups";
+
+/** Quem gerencia os canais (criar, renomear, arquivar, escolher pessoas): o dono e os administradores do workspace. */
+export function useCanManageTeamGroups(): boolean {
+  const { selectedWorkspace } = useWorkspaceContext();
+  return selectedWorkspace?.role === "owner" || selectedWorkspace?.role === "admin";
+}
+
+/** Canais arquivados (só o dono e os administradores os veem, para poder desarquivar). */
+export function useTeamChatArchivedGroups(enabled: boolean) {
+  const workspaceId = useWorkspaceQueryKey();
+  return useQuery({
+    queryKey: withWorkspaceKey([TEAM_CHAT_ROOT, GROUPS_ROOT, "archived"], workspaceId),
+    queryFn: async () => (await listTeamChatGroups({ includeArchived: true })).filter((c) => c.group?.archived),
+    enabled: enabled && !!workspaceId,
+    staleTime: 30_000,
+    retry,
+  });
+}
+
+/** Membros de um canal. */
+export function useTeamChatGroupMembers(groupId: string | null, enabled = true) {
+  const workspaceId = useWorkspaceQueryKey();
+  return useQuery({
+    queryKey: withWorkspaceKey([TEAM_CHAT_ROOT, GROUPS_ROOT, "members", groupId ?? ""], workspaceId),
+    queryFn: () => listTeamChatGroupMembers(groupId as string),
+    enabled: enabled && !!groupId && !!workspaceId,
+    staleTime: 15_000,
+    retry,
+  });
+}
+
+/** As operações de canal: depois de cada uma, a lista de conversas (e a de arquivados) se atualiza. */
+export function useTeamChatGroupMutations() {
+  const queryClient = useQueryClient();
+  const workspaceId = useWorkspaceQueryKey();
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: teamChatKeys.conversations(workspaceId) });
+    void queryClient.invalidateQueries({ queryKey: withWorkspaceKey([TEAM_CHAT_ROOT, GROUPS_ROOT], workspaceId) });
+    void queryClient.invalidateQueries({ queryKey: teamChatKeys.unread(workspaceId) });
+  };
+  const keep = (conversation: TeamChatConversation) => {
+    upsertConversation(queryClient, workspaceId, conversation);
+    refresh();
+  };
+  return {
+    create: useMutation({ mutationFn: createTeamChatGroup, onSuccess: keep }),
+    rename: useMutation({ mutationFn: (v: { id: string; name: string }) => renameTeamChatGroup(v.id, v.name), onSuccess: keep }),
+    setArchived: useMutation({ mutationFn: (v: { id: string; archived: boolean }) => setTeamChatGroupArchived(v.id, v.archived), onSuccess: keep }),
+    addMembers: useMutation({ mutationFn: (v: { id: string; userIds: number[] }) => addTeamChatGroupMembers(v.id, v.userIds), onSuccess: refresh }),
+    removeMember: useMutation({ mutationFn: (v: { id: string; userId: number }) => removeTeamChatGroupMember(v.id, v.userId), onSuccess: refresh }),
+  };
 }
 
 // ── Cache ───────────────────────────────────────────────────────────────────────────────────────────────────────────
