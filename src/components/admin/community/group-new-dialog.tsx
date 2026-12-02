@@ -96,7 +96,8 @@ export function GroupNewDialog() {
         rules: values.rules,
         required_level: values.required_level,
         required_hype_points: values.required_hype_points,
-        entry_locked: values.entry_locked,
+        // Só vai quando o grupo nasce trancado: sem isso o corpo é o mesmo de sempre.
+        ...(values.entry_locked ? { entry_locked: true } : {}),
       });
       adminToast.success("Grupo criado");
       // Quem foi marcado no terceiro passo entra agora. Se algum não entrar, o motivo aparece e a pessoa segue para o grupo.

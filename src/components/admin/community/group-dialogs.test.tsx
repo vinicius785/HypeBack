@@ -289,6 +289,8 @@ describe("Detalhe do grupo: editar (menu ⋯)", () => {
     await waitFor(() => expect(svc.updateGroup).toHaveBeenCalled());
     expect(toasts.warning).toHaveBeenCalledWith(expect.stringMatching(/capa/), expect.anything());
     expect(svc.updateGroup.mock.calls[0][1]).not.toHaveProperty("cover_url");
+    // Salvar sem mexer na entrada não manda `entry_locked` (a API antiga recusaria o campo).
+    expect(svc.updateGroup.mock.calls[0][1]).not.toHaveProperty("entry_locked");
   });
 });
 
@@ -441,7 +443,6 @@ describe("Novo grupo: diálogo e passos", () => {
         rules: null,
         required_level: null,
         required_hype_points: null,
-        entry_locked: false,
       }),
     );
     await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Grupo criado", expect.anything()));

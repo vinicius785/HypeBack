@@ -93,7 +93,8 @@ export function GroupEditDialog({ group, onClose }: { group: CommunityGroupDetai
         rules: values.rules,
         required_level: values.required_level,
         required_hype_points: values.required_hype_points,
-        entry_locked: values.entry_locked,
+        // Só vai quando a entrada mudou (trancou ou destrancou): salvar o resto não depende do campo.
+        ...(values.entry_locked !== (group.entry_locked === true) ? { entry_locked: values.entry_locked } : {}),
         ...(newCover !== undefined ? { cover_url: newCover } : {}),
       });
       adminToast.success("Alterações salvas");
