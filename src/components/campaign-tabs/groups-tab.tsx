@@ -23,6 +23,7 @@ import {
   type BulkAddResult,
   type CampaignCommunityGroup,
   type CampaignGroupParticipant,
+  type CampaignGroupPost,
 } from "@/shared/services/campaign-groups";
 import { CountUp } from "@/components/home/count-up";
 
@@ -319,7 +320,7 @@ function CampaignGroupPanel({
   const postsQuery = useQuery({
     queryKey: postsKey,
     queryFn: () =>
-      listCampaignGroupPosts(campaignId, group.id, { page: 1, per_page: 40 }),
+      listCampaignGroupPosts(campaignId, group.id, { per_page: 40 }),
     // O chat se atualiza sozinho enquanto a aba está aberta.
     refetchInterval: 15_000,
   });
@@ -497,7 +498,32 @@ function CampaignGroupPanel({
     ["pending", "Não incluídos"],
     ["failed", "Com falha"],
   ];
-  const posts = postsQuery.data?.data ?? [];
+  // Histórico: a consulta acima traz as 40 mensagens mais novas (e se atualiza sozinha). As mais antigas vêm por cursor, sob demanda,
+  // e ficam guardadas aqui para a atualização automática não apagá-las.
+  const [older, setOlder] = useState<{ posts: CampaignGroupPost[]; cursor: string | null | undefined }>({ posts: [], cursor: undefined });
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  const prependHeight = useRef<number | null>(null);
+  // `undefined` = ainda não pediu nenhuma página antiga: o cursor é o da primeira página.
+  const nextCursor = older.cursor === undefined ? (postsQuery.data?.meta.next_cursor ?? null) : older.cursor;
+  const loadOlder = async () => {
+    if (!nextCursor || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const page = await listCampaignGroupPosts(campaignId, group.id, { per_page: 40, cursor: nextCursor });
+      prependHeight.current = feedRef.current?.scrollHeight ?? null;
+      setOlder((prev) => ({ posts: [...prev.posts, ...page.data], cursor: page.meta.next_cursor }));
+    } catch (error) {
+      setOlderError(error instanceof Error ? error.message : "Não foi possível carregar as mensagens anteriores.");
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+  const posts = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(postsQuery.data?.data ?? []), ...older.posts].filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
+  }, [postsQuery.data, older.posts]);
   // "As minhas" (do lado direito): as de quem está logado; sem o id da mensagem, cai na origem das publicações antigas.
   const me = queryClient.getQueryData<{ id?: number | string }>(["get-current-user"]);
   const isMine = (post: { author_id?: string; origin: string }) =>
@@ -508,7 +534,15 @@ function CampaignGroupPanel({
     [posts],
   );
   useEffect(() => {
-    feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight });
+    const feed = feedRef.current;
+    if (!feed) return;
+    if (prependHeight.current !== null) {
+      // Chegaram mensagens ANTIGAS no topo: mantém na tela o que a pessoa estava lendo em vez de pular para o fim.
+      feed.scrollTop += feed.scrollHeight - prependHeight.current;
+      prependHeight.current = null;
+      return;
+    }
+    feed.scrollTo({ top: feed.scrollHeight });
   }, [chat.length]);
   const openAdd = () => {
     setStatus("pending");
@@ -829,7 +863,27 @@ function CampaignGroupPanel({
             </div>
           </header>
 
-          <div className="gchat-feed" ref={feedRef} role="log" aria-live="polite" aria-label="Mensagens do grupo">
+          <div
+            className="gchat-feed"
+            ref={feedRef}
+            role="log"
+            aria-live="polite"
+            aria-label="Mensagens do grupo"
+            onScroll={(event) => {
+              // Chegou ao topo: carrega as mensagens anteriores sem a pessoa precisar clicar.
+              if (event.currentTarget.scrollTop < 40 && nextCursor && !loadingOlder && !olderError) void loadOlder();
+            }}
+          >
+            {nextCursor || olderError ? (
+              <div className="gchat-more">
+                <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>
+                  {loadingOlder ? "Carregando…" : olderError ? "Tentar de novo" : "Carregar mensagens anteriores"}
+                </button>
+                {olderError ? <small role="alert">{olderError}</small> : null}
+              </div>
+            ) : chat.length > 0 ? (
+              <p className="gchat-start">Início da conversa</p>
+            ) : null}
             {postsQuery.isLoading ? (
               <p className="gchat-st">Carregando mensagens…</p>
             ) : postsQuery.error ? (

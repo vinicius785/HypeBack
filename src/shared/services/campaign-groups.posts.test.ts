@@ -57,7 +57,6 @@ describe("listCampaignGroupPosts", () => {
 
   it("monta a URL com paginação e envia Workspace-Id", async () => {
     const result = await listCampaignGroupPosts("camp-1", "group-abc", {
-      page: 1,
       per_page: 5,
     });
 
@@ -73,9 +72,19 @@ describe("listCampaignGroupPosts", () => {
     ]);
   });
 
+  it("pede a página mais antiga com o cursor e devolve o próximo cursor", async () => {
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse({ data: [], meta: { next_cursor: "abc2", has_more: true } }),
+    ) as unknown as typeof fetch;
+    const result = await listCampaignGroupPosts("camp-1", "group-abc", { per_page: 40, cursor: "abc1" });
+    expect(lastCall().url).toBe(
+      "https://api.test/api/backoffice/campaigns/camp-1/community-groups/group-abc/messages?limit=40&cursor=abc1",
+    );
+    expect(result.meta).toEqual({ next_cursor: "abc2", has_more: true });
+  });
+
   it("escapa o id do grupo na URL", async () => {
     await listCampaignGroupPosts("camp-1", "group/abc", {
-      page: 2,
       per_page: 5,
     });
 
@@ -91,7 +100,7 @@ describe("listCampaignGroupPosts", () => {
     ) as unknown as typeof fetch;
 
     await expect(
-      listCampaignGroupPosts("camp-1", "group-abc", { page: 1, per_page: 5 }),
+      listCampaignGroupPosts("camp-1", "group-abc", { per_page: 5 }),
     ).rejects.toMatchObject({
       message: "Grupo não vinculado à campanha",
       status: 404,
@@ -165,7 +174,7 @@ describe("anexos nas publicações do grupo", () => {
         meta: { next_cursor: null, has_more: false },
       }),
     ) as unknown as typeof fetch;
-    const result = await listCampaignGroupPosts("camp-1", "group-abc", { page: 1, per_page: 5 });
+    const result = await listCampaignGroupPosts("camp-1", "group-abc", { per_page: 5 });
     expect(result.data.map((p) => p.attachments)).toEqual([["https://cdn.test/a.pdf"], ["https://cdn.test/b.pdf"], []]);
     expect(result.data[1].image_url).toBe("https://cdn.test/b.png");
     expect(result.data[2].content).toBe("");
