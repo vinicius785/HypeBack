@@ -71,7 +71,7 @@ export function WorkspacesListPage() {
     <AdminPage>
       <AdminPageHeader
         title="Pessoas"
-        subtitle="Quem acessa a plataforma: usuários, criadores e os workspaces dos clientes."
+        subtitle="Quem acessa a plataforma: usuários, criadores e os workspaces das marcas."
         actions={<NewAccountButton />}
       />
 
@@ -129,7 +129,7 @@ export function WorkspacesListPage() {
                   </button>
                 ),
               }
-            : { title: "Nenhum workspace ainda", description: "Quando um cliente criar um workspace, ele aparece nesta lista." }
+            : { title: "Nenhum workspace ainda", description: "Quando uma marca criar um workspace, ele aparece nesta lista." }
         }
         footer={
           meta ? (

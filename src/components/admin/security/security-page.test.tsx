@@ -349,7 +349,7 @@ describe("Segurança: alertas de ações no Admin (admin_action)", () => {
     expect(detail.getByText("Motivo informado")).toBeInTheDocument();
     expect(detail.getByText("Promoção aprovada pela diretoria")).toBeInTheDocument();
     expect(detail.getByText("Fulano Alvo · Usuário")).toBeInTheDocument();
-    expect(detail.getByText("Administrador")).toBeInTheDocument();
+    expect(detail.getByText("Administrador da plataforma")).toBeInTheDocument();
     expect(detail.getByText("203.0.113.7")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ações do alerta/ })).toBeNull();
   });

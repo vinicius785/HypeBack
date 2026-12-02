@@ -205,7 +205,7 @@ describe("WorkspaceMembersTab · adicionar membro", () => {
     await openAdd();
     const group = screen.getByRole("radiogroup", { name: "Papel" });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((r) => r.querySelector("b")?.textContent)).toEqual(["Proprietário", "Administrador", "Membro", "Aprovador", "Observador", "Jurídico", "Financeiro", "Analista"]);
+    expect(radios.map((r) => r.querySelector("b")?.textContent)).toEqual(["Proprietário", "Administrador do workspace", "Membro", "Aprovador", "Observador", "Jurídico", "Financeiro", "Analista"]);
     expect(radios.every((r) => (r.querySelector("small")?.textContent ?? "").length > 10)).toBe(true);
     expect(within(group).getByRole("radio", { name: /^Membro/ })).toHaveAttribute("aria-checked", "true");
     expect(within(group).getByRole("radio", { name: /^Financeiro.*saldo e dos pagamentos/ })).toBeInTheDocument();

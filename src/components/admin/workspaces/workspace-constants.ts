@@ -69,7 +69,7 @@ export const WORKSPACE_ACTIVITY_OPTIONS: readonly AdminFilterOption[] = [
 ];
 
 export const WORKSPACE_KIND_OPTIONS: readonly AdminFilterOption[] = [
-  { value: "brand", label: "Clientes" },
+  { value: "brand", label: "Marcas" },
   { value: "creator_personal", label: "Pessoais de criadores" },
   { value: "orphan", label: "Órfãos" },
   { value: "all", label: "Todos" },

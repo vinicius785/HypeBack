@@ -21,7 +21,7 @@ describe("vocabulário", () => {
   it("tipo da conta nas palavras do produto; tipo novo do backend aparece como veio", () => {
     expect(userKindText("brand")).toBe("Marca");
     expect(userKindText("agency")).toBe("Agência");
-    expect(userKindText("admin")).toBe("Administrador");
+    expect(userKindText("admin")).toBe("Administrador da plataforma");
     expect(userKindText("creator")).toBe("Criador");
     expect(userKindText("support")).toBe("support");
   });

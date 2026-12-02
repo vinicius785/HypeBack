@@ -29,12 +29,12 @@ function stats(overview: AdminOverview | null = OVERVIEW, extras: DashboardExtra
 }
 
 describe("buildDashboardAreas: os quatro cartões, cada um com dois números", () => {
-  it("Clientes, Usuários, Criadores e Campanhas, nesta ordem; o dinheiro não está no Dashboard", () => {
+  it("Marcas, Usuários, Criadores e Campanhas, nesta ordem; o dinheiro não está no Dashboard", () => {
     const { areas } = stats();
-    expect(Object.values(areas).map((area) => area.title)).toEqual(["Clientes", "Usuários", "Criadores", "Campanhas"]);
+    expect(Object.values(areas).map((area) => area.title)).toEqual(["Marcas", "Usuários", "Criadores", "Campanhas"]);
     expect(areas).not.toHaveProperty("financial");
     for (const area of Object.values(areas)) expect(area.stats).toHaveLength(2);
-    expect(areas.workspaces.stats.map((s) => s.label)).toEqual(["Clientes", "Ativos"]);
+    expect(areas.workspaces.stats.map((s) => s.label)).toEqual(["Marcas", "Ativos"]);
     expect(areas.users.stats.map((s) => s.label)).toEqual(["Usuários", "Ativos hoje"]);
     expect(areas.creators.stats.map((s) => s.label)).toEqual(["Criadores", "Criados no período"]);
     expect(areas.campaigns.stats.map((s) => s.label)).toEqual(["Publicadas", "Inscrições hoje"]);
@@ -121,8 +121,8 @@ describe("buildDashboardAreas: textos de apoio", () => {
     const { stat } = stats();
     expect(stat("workspaces.total").hint).toEqual({
       text: "+6 no período",
-      label: "Novos clientes no período",
-      definition: "Definição de novos clientes.",
+      label: "Novas marcas no período",
+      definition: "Definição de novas marcas.",
       periodic: true,
     });
     expect(stat("users.brand-total").hint?.text).toBe("+7 no período");
@@ -188,7 +188,7 @@ describe("pickAttentionAlerts", () => {
     expect(titles(pickAttentionAlerts(few))).toEqual([
       "Saques de criadores travados",
       "Campanhas publicadas sem nenhuma participação",
-      "Clientes sem atividade há mais de 30 dias",
+      "Marcas sem atividade há mais de 30 dias",
       "Criadores com cadastro incompleto há mais de 14 dias",
     ]);
   });

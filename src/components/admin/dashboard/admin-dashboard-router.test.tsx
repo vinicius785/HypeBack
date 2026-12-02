@@ -149,7 +149,7 @@ describe("Dashboard com o roteador real", () => {
   });
 
   it.each([
-    ["Clientes", "Clientes", "/admin/workspaces", {}],
+    ["Marcas", "Marcas", "/admin/workspaces", {}],
     ["Usuários", "Usuários", "/admin/users", {}],
     ["Criadores", "Criadores", "/admin/creators", { status: "active" }],
     ["Campanhas", "Publicadas", "/admin/campaigns", { status: "published" }],
@@ -192,8 +192,8 @@ describe("Dashboard com o roteador real", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Esta semana" }));
     await waitFor(() => expect(router.history.location.href).toBe("/admin/dashboard?period=week"));
 
-    const clients = screen.getByRole("region", { name: "Clientes" });
-    await userEvent.click(within(clients).getByRole("link", { name: "Ver Clientes" }));
+    const clients = screen.getByRole("region", { name: "Marcas" });
+    await userEvent.click(within(clients).getByRole("link", { name: "Ver Marcas" }));
     expect(await screen.findByTestId("destino")).toHaveTextContent("/admin/workspaces");
 
     router.history.back();

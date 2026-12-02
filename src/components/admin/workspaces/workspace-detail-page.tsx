@@ -85,7 +85,7 @@ function WorkspaceMeta({ workspace }: { workspace: AdminWorkspaceDetail }) {
         </AdminBadge>
       )}
       <span title={formatDateTime(workspace.created_at)}>
-        {workspace.kind === "brand" ? "Cliente desde" : "Criado em"} <b>{formatDate(workspace.created_at)}</b>
+        {workspace.kind === "brand" ? "Marca desde" : "Criado em"} <b>{formatDate(workspace.created_at)}</b>
       </span>
       {last ? (
         <span title={formatDateTime(last)}>

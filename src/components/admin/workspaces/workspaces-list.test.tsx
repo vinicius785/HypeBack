@@ -97,7 +97,7 @@ describe("WorkspacesListPage · dados", () => {
     renderWithQuery(<WorkspacesListPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Pessoas" })).toBeInTheDocument();
-    expect(screen.getByText(/usuários, criadores e os workspaces dos clientes/)).toBeInTheDocument();
+    expect(screen.getByText(/usuários, criadores e os workspaces das marcas/)).toBeInTheDocument();
 
     const row = await waitFor(() => rowOf("Café Serra Verde"));
     const headers = screen.getAllByRole("columnheader");

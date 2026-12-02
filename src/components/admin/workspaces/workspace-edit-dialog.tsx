@@ -161,7 +161,7 @@ function WorkspaceEditDialogBody({ workspace, onClose }: Omit<WorkspaceEditDialo
             aria-describedby={`${idPrefix}-account_type-note`}
             onChange={(event) => setValues((current) => ({ ...current, account_type: event.target.value }))}
           >
-            <option value="brand">Marca (cliente)</option>
+            <option value="brand">Marca</option>
             <option value="agency">Agência</option>
           </select>
           <div className="adm-field-foot" id={`${idPrefix}-account_type-note`}>

@@ -15,7 +15,7 @@ export const AUDIT_ACTION_LABEL: Record<AdminActionCode, string> = {
   "workspace.unarchive": "Workspace desarquivado",
   "workspace.delete": "Workspace excluído",
   "workspace.restore": "Workspace restaurado",
-  "workspace.delete_by_tenant": "Workspace excluído pelo cliente",
+  "workspace.delete_by_tenant": "Workspace excluído pela marca",
   "workspace.account_type.request": "Troca do tipo de conta solicitada",
   "workspace.account_type.approve": "Troca do tipo de conta aprovada",
   "workspace.account_type.reject": "Troca do tipo de conta rejeitada",

@@ -26,7 +26,7 @@ export const FINANCIAL_GROUPS: readonly GroupSpec[] = [
   {
     id: "entradas",
     title: "Entradas",
-    description: "Dinheiro que os clientes colocaram na plataforma, por PIX.",
+    description: "Dinheiro que as marcas colocaram na plataforma, por PIX.",
     figures: [
       { key: "funded_in_period", label: "Aportes no período" },
       { key: "funded_total", label: "Aportes totais" },
