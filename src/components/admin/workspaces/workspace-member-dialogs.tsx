@@ -43,7 +43,7 @@ export function WorkspaceMemberDialogs({ workspace, dialog, onClose }: MemberDia
 
 /** O que o papel faz, na mesma frase que o app mostra a quem convida (proprietário não tem: só o Admin atribui). */
 const roleDescription = (role: AdminAssignableWorkspaceRole): string =>
-  role === "owner" ? "Dono do workspace: acesso total e gestão da conta." : (ROLE_DESC as Record<string, string>)[role] ?? "";
+  role === "owner" ? "Proprietário do workspace: acesso total e gestão da conta." : (ROLE_DESC as Record<string, string>)[role] ?? "";
 
 /**
  * Os papéis atribuíveis numa lista só: cada linha diz o nome e o que o papel pode fazer (as frases que o app mostra a quem

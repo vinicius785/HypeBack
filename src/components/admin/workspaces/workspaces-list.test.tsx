@@ -157,7 +157,7 @@ describe("WorkspacesListPage · dados", () => {
     renderWithQuery(<WorkspacesListPage />);
     await screen.findByText("Zissou Filmes");
     const row = rowOf("Zissou Filmes");
-    expect(within(row).getByText("Dono ainda não confirmou o e-mail", { selector: ".adm-badge" })).toHaveAttribute("data-tone", "warn");
+    expect(within(row).getByText("Proprietário ainda não confirmou o e-mail", { selector: ".adm-badge" })).toHaveAttribute("data-tone", "warn");
     expect(within(rowOf("Café Serra Verde")).queryByText(/ainda não confirmou/)).not.toBeInTheDocument();
   });
 

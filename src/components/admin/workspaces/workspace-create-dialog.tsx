@@ -98,7 +98,7 @@ export function WorkspaceCreateDialog({ onClose }: { onClose: () => void }) {
       open
       title="Nova conta"
       eyebrow="Workspaces"
-      description="O dono recebe um e-mail de convite com um código para definir a senha. O código vale 7 dias."
+      description="O proprietário recebe um e-mail de convite com um código para definir a senha. O código vale 7 dias."
       confirmLabel="Criar conta"
       pendingLabel="Criando…"
       tone="neutral"
@@ -150,7 +150,7 @@ export function WorkspaceCreateDialog({ onClose }: { onClose: () => void }) {
       {field(
         "owner_name",
         ids.owner,
-        "Nome do dono",
+        "Nome do proprietário",
         <input
           id={ids.owner}
           className="adm-input"
@@ -166,7 +166,7 @@ export function WorkspaceCreateDialog({ onClose }: { onClose: () => void }) {
       {field(
         "owner_email",
         ids.email,
-        "E-mail do dono",
+        "E-mail do proprietário",
         <input
           id={ids.email}
           type="email"

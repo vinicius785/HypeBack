@@ -39,7 +39,7 @@ export function RemoveUnitDialog({ unit, pending, error = null, onClose, onConfi
       </p>
       <ul className="fr-bullets">
         <li>A rede deixa de ver as campanhas, o financeiro, a equipe e os relatórios da unidade.</li>
-        <li>A conta da unidade continua existindo, com acesso de Marca, e o dono dela segue entrando com o mesmo login e senha.</li>
+        <li>A conta da unidade continua existindo, com acesso de Marca, e o proprietário dela segue entrando com o mesmo login e senha.</li>
         <li>Para voltar à rede, a marca-mãe precisa cadastrar a unidade de novo.</li>
       </ul>
       {error ? (

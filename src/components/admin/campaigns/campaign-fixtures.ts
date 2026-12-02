@@ -54,7 +54,7 @@ export const SECOND_CAMPAIGN = makeCampaign({
 });
 
 export const CAMPAIGN_DEFINITIONS: Record<string, string> = {
-  workspace_owner: 'Não existe "responsável pela campanha" no banco: este é o dono do workspace.',
+  workspace_owner: 'Não existe "responsável pela campanha" no banco: este é o proprietário do workspace.',
   participants: "Total = todas as participações; em andamento = os 14 estados que ocupam vaga.",
   deliveries_published: 'Conteúdos com status "publicado".',
   pending_actions: "Participações aguardando ação do time do cliente.",

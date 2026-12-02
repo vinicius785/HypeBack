@@ -76,7 +76,7 @@ export function CreateUnitDialog({ pending, error = null, onClose, onSubmit }: P
       <div className={`wkn-fd ${emailBad ? "bad" : ""}`}>
         <label htmlFor="fr-un-mail">E-mail do proprietário</label>
         <input id="fr-un-mail" type="email" placeholder="proprietario@empresa.com" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} />
-        {emailBad ? <small>Digite um e-mail válido</small> : <p className="wkn-rd">Quem vai ser dono da unidade. Ele recebe um e-mail para definir a senha, entra com login e senha e usa a plataforma como Marca, vendo só o que é da unidade dele.</p>}
+        {emailBad ? <small>Digite um e-mail válido</small> : <p className="wkn-rd">Quem será o proprietário da unidade. Ele recebe um e-mail para definir a senha, entra com login e senha e usa a plataforma como Marca, vendo só o que é da unidade dele.</p>}
       </div>
       {error ? (
         <p className="wkn-rd" role="alert" style={{ color: "var(--danger)" }}>
