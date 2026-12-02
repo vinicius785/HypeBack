@@ -305,6 +305,15 @@ export async function listCampaignGroupPosts(
   };
 }
 
+/** Apaga uma mensagem do chat do grupo (moderação da marca). 204. */
+export async function deleteCampaignGroupMessage(campaignId: string, groupId: string, messageId: string): Promise<void> {
+  const response = await fetch(
+    getApiUrl(`${base(campaignId)}/${encodeURIComponent(groupId)}/messages/${encodeURIComponent(messageId)}`),
+    { method: "DELETE", headers: headers() },
+  );
+  if (!response.ok) await parse(response, "Não foi possível apagar a mensagem");
+}
+
 /**
  * Envia uma foto (JPG, PNG, WebP) ou um PDF para anexar a uma publicação do grupo. Multipart, campo `file`; devolve a
  * `url`: a da foto vai em `image_url` e as dos PDFs em `attachments` do `createCampaignGroupPost`.

@@ -16,9 +16,11 @@ import { getApiUrl, getAuthToken } from "@/lib/utils/api";
 import type {
   CommunityGroup,
   CommunityGroupDetail,
+  CommunityGroupMembersPage,
   CommunityGroupModerator,
   CommunityGroupPage,
   CreateGroupPayload,
+  GroupMembersBulkResult,
   GroupPostPage,
   GroupStatusFilter,
   UpdateGroupPayload,
@@ -65,13 +67,17 @@ function authHeaders(extra?: Record<string, string>): Record<string, string> {
 
 async function failWith(res: Response, fallback: string): Promise<never> {
   let message = fallback;
+  let code: string | undefined;
   try {
     const body = await res.json();
     if (typeof body?.message === "string") message = body.message;
+    // Códigos de domínio (`member_is_moderator`, `campaign_group_managed`…): vêm em `code` ou `error`.
+    const raw = body?.code ?? body?.error;
+    if (typeof raw === "string") code = raw;
   } catch {
     /* corpo não-JSON — mantém fallback */
   }
-  throw Object.assign(new Error(message), { status: res.status });
+  throw Object.assign(new Error(message), { status: res.status, code });
 }
 
 /** Escrita com corpo JSON (POST/PATCH/DELETE). Lida com 204 (sem corpo). */
@@ -151,6 +157,55 @@ export function updateGroup(
   payload: UpdateGroupPayload,
 ): Promise<CommunityGroupDetail> {
   return writeJson<CommunityGroupDetail>("PATCH", `${BASE}/${id}`, payload);
+}
+
+// ---------------------------------------------------------------------------
+// Participantes (convidar criadores, remover) — `/admin/community/groups/:id/members`
+// ---------------------------------------------------------------------------
+
+export interface ListGroupMembersParams {
+  q?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export async function listGroupMembers(
+  id: string,
+  params: ListGroupMembersParams = {},
+): Promise<CommunityGroupMembersPage> {
+  const qs = new URLSearchParams();
+  if (params.q) qs.set("q", params.q);
+  qs.set("page", String(params.page ?? 1));
+  qs.set("per_page", String(params.per_page ?? 20));
+  const res = await fetch(getApiUrl(`${BASE}/${id}/members?${qs.toString()}`), { headers: authHeaders() });
+  if (!res.ok) return failWith(res, `Falha ao listar os participantes (${res.status})`);
+  const json = await res.json();
+  const items = (json.data ?? []) as CommunityGroupMembersPage["items"];
+  return {
+    items,
+    meta: json.meta ?? { page: 1, per_page: items.length, total: items.length, total_pages: 1 },
+  };
+}
+
+/** Adiciona criadores ao grupo em lote (o admin sempre pode, mesmo com a entrada trancada). Uma linha de resultado por criador. */
+export async function addGroupMembersBulk(id: string, userIds: number[]): Promise<GroupMembersBulkResult> {
+  const res = await shieldFetch(getApiUrl(`${BASE}/${id}/members/bulk`), {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ user_ids: userIds }),
+  });
+  if (!res.ok) return failWith(res, `Falha ao adicionar os criadores (${res.status})`);
+  const json = await res.json();
+  const items = (json.data ?? []) as GroupMembersBulkResult["items"];
+  const count = (status: string) => items.filter((row) => row.status === status).length;
+  return {
+    items,
+    meta: json.meta ?? { joined: count("joined"), already_member: count("already_member"), failed: count("failed") },
+  };
+}
+
+export function removeGroupMember(id: string, userId: number): Promise<void> {
+  return writeJson<void>("DELETE", `${BASE}/${id}/members/${userId}`);
 }
 
 /** Soft-delete (`deleted_at`). 204 No Content. */
@@ -372,6 +427,49 @@ export async function listGroupPosts(
     items: (json.data ?? []) as GroupPostPage["items"],
     meta: json.meta ?? { next_cursor: null, has_more: false },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Chat do grupo (o que os membros veem no app) — `/admin/community/groups/:id/messages`
+// ---------------------------------------------------------------------------
+
+export interface GroupChatMessage {
+  id: string;
+  text: string;
+  created_at: string;
+  image_url: string | null;
+  video_url: string | null;
+  video_thumbnail_url: string | null;
+  attachments: Array<string | { url?: string }> | null;
+  author: { id?: string | number; name?: string; avatar_url?: string | null } | null;
+}
+
+export interface GroupMessagePage {
+  items: GroupChatMessage[];
+  meta: { next_cursor: string | null; has_more: boolean };
+}
+
+/** Mensagens do chat, da mais nova para a mais antiga; `cursor` (do `next_cursor` da página anterior) traz as mais antigas. */
+export async function listGroupMessages(
+  id: string,
+  params: { limit?: number; cursor?: string | null } = {},
+): Promise<GroupMessagePage> {
+  const qs = new URLSearchParams();
+  if (params.limit) qs.set("limit", String(params.limit));
+  if (params.cursor) qs.set("cursor", params.cursor);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const res = await fetch(getApiUrl(`${BASE}/${id}/messages${suffix}`), { headers: authHeaders() });
+  if (!res.ok) return failWith(res, `Falha ao carregar o chat (${res.status})`);
+  const json = await res.json();
+  return {
+    items: (json.data ?? []) as GroupChatMessage[],
+    meta: json.meta ?? { next_cursor: null, has_more: false },
+  };
+}
+
+/** Apaga uma mensagem do chat (moderação). 204. */
+export function deleteGroupMessage(id: string, messageId: string): Promise<void> {
+  return writeJson<void>("DELETE", `${BASE}/${id}/messages/${messageId}`);
 }
 
 /** Soft-delete de um post do grupo (moderação). 204. */

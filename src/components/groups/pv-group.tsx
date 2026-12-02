@@ -34,6 +34,8 @@ export interface PvGroupCardData {
   official: boolean;
   level: number | null;
   hype: number | null;
+  /** Entrada trancada (só entra quem o admin adicionar): a etiqueta vira "Trancado". */
+  locked?: boolean;
   members: number;
   posts?: number;
   archived: boolean;
@@ -104,7 +106,7 @@ export function GroupCardPv({
   prev?: boolean;
   onOpen?: () => void;
 }) {
-  const open = g.level == null && !(g.hype != null && g.hype > 0);
+  const open = !g.locked && g.level == null && !(g.hype != null && g.hype > 0);
   return (
     <div
       className={`gpx-c ${prev ? "prev" : ""}`}
@@ -136,7 +138,7 @@ export function GroupCardPv({
         </div>
         <span className={`gpx-en ${open ? "open" : "level"}`}>
           <I n={open ? "check" : "lock"} cls="sm" />
-          {entryLabel(g.level, g.hype)}
+          {g.locked ? "Trancado" : entryLabel(g.level, g.hype)}
         </span>
       </div>
       <div className="gpx-bo">
@@ -244,6 +246,8 @@ export interface GroupFormValues {
   level: string;
   hypeOn: boolean;
   hype: string;
+  /** Só por convite: ninguém entra sozinho, só quem o admin adicionar (exclui nível e HypePoints). */
+  locked: boolean;
   official: boolean;
 }
 
@@ -254,6 +258,7 @@ export interface GroupPayloadFields {
   rules: string | null;
   required_level: number | null;
   required_hype_points: number | null;
+  entry_locked: boolean;
 }
 
 export interface GroupFormInitial {
@@ -262,6 +267,7 @@ export interface GroupFormInitial {
   rules?: string | null;
   required_level?: number | null;
   required_hype_points?: number | null;
+  entry_locked?: boolean;
   is_official?: boolean;
   cover?: string | null;
 }
@@ -283,6 +289,7 @@ export function useGroupForm(initial?: GroupFormInitial) {
     hype: initial?.required_hype_points
       ? String(initial.required_hype_points)
       : "500",
+    locked: initial?.entry_locked === true,
     official: initial?.is_official ?? false,
   }));
   const [tried, setTried] = useState(false);
@@ -310,11 +317,11 @@ export function useGroupForm(initial?: GroupFormInitial) {
     else if (v.description.length > DESC_MAX)
       e.description = `Máx ${DESC_MAX} caracteres`;
     if (v.rules.length > RULES_MAX) e.rules = `Máx ${RULES_MAX} caracteres`;
-    if (v.levelOn) {
+    if (v.levelOn && !v.locked) {
       const n = Number.parseInt(v.level, 10);
       if (!v.level || Number.isNaN(n) || n < 1) e.level = "O valor mínimo é 1";
     }
-    if (v.hypeOn) {
+    if (v.hypeOn && !v.locked) {
       const n = Number.parseInt(v.hype, 10);
       if (!v.hype || Number.isNaN(n) || n < 1) e.hype = "O valor mínimo é 1";
     }
@@ -355,6 +362,7 @@ export function useGroupForm(initial?: GroupFormInitial) {
     rules: v.rules.trim() || null,
     required_level: v.levelOn ? Number.parseInt(v.level, 10) : null,
     required_hype_points: v.hypeOn ? Number.parseInt(v.hype, 10) : null,
+    entry_locked: v.locked,
   });
 
   return {
@@ -534,64 +542,59 @@ export function NameDescRules({
  * "Quem pode entrar". Nível e HypePoints são combináveis no backend, então os
  * dois botões alternam de forma independente; "Todos" limpa ambos.
  */
-export function AccessPicker({
-  f,
-  variant,
-}: {
-  f: GroupFormApi;
-  variant: "tm" | "opt";
-}) {
-  const { v, set, errors, tried, fieldId } = f;
+export function AccessPicker({ f }: { f: GroupFormApi }) {
+  const { v, set, errors, tried } = f;
   const labelId = useId();
-  const open = !v.levelOn && !v.hypeOn;
-  const bad = tried && (errors.level || errors.hype);
-  const opts: [string, string, string, boolean, () => void][] = [
-    [
-      "Todos os criadores",
-      "Qualquer criador entra sem pedir",
-      "Todos",
-      open,
-      () => set({ levelOn: false, hypeOn: false }),
-    ],
-    [
-      "Por nível",
-      "Só a partir de um nível mínimo",
-      "Por nível",
-      v.levelOn,
-      () => set({ levelOn: !v.levelOn }),
-    ],
-    [
-      "Por HypePoints",
-      "Só quem tiver um saldo mínimo (debitado ao entrar)",
-      "Por HypePoints",
-      v.hypeOn,
-      () => set({ hypeOn: !v.hypeOn }),
-    ],
+  const open = !v.locked && !v.levelOn && !v.hypeOn;
+  const bad = tried && !v.locked && (errors.level || errors.hype);
+  const opts: { icon: string; title: string; hint: string; on: boolean; pick: () => void }[] = [
+    {
+      icon: "users",
+      title: "Qualquer criador",
+      hint: "Entra sem pedir",
+      on: open,
+      pick: () => set({ locked: false, levelOn: false, hypeOn: false }),
+    },
+    {
+      icon: "lock",
+      title: "Só por convite",
+      hint: "Ninguém entra sozinho: só quem você adicionar",
+      on: v.locked,
+      pick: () => set({ locked: true, levelOn: false, hypeOn: false }),
+    },
+    {
+      icon: "trend",
+      title: "Por nível",
+      hint: "Só a partir de um nível mínimo",
+      on: !v.locked && v.levelOn,
+      pick: () => set({ locked: false, levelOn: !v.levelOn }),
+    },
+    {
+      icon: "zap",
+      title: "Por HypePoints",
+      hint: "Só quem tiver um saldo mínimo, debitado ao entrar",
+      on: !v.locked && v.hypeOn,
+      pick: () => set({ locked: false, hypeOn: !v.hypeOn }),
+    },
   ];
+  const { fieldId } = f;
   return (
     <div className={`n4c ${bad ? "bad" : ""}`} role="group" aria-labelledby={labelId}>
       <span className="n4l" id={labelId}>
         Quem pode entrar
       </span>
-      {variant === "tm" ? (
-        <div className="n4tm gpx-en3">
-          {opts.map(([, , short, on, fn]) => (
-            <button key={short} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={fn}>
-              {short}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="gpx-opt">
-          {opts.map(([l, h, , on, fn]) => (
-            <button key={l} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={fn}>
-              <b>{l}</b>
-              <small>{h}</small>
-            </button>
-          ))}
-        </div>
-      )}
-      {v.levelOn && (
+      <div className="gpx-opt gpx-cards">
+        {opts.map((o) => (
+          <button key={o.title} type="button" className={o.on ? "on" : ""} aria-pressed={o.on} onClick={o.pick}>
+            <span className="gpx-oi" aria-hidden="true">
+              <I n={o.icon} />
+            </span>
+            <b>{o.title}</b>
+            <small>{o.hint}</small>
+          </button>
+        ))}
+      </div>
+      {!v.locked && v.levelOn && (
         <>
           <div className="gpx-ev">
             <span>Nível mínimo</span>
@@ -613,7 +616,7 @@ export function AccessPicker({
           ) : null}
         </>
       )}
-      {v.hypeOn && (
+      {!v.locked && v.hypeOn && (
         <>
           <div className="gpx-ev">
             <span>HypePoints mínimos</span>
@@ -647,7 +650,10 @@ export function OfficialSwitch({
   className?: string;
 }) {
   return (
-    <div className={`lvf-sw ${className ?? ""}`}>
+    <div className={`lvf-sw gpx-swi ${className ?? ""}`}>
+      <span className="gpx-oi" aria-hidden="true">
+        <I n="seal" />
+      </span>
       <div>
         <b>Selo “Oficial”</b>
         <small>Destaca o grupo como oficial no app</small>

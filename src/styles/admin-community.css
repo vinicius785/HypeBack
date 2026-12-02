@@ -220,3 +220,64 @@
 
 .pv .adm-insp-cover[data-need="true"] { box-shadow: inset 0 0 0 1.5px var(--adm-bad); }
 .pv .adm-insp-cover[data-need="true"] small { color: var(--adm-bad); }
+
+/* Participantes do grupo: busca e "Adicionar criadores", lista e a escolha de criadores. */
+.pv .gpx-pt { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pv .gpx-ps { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 16px; background: var(--bg); color: var(--muted); }
+.pv .gpx-ps input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14.5px; color: var(--ink); }
+.pv .gpx-lk { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: var(--bg); color: var(--ink); font-size: 13px; }
+.pv .gpx-hint { color: var(--adm-text-muted); font-size: 12.5px; }
+.pv .gpx-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pv .gpx-chips li { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px 0 12px; border-radius: 99px; background: var(--bg); font-size: 13px; font-weight: 600; }
+.pv .gpx-chips button { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.pv .gpx-chips button:hover { background: var(--hair); color: var(--ink); }
+.pv .gpx-pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; }
+.pv .gpx-pick label { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; cursor: pointer; }
+.pv .gpx-pick label:hover { background: var(--bg); }
+.pv .gpx-pick input { accent-color: var(--brand); width: 16px; height: 16px; }
+.pv .gpx-pick span { display: flex; flex-direction: column; min-width: 0; }
+.pv .gpx-pick b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .gpx-pick small { color: var(--adm-text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Terceiro passo de criar o grupo: texto de apoio e a escolha de criadores. */
+.pv .gpx-s2 { display: flex; flex-direction: column; gap: 16px; }
+.pv .gpx-s2h { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.pv .gpx-cp { display: flex; flex-direction: column; gap: 14px; }
+
+/* Acesso do grupo em cartões com ícone (2 por linha) e o selo Oficial com o mesmo ícone redondo. */
+.pv .gpx-opt.gpx-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+.pv .gpx-opt.gpx-cards button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px; min-height: 124px; border-radius: 22px; }
+.pv .gpx-opt.gpx-cards button b { margin-top: 10px; }
+.pv .gpx-opt.gpx-cards button small { line-height: 1.4; }
+.pv .gpx-oi { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--ink); transition: background .2s, color .2s; }
+.pv .gpx-oi .ico { width: 18px; height: 18px; }
+.pv .gpx-opt.gpx-cards button.on .gpx-oi { background: var(--ink); color: #fff; }
+.pv .gpx-swi { gap: 14px; }
+.pv .gpx-swi .gpx-oi { background: var(--bg); }
+.pv .lvt-op .lvf-sw.gpx-swi { padding: 14px 0; }
+@media (max-width: 560px) { .pv .gpx-opt.gpx-cards { grid-template-columns: 1fr; } }
+
+/* Selo de grupo oficial ao lado do nome. */
+.pv .gpx-seal { display: inline-grid; place-items: center; margin-left: 8px; vertical-align: middle; color: var(--brand); }
+.pv .gpx-seal .ico { width: 20px; height: 20px; }
+
+/* Grupo do Admin: o cartão e o chat lado a lado, como no grupo da marca, dentro de uma janela larga. */
+.pv .ovd.gpw { width: min(1120px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.pv .gpw-b { padding: 0 26px 26px; overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
+.pv .gpw .gcm { --gh: min(640px, calc(100vh - 190px)); margin-bottom: 0; animation: none; }
+/* Acesso do grupo em cartões com ícone (2 por linha) e o selo Oficial com o mesmo ícone redondo. */
+.pv .gpx-opt.gpx-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+.pv .gpx-opt.gpx-cards button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px; min-height: 124px; border-radius: 22px; }
+.pv .gpx-opt.gpx-cards button b { margin-top: 10px; }
+.pv .gpx-opt.gpx-cards button small { line-height: 1.4; }
+.pv .gpx-oi { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--ink); transition: background .2s, color .2s; }
+.pv .gpx-oi .ico { width: 18px; height: 18px; }
+.pv .gpx-opt.gpx-cards button.on .gpx-oi { background: var(--ink); color: #fff; }
+.pv .gpx-swi { gap: 14px; }
+.pv .gpx-swi .gpx-oi { background: var(--bg); }
+.pv .lvt-op .lvf-sw.gpx-swi { padding: 14px 0; }
+@media (max-width: 560px) { .pv .gpx-opt.gpx-cards { grid-template-columns: 1fr; } }
+
+/* Cabeçalho do grupo: nome com selo e uma linha de etiquetas (participantes, acesso, situação e criação). */
+.pv .gpx-seal { display: inline-grid; place-items: center; margin-left: 8px; vertical-align: middle; color: var(--brand); }
+.pv .gpx-seal .ico { width: 22px; height: 22px; }

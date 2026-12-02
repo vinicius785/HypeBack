@@ -1155,6 +1155,8 @@ export interface CommunityGroup {
   required_hype_points: number | null;
   members_count: number;
   is_official: boolean;
+  /** Entrada trancada: ninguém entra sozinho, só quem o admin adicionar. Ausente em API antiga (= aberta). */
+  entry_locked?: boolean;
   // Campos exclusivos do contexto admin (§4.1):
   posts_count?: number;
   deleted_at?: string | null;
@@ -1188,8 +1190,34 @@ export interface CreateGroupPayload {
   required_hype_points?: number | null;
   is_official?: boolean;
   rules?: string | null;
+  /** Nasce com a entrada trancada (só entra quem for adicionado). */
+  entry_locked?: boolean;
   /** Seed inicial de moderadores (cria membership role=moderator). */
   moderator_user_ids?: string[];
+}
+
+/** Participante de um grupo (`GET /admin/community/groups/:id/members`). */
+export interface CommunityGroupMember {
+  user_id: number;
+  name: string;
+  username?: string | null;
+  email?: string | null;
+  photo?: string | null;
+  role: "member" | "moderator" | "admin";
+  joined_at: string;
+  /** Entrou porque o admin adicionou (e não sozinho). */
+  added_by_admin?: boolean;
+}
+
+export interface CommunityGroupMembersPage {
+  items: CommunityGroupMember[];
+  meta: { page: number; per_page: number; total: number; total_pages: number };
+}
+
+/** Resultado de `POST /admin/community/groups/:id/members/bulk`, uma linha por criador. */
+export interface GroupMembersBulkResult {
+  items: Array<{ user_id: number; status: "joined" | "already_member" | "failed"; reason?: "user_not_found" | "not_a_creator" | "account_inactive" | (string & {}) | null }>;
+  meta: { requested?: number; joined: number; already_member: number; failed: number };
 }
 
 /** Payload de edição parcial — `PATCH /admin/community/groups/:id` (§4.4). */

@@ -14,6 +14,7 @@ import {
   bulkAddCampaignGroupMembers,
   createCampaignGroupPost,
   createCampaignGroup,
+  deleteCampaignGroupMessage,
   uploadCampaignGroupAttachment,
   listCampaignGroupParticipants,
   listCampaignGroupPosts,
@@ -26,6 +27,11 @@ import {
   type CampaignGroupPost,
 } from "@/shared/services/campaign-groups";
 import { CountUp } from "@/components/home/count-up";
+import { fromCampaignPost, type ChatMessage } from "@/components/groups/workspace/chat-message";
+import { GroupChatPanel } from "@/components/groups/workspace/group-chat-panel";
+import type { ComposerFile, ComposerRules } from "@/components/groups/workspace/group-composer";
+import { GroupSummaryCard, type GroupSummaryView } from "@/components/groups/workspace/group-summary-card";
+import { GroupDeleteMessage } from "@/components/groups/workspace/group-delete-message";
 
 import {
   GroupAddConfirm,
@@ -243,35 +249,9 @@ function CampaignGroupPanel({
   const [page, setPage] = useState(1);
   // Guarda a linha inteira (e não só o id): o aviso de "não aprovados" precisa da situação de quem foi marcado.
   const [selected, setSelected] = useState<Map<number, CampaignGroupParticipant>>(new Map());
-  const [postDraft, setPostDraft] = useState("");
   // Participantes abrem por um botão dentro do cartão; o menu "⋯" guarda a configuração do convite.
-  const [view, setView] = useState<"sum" | "part">("sum");
-  const [menuOpen, setMenuOpen] = useState(false);
-  // Fotos e PDFs escolhidos para a próxima mensagem (sobem no envio).
-  const [files, setFiles] = useState<PendingFile[]>([]);
-  const [dragging, setDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const filesRef = useRef<PendingFile[]>([]);
-  filesRef.current = files;
-  useEffect(() => () => filesRef.current.forEach((f) => f.preview && URL.revokeObjectURL(f.preview)), []);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const feedRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
+  const [view, setView] = useState<GroupSummaryView>("sum");
+  const [deletingMessage, setDeletingMessage] = useState<ChatMessage | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -369,21 +349,22 @@ function CampaignGroupPanel({
       if (isGroupGone(error)) await queryClient.invalidateQueries({ queryKey: GROUPS_KEY(campaignId) });
     },
   });
-  const postMutation = useMutation({
-    mutationFn: async () => {
-      // A foto vai em `image_url` (uma por mensagem) e os PDFs em `attachments` (até 3), como nos posts do app.
-      const uploaded = await Promise.all(
-        files.map(async (f) => ({ pdf: !f.preview, up: await uploadCampaignGroupAttachment(campaignId, group.id, f.file) })),
-      );
-      await createCampaignGroupPost(campaignId, group.id, postDraft.trim(), {
-        imageUrl: uploaded.find((u) => !u.pdf)?.up.url ?? null,
-        attachments: uploaded.filter((u) => u.pdf).map((u) => u.up.url),
-      });
-    },
+  /** Sobe os anexos e manda a mensagem: a foto vai em `image_url` (uma por mensagem) e os PDFs em `attachments` (até 3), como nos posts do app. */
+  const sendMessage = async (text: string, files: ComposerFile[]) => {
+    const uploaded = await Promise.all(
+      files.map(async (f) => ({ pdf: f.kind === "pdf", up: await uploadCampaignGroupAttachment(campaignId, group.id, f.file) })),
+    );
+    await createCampaignGroupPost(campaignId, group.id, text, {
+      imageUrl: uploaded.find((u) => !u.pdf)?.up.url ?? null,
+      attachments: uploaded.filter((u) => u.pdf).map((u) => u.up.url),
+    });
+    await queryClient.invalidateQueries({ queryKey: postsKey });
+  };
+  const deleteMessage = useMutation({
+    mutationFn: (messageId: string) => deleteCampaignGroupMessage(campaignId, group.id, messageId),
     onSuccess: async () => {
-      setPostDraft("");
-      files.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
-      setFiles([]);
+      setDeletingMessage(null);
+      toast.success("Mensagem apagada.");
       await queryClient.invalidateQueries({ queryKey: postsKey });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -441,45 +422,6 @@ function CampaignGroupPanel({
     }
   };
 
-  const canSend = (postDraft.trim().length > 0 || files.length > 0) && !postMutation.isPending;
-  const submitPost = () => {
-    if (canSend) postMutation.mutate();
-  };
-  const addFiles = (list: File[]) => {
-    const next = [...files];
-    for (const file of list) {
-      if (!ATTACH_TYPES.includes(file.type)) {
-        toast.error(`${file.name}: só fotos (JPG, PNG, WebP) e PDFs.`);
-        continue;
-      }
-      if (file.size > ATTACH_MAX_BYTES) {
-        toast.error(`${file.name}: o limite é de 10 MB por arquivo.`);
-        continue;
-      }
-      const isImage = file.type.startsWith("image/");
-      if (isImage && next.some((f) => f.preview)) {
-        toast.error("Só uma foto por mensagem.");
-        continue;
-      }
-      if (!isImage && next.filter((f) => !f.preview).length >= ATTACH_MAX_PDFS) {
-        toast.error(`No máximo ${ATTACH_MAX_PDFS} PDFs por mensagem.`);
-        continue;
-      }
-      next.push({
-        id: `${file.name}-${file.size}-${file.lastModified}-${next.length}`,
-        file,
-        preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
-      });
-    }
-    setFiles(next);
-  };
-  const removeFile = (id: string) => {
-    setFiles((cur) => {
-      cur.filter((f) => f.id === id).forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
-      return cur.filter((f) => f.id !== id);
-    });
-  };
-
   const selectAllRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!selectAllRef.current) return;
@@ -503,7 +445,6 @@ function CampaignGroupPanel({
   const [older, setOlder] = useState<{ posts: CampaignGroupPost[]; cursor: string | null | undefined }>({ posts: [], cursor: undefined });
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState<string | null>(null);
-  const prependHeight = useRef<number | null>(null);
   // `undefined` = ainda não pediu nenhuma página antiga: o cursor é o da primeira página.
   const nextCursor = older.cursor === undefined ? (postsQuery.data?.meta.next_cursor ?? null) : older.cursor;
   const loadOlder = async () => {
@@ -512,7 +453,6 @@ function CampaignGroupPanel({
     setOlderError(null);
     try {
       const page = await listCampaignGroupPosts(campaignId, group.id, { per_page: 40, cursor: nextCursor });
-      prependHeight.current = feedRef.current?.scrollHeight ?? null;
       setOlder((prev) => ({ posts: [...prev.posts, ...page.data], cursor: page.meta.next_cursor }));
     } catch (error) {
       setOlderError(error instanceof Error ? error.message : "Não foi possível carregar as mensagens anteriores.");
@@ -520,30 +460,19 @@ function CampaignGroupPanel({
       setLoadingOlder(false);
     }
   };
-  const posts = useMemo(() => {
-    const seen = new Set<string>();
-    return [...(postsQuery.data?.data ?? []), ...older.posts].filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
-  }, [postsQuery.data, older.posts]);
   // "As minhas" (do lado direito): as de quem está logado; sem o id da mensagem, cai na origem das publicações antigas.
   const me = queryClient.getQueryData<{ id?: number | string }>(["get-current-user"]);
   const isMine = (post: { author_id?: string; origin: string }) =>
     post.author_id !== undefined && me?.id !== undefined ? post.author_id === String(me.id) : post.origin === "backoffice";
   // A API devolve do mais novo para o mais antigo; o chat lê de cima para baixo, com a última mensagem embaixo.
-  const chat = useMemo(
-    () => [...posts].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()),
-    [posts],
-  );
-  useEffect(() => {
-    const feed = feedRef.current;
-    if (!feed) return;
-    if (prependHeight.current !== null) {
-      // Chegaram mensagens ANTIGAS no topo: mantém na tela o que a pessoa estava lendo em vez de pular para o fim.
-      feed.scrollTop += feed.scrollHeight - prependHeight.current;
-      prependHeight.current = null;
-      return;
-    }
-    feed.scrollTo({ top: feed.scrollHeight });
-  }, [chat.length]);
+  const chat = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(postsQuery.data?.data ?? []), ...older.posts]
+      .filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)))
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+      .map((post) => fromCampaignPost(post, isMine(post)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postsQuery.data, older.posts, me?.id]);
   const openAdd = () => {
     setStatus("pending");
     setView("part");
@@ -554,470 +483,210 @@ function CampaignGroupPanel({
       setView("part");
     }
   }, [addNonce]);
-  const pctIn = allTotal ? Math.min(100, Math.round((joinedCount / allTotal) * 100)) : 0;
   const missing = allTotal !== undefined ? Math.max(0, allTotal - joinedCount) : undefined;
 
-  const initials = group.name;
   const logo = (size: number) =>
-    group.cover_url ? <img src={getUploadUrl(group.cover_url)} alt="" /> : <Av name={initials} size={size} />;
+    group.cover_url ? <img src={getUploadUrl(group.cover_url)} alt="" /> : <Av name={group.name} size={size} />;
   return (
     <div className="pv">
       <div className="gcm">
-        <section className="gcard" data-view={view} aria-label={`Resumo do grupo ${group.name}`}>
-          <div className="gv gv-sum" inert={view !== "sum"}>
-            <div className="gcard-top" style={{ ["--i" as string]: 0 }}>
-              <span className="gcard-lg">{logo(64)}</span>
-              <div className="gcard-id">
-                <h3 title={group.name}>{group.name}</h3>
-                <small>Grupo privado da campanha</small>
-              </div>
-            </div>
-            <input
-              ref={coverInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              style={{ display: "none" }}
-              onChange={handleCoverSelect}
-            />
-            {group.description ? (
-              <p className="gdesc" style={{ ["--i" as string]: 1 }}>
-                {group.description}
-              </p>
-            ) : null}
+        <GroupSummaryCard
+          id={group.id}
+          name={group.name}
+          subtitle="Grupo privado da campanha"
+          description={group.description}
+          coverUrl={group.cover_url}
+          joined={joinedCount}
+          total={allTotal}
+          tiles={[
+            { label: "Faltam entrar", value: missing === undefined ? "—" : <CountUp value={missing} /> },
+            { label: "Entrada", value: entryLabel, on: autoJoin || autoJoinOnApplication },
+          ]}
+          canWrite={canWrite}
+          addLabel="Adicionar participantes ao grupo"
+          onAdd={openAdd}
+          menuHeading={`Entrada: ${entryLabel.toLowerCase()}`}
+          menuItems={[
+            ...(canWrite ? [{ id: "edit", label: "Editar grupo", icon: "gear", onSelect: () => setEditing(true) }] : []),
+            { id: "link", label: "Copiar link do convite", icon: "link", separatorBefore: true, onSelect: () => void copyLink() },
+            ...(canWrite
+              ? [
+                  {
+                    id: "cover",
+                    label: coverMutation.isPending ? "Enviando capa…" : group.cover_url ? "Alterar capa" : "Adicionar capa",
+                    icon: "image",
+                    disabled: coverMutation.isPending,
+                    onSelect: () => coverInputRef.current?.click(),
+                  },
+                ]
+              : []),
+          ]}
+          view={view}
+          onViewChange={setView}
+          participantsSubtitle={`${joinedCount} no grupo${allTotal !== undefined ? ` · ${allTotal} participantes` : ""}`}
+          participants={
+            <>
+        <div className="gp-tabs" role="tablist" aria-label="Situação dos participantes">
+          {tabs.map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={status === k} className={status === k ? "on" : ""} onClick={() => setStatus(k)}>
+              {l}
+              {status === k && participantsQuery.data ? <em>{total}</em> : null}
+            </button>
+          ))}
+        </div>
+        <label className="gp-find">
+          <I n="search" cls="sm" />
+          <input
+            placeholder="Buscar participante"
+            aria-label="Buscar participante"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            autoComplete="off"
+          />
+        </label>
 
-            <div className="gsum" style={{ ["--i" as string]: 2 }}>
-              <div className="gsum-n">
-                <b>
-                  <CountUp value={joinedCount} />
-                </b>
-                <span>{allTotal !== undefined ? `de ${allTotal} participantes no grupo` : "no grupo"}</span>
-                {allTotal ? <em>{pctIn}%</em> : null}
-              </div>
-              <div
-                className="gsum-bar"
-                role="progressbar"
-                aria-label="Participantes que já entraram no grupo"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={pctIn}
-              >
-                <i style={{ width: `${pctIn}%` }} />
-              </div>
-            </div>
-
-            <div className="gtiles" style={{ ["--i" as string]: 3 }}>
-              <div className="gtile">
-                <small>Faltam entrar</small>
-                <b>{missing === undefined ? "—" : <CountUp value={missing} />}</b>
-              </div>
-              <div className="gtile">
-                <small>Entrada</small>
-                <b className={autoJoin || autoJoinOnApplication ? "on" : ""}>
-                  <i aria-hidden="true" />
-                  {entryLabel}
-                </b>
-              </div>
-            </div>
-
-            <div className="gcard-act" style={{ ["--i" as string]: 4 }}>
-              <button type="button" className="gview" onClick={() => setView("part")}>
-                <I n="users" cls="sm" />
-                <span>Ver participantes</span>
-                <I n="chev" cls="sm" />
-              </button>
-              {canWrite ? (
-                <button type="button" className="gadd" onClick={openAdd} aria-label="Adicionar participantes ao grupo">
-                  <I n="plus" cls="sm" />
-                  Adicionar
-                </button>
+        <div className="gpl-w">
+          {participantsQuery.isLoading ? (
+            <p className="gp-empty">Carregando participantes…</p>
+          ) : participantsQuery.error ? (
+            <p className="gp-empty">{(participantsQuery.error as Error).message}</p>
+          ) : rows.length === 0 ? (
+            <p className="gp-empty">Nenhum participante com este filtro.</p>
+          ) : (
+            <div className="ctlist gpl">
+              {showCb ? (
+                <label className="gpl-all">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    aria-label="Selecionar todos"
+                    checked={allSelected}
+                    onChange={(event) => toggleAll(event.target.checked)}
+                  />
+                  Selecionar todos os não incluídos
+                </label>
               ) : null}
-              <div className={`cfw bcd-menu gcard-menu${menuOpen ? " open" : ""}`} ref={menuRef}>
-                <button
-                  type="button"
-                  className="bcd-dots"
-                  aria-label={`Configurar o grupo ${group.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  onClick={() => setMenuOpen((v) => !v)}
-                >
-                  <I n="more" />
-                </button>
-                {menuOpen ? (
-                  <div className="cfm right gm" role="menu">
-                    <p className="gm-h">Entrada: {entryLabel.toLowerCase()}</p>
-                    {canWrite ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="gm-it"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setEditing(true);
-                        }}
-                      >
-                        <I n="gear" cls="sm" />
-                        Editar grupo
-                      </button>
-                    ) : null}
-                    <hr />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="gm-it"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        void copyLink();
-                      }}
-                    >
-                      <I n="link" cls="sm" />
-                      Copiar link do convite
-                    </button>
-                    {canWrite ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="gm-it"
-                        disabled={coverMutation.isPending}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          coverInputRef.current?.click();
-                        }}
-                      >
-                        <I n="image" cls="sm" />
-                        {coverMutation.isPending ? "Enviando capa…" : group.cover_url ? "Alterar capa" : "Adicionar capa"}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          <div className="gv gv-part" inert={view !== "part"} id={`gpart-${group.id}`}>
-            <header className="gpv-h">
-              <button type="button" className="gpv-back" onClick={() => setView("sum")} aria-label="Voltar ao resumo do grupo">
-                <I n="chevl" cls="sm" />
-              </button>
-              <div>
-                <b>Participantes</b>
-                <small>
-                  {joinedCount} no grupo{allTotal !== undefined ? ` · ${allTotal} participantes` : ""}
-                </small>
-              </div>
-            </header>
-            <div className="gp-tabs" role="tablist" aria-label="Situação dos participantes">
-              {tabs.map(([k, l]) => (
-                <button key={k} type="button" role="tab" aria-selected={status === k} className={status === k ? "on" : ""} onClick={() => setStatus(k)}>
-                  {l}
-                  {status === k && participantsQuery.data ? <em>{total}</em> : null}
-                </button>
-              ))}
-            </div>
-            <label className="gp-find">
-              <I n="search" cls="sm" />
-              <input
-                placeholder="Buscar participante"
-                aria-label="Buscar participante"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                autoComplete="off"
-              />
-            </label>
-
-            <div className="gpl-w">
-              {participantsQuery.isLoading ? (
-                <p className="gp-empty">Carregando participantes…</p>
-              ) : participantsQuery.error ? (
-                <p className="gp-empty">{(participantsQuery.error as Error).message}</p>
-              ) : rows.length === 0 ? (
-                <p className="gp-empty">Nenhum participante com este filtro.</p>
-              ) : (
-                <div className="ctlist gpl">
-                  {showCb ? (
-                    <label className="gpl-all">
-                      <input
-                        ref={selectAllRef}
-                        type="checkbox"
-                        aria-label="Selecionar todos"
-                        checked={allSelected}
-                        onChange={(event) => toggleAll(event.target.checked)}
-                      />
-                      Selecionar todos os não incluídos
-                    </label>
-                  ) : null}
-                  {rows.map((row) => {
-                    const st = row.is_member ? "joined" : row.sync_status === "failed" ? "failed" : "pending";
-                    const attempts = row.sync_attempts ?? 0;
-                    return (
-                      <div key={row.campaign_user_id} className={`gpr${selected.has(row.campaign_user_id) ? " on" : ""}`}>
-                        <span className="gpr-c">
-                          {!row.is_member && canWrite ? (
-                            <input
-                              type="checkbox"
-                              aria-label={`Selecionar ${row.name}`}
-                              checked={selected.has(row.campaign_user_id)}
-                              onChange={(event) => toggleOne(row, event.target.checked)}
-                            />
-                          ) : null}
-                        </span>
-                        <Av name={row.name} size={36} />
-                        <div className="gpr-m">
-                          <b title={row.name}>{row.name}</b>
-                          <small title={row.sync_error ?? row.email}>
-                            {st === "failed" && attempts > 0 ? `${attempts} tentativa${attempts > 1 ? "s" : ""} sem sucesso` : row.email}
-                          </small>
-                        </div>
-                        {!row.is_member ? (
-                          <span className="gsp" data-approved={isCampaignApproved(row.campaign_status)}>
-                            {campaignStatusLabel(row.campaign_status)}
-                          </span>
-                        ) : null}
-                        {st === "joined" ? (
-                          <span className="gsp joined">
-                            <i />
-                            Incluído
-                          </span>
-                        ) : canWrite ? (
-                          <button
-                            type="button"
-                            className="gpr-a"
-                            disabled={bulkMutation.isPending}
-                            aria-label={`${st === "failed" ? "Tentar de novo" : "Incluir"} ${row.name}`}
-                            onClick={() => setConfirming([row])}
-                          >
-                            <I n={st === "failed" ? "refresh" : "plus"} cls="sm" />
-                            {st === "failed" ? "Tentar" : "Incluir"}
-                          </button>
-                        ) : (
-                          <span className="gsp">{st === "failed" ? "Falhou" : "Não incluído"}</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {totalPages > 1 ? (
-              <div className="gp-pg">
-                <small>
-                  Página {page} de {totalPages} · {total}
-                </small>
-                <span>
-                  <button type="button" className="lnk" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                    Anterior
-                  </button>
-                  <button type="button" className="lnk" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                    Próxima
-                  </button>
-                </span>
-              </div>
-            ) : null}
-
-            <div className={`gp-bar${selected.size > 0 ? " show" : ""}`} aria-hidden={selected.size === 0}>
-              <span className="gbc">{selected.size}</span>
-              <b>selecionado{selected.size > 1 ? "s" : ""}</b>
-              <span style={{ flex: 1 }} />
-              <button type="button" className="lnk" tabIndex={selected.size ? 0 : -1} onClick={() => setSelected(new Map())}>
-                Limpar
-              </button>
-              <button
-                type="button"
-                className="gbtn"
-                tabIndex={selected.size ? 0 : -1}
-                disabled={bulkMutation.isPending}
-                onClick={() => setConfirming([...selected.values()])}
-              >
-                <I n="plus" cls="sm" />
-                Adicionar selecionados ({selected.size})
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section
-          className={`gchat${dragging ? " drag" : ""}`}
-          aria-label={`Chat do grupo ${group.name}`}
-          onDragOver={(event) => {
-            if (!canWrite) return;
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false);
-          }}
-          onDrop={(event) => {
-            if (!canWrite) return;
-            event.preventDefault();
-            setDragging(false);
-            addFiles(Array.from(event.dataTransfer.files));
-          }}
-        >
-          <header className="gchat-h">
-            <span className="gchat-lg">{logo(40)}</span>
-            <div>
-              <b title={group.name}>{group.name}</b>
-              <small>
-                {group.members_count} participante{group.members_count === 1 ? "" : "s"} · o que você enviar chega a todos
-              </small>
-            </div>
-          </header>
-
-          <div
-            className="gchat-feed"
-            ref={feedRef}
-            role="log"
-            aria-live="polite"
-            aria-label="Mensagens do grupo"
-            onScroll={(event) => {
-              // Chegou ao topo: carrega as mensagens anteriores sem a pessoa precisar clicar.
-              if (event.currentTarget.scrollTop < 40 && nextCursor && !loadingOlder && !olderError) void loadOlder();
-            }}
-          >
-            {nextCursor || olderError ? (
-              <div className="gchat-more">
-                <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>
-                  {loadingOlder ? "Carregando…" : olderError ? "Tentar de novo" : "Carregar mensagens anteriores"}
-                </button>
-                {olderError ? <small role="alert">{olderError}</small> : null}
-              </div>
-            ) : chat.length > 0 ? (
-              <p className="gchat-start">Início da conversa</p>
-            ) : null}
-            {postsQuery.isLoading ? (
-              <p className="gchat-st">Carregando mensagens…</p>
-            ) : postsQuery.error ? (
-              <p className="gchat-st">{(postsQuery.error as Error).message}</p>
-            ) : chat.length === 0 ? (
-              <div className="gchat-empty">
-                <span>
-                  <I n="msg" />
-                </span>
-                <b>Nenhuma mensagem ainda</b>
-                <small>Avisos, regras, fotos e PDFs que você enviar aqui chegam a todos os participantes do grupo.</small>
-              </div>
-            ) : (
-              chat.map((post, i) => {
-                const day = chatDay(post.created_at);
-                const newDay = i === 0 || chatDay(chat[i - 1].created_at) !== day;
-                const hasMedia = Boolean(post.image_url) || post.attachments.length > 0;
+              {rows.map((row) => {
+                const st = row.is_member ? "joined" : row.sync_status === "failed" ? "failed" : "pending";
+                const attempts = row.sync_attempts ?? 0;
                 return (
-                  <div key={post.id} className="gmsg-w">
-                    {newDay ? <p className="gday">{day}</p> : null}
-                    <div className={`gmsg${isMine(post) ? " mine" : ""}`}>
-                      <div className={`gmsg-b${hasMedia ? " has-att" : ""}`}>
-                        {hasMedia ? (
-                          <div className={`gatt n${post.image_url ? 1 : 2}`}>
-                            {post.image_url ? <PhotoView url={post.image_url} /> : null}
-                            {post.attachments.map((url, n) => (
-                              <PdfView key={url} url={url} index={n + 1} total={post.attachments.length} />
-                            ))}
-                          </div>
-                        ) : null}
-                        {post.content ? <div className="gmsg-t">{renderChatContent(post.content)}</div> : null}
-                      </div>
-                      <small title={formatPostDate(post.created_at)}>
-                        {post.author_name} · {chatTime(post.created_at)}
-                        {isMine(post) ? " · Você" : ""}
+                  <div key={row.campaign_user_id} className={`gpr${selected.has(row.campaign_user_id) ? " on" : ""}`}>
+                    <span className="gpr-c">
+                      {!row.is_member && canWrite ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Selecionar ${row.name}`}
+                          checked={selected.has(row.campaign_user_id)}
+                          onChange={(event) => toggleOne(row, event.target.checked)}
+                        />
+                      ) : null}
+                    </span>
+                    <Av name={row.name} size={36} />
+                    <div className="gpr-m">
+                      <b title={row.name}>{row.name}</b>
+                      <small title={row.sync_error ?? row.email}>
+                        {st === "failed" && attempts > 0 ? `${attempts} tentativa${attempts > 1 ? "s" : ""} sem sucesso` : row.email}
                       </small>
                     </div>
+                    {!row.is_member ? (
+                      <span className="gsp" data-approved={isCampaignApproved(row.campaign_status)}>
+                        {campaignStatusLabel(row.campaign_status)}
+                      </span>
+                    ) : null}
+                    {st === "joined" ? (
+                      <span className="gsp joined">
+                        <i />
+                        Incluído
+                      </span>
+                    ) : canWrite ? (
+                      <button
+                        type="button"
+                        className="gpr-a"
+                        disabled={bulkMutation.isPending}
+                        aria-label={`${st === "failed" ? "Tentar de novo" : "Incluir"} ${row.name}`}
+                        onClick={() => setConfirming([row])}
+                      >
+                        <I n={st === "failed" ? "refresh" : "plus"} cls="sm" />
+                        {st === "failed" ? "Tentar" : "Incluir"}
+                      </button>
+                    ) : (
+                      <span className="gsp">{st === "failed" ? "Falhou" : "Não incluído"}</span>
+                    )}
                   </div>
                 );
-              })
-            )}
-          </div>
-
-          {canWrite ? (
-            <form
-              className="gchat-c"
-              onSubmit={(event) => {
-                event.preventDefault();
-                submitPost();
-              }}
-            >
-              {files.length > 0 ? (
-                <ul className="gtray" aria-label="Arquivos a enviar">
-                  {files.map((f) => (
-                    <li key={f.id} className={f.preview ? "img" : "pdf"}>
-                      {f.preview ? <img src={f.preview} alt="" /> : <I n="file" />}
-                      {!f.preview ? (
-                        <span>
-                          <b title={f.file.name}>{f.file.name}</b>
-                          <small>PDF · {formatBytes(f.file.size)}</small>
-                        </span>
-                      ) : null}
-                      <button type="button" aria-label={`Remover ${f.file.name}`} disabled={postMutation.isPending} onClick={() => removeFile(f.id)}>
-                        <I n="x" cls="sm" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <div className="gchat-r">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept={ATTACH_TYPES.join(",")}
-                  style={{ display: "none" }}
-                  onChange={(event) => {
-                    addFiles(Array.from(event.target.files ?? []));
-                    event.target.value = "";
-                  }}
-                />
-                <button
-                  type="button"
-                  className="gclip"
-                  aria-label="Anexar fotos ou PDFs"
-                  title="Anexar fotos ou PDFs"
-                  disabled={postMutation.isPending || files.length >= ATTACH_MAX_PDFS + 1}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <I n="paperclip" cls="sm" />
-                </button>
-                <textarea
-                  rows={1}
-                  maxLength={2000}
-                  value={postDraft}
-                  aria-label="Mensagem para o grupo"
-                  placeholder={files.length > 0 ? "Legenda (opcional)…" : "Escreva uma mensagem, aviso ou link HTTPS…"}
-                  onChange={(event) => setPostDraft(event.target.value)}
-                  onInput={(event) => {
-                    const el = event.currentTarget;
-                    el.style.height = "auto";
-                    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-                  }}
-                  onPaste={(event) => {
-                    const pasted = Array.from(event.clipboardData.files);
-                    if (pasted.length > 0) {
-                      event.preventDefault();
-                      addFiles(pasted);
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                      event.preventDefault();
-                      submitPost();
-                    }
-                  }}
-                />
-                <button type="submit" className="gsend" aria-label="Enviar mensagem" disabled={!canSend}>
-                  {postMutation.isPending ? <span className="gspin" aria-hidden="true" /> : <I n="send" cls="sm" />}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <p className="gchat-ro">Só quem gerencia a campanha envia mensagens ao grupo.</p>
-          )}
-          {dragging ? (
-            <div className="gdrop" aria-hidden="true">
-              <I n="paperclip" />
-              <b>Solte para anexar</b>
-              <small>1 foto (JPG, PNG, WebP) e até 3 PDFs, 10 MB cada</small>
+              })}
             </div>
-          ) : null}
-        </section>
+          )}
+        </div>
+
+        {totalPages > 1 ? (
+          <div className="gp-pg">
+            <small>
+              Página {page} de {totalPages} · {total}
+            </small>
+            <span>
+              <button type="button" className="lnk" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                Anterior
+              </button>
+              <button type="button" className="lnk" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                Próxima
+              </button>
+            </span>
+          </div>
+        ) : null}
+
+        <div className={`gp-bar${selected.size > 0 ? " show" : ""}`} aria-hidden={selected.size === 0}>
+          <span className="gbc">{selected.size}</span>
+          <b>selecionado{selected.size > 1 ? "s" : ""}</b>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="lnk" tabIndex={selected.size ? 0 : -1} onClick={() => setSelected(new Map())}>
+            Limpar
+          </button>
+          <button
+            type="button"
+            className="gbtn"
+            tabIndex={selected.size ? 0 : -1}
+            disabled={bulkMutation.isPending}
+            onClick={() => setConfirming([...selected.values()])}
+          >
+            <I n="plus" cls="sm" />
+            Adicionar selecionados ({selected.size})
+          </button>
+        </div>
+            </>
+          }
+        >
+          <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={handleCoverSelect} />
+        </GroupSummaryCard>
+
+        <GroupChatPanel
+          name={group.name}
+          logo={logo(40)}
+          membersCount={group.members_count}
+          canWrite={canWrite}
+          readOnlyNote="Só quem gerencia a campanha envia mensagens ao grupo."
+          rules={CAMPAIGN_COMPOSER_RULES}
+          onSend={sendMessage}
+          feed={{
+            messages: chat,
+            loading: postsQuery.isLoading,
+            error: postsQuery.error ? (postsQuery.error as Error).message : null,
+            hasMore: !!nextCursor,
+            loadingMore: loadingOlder,
+            loadMoreError: olderError,
+            onLoadMore: () => void loadOlder(),
+            onDelete: canWrite ? setDeletingMessage : undefined,
+          }}
+        />
       </div>
+      {deletingMessage ? (
+        <GroupDeleteMessage
+          message={deletingMessage}
+          pending={deleteMessage.isPending}
+          onConfirm={() => deleteMessage.mutate(deletingMessage.id)}
+          onClose={() => setDeletingMessage(null)}
+        />
+      ) : null}
       {editing ? (
         <GroupEditDialog
           groupName={group.name}
@@ -1055,86 +724,10 @@ function summarize(result: BulkAddResult, people: CampaignGroupParticipant[]): G
   };
 }
 
-interface PendingFile {
-  id: string;
-  file: File;
-  preview?: string;
-}
-
-const ATTACH_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-const ATTACH_MAX_BYTES = 10 * 1024 * 1024;
-/** Uma foto e até 3 PDFs por mensagem (o post guarda uma imagem e uma lista de PDFs). */
-const ATTACH_MAX_PDFS = 3;
-
-function formatBytes(n: number): string {
-  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
-  return `${(n / (1024 * 1024)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
-}
-
-/** Foto da mensagem (abre grande em outra aba). */
-function PhotoView({ url }: { url: string }) {
-  const href = getUploadUrl(url) ?? url;
-  return (
-    <a className="gatt-i" href={href} target="_blank" rel="noopener noreferrer" aria-label="Abrir foto">
-      <img src={href} alt="Foto enviada ao grupo" loading="lazy" />
-    </a>
-  );
-}
-
-/** PDF como cartão (abre em outra aba). O storage guarda o arquivo com UUID, então o cartão usa um título genérico. */
-function PdfView({ url, index, total }: { url: string; index: number; total: number }) {
-  const href = getUploadUrl(url) ?? url;
-  return (
-    <a className="gatt-f" href={href} target="_blank" rel="noopener noreferrer">
-      <span aria-hidden="true">
-        <I n="file" />
-      </span>
-      <span>
-        <b>{total > 1 ? `Documento ${index}` : "Documento"}</b>
-        <small>PDF · toque para abrir</small>
-      </span>
-    </a>
-  );
-}
-
-const chatTime = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+/** Uma foto e até 3 PDFs por mensagem, 10 MB cada (o post guarda uma imagem e uma lista de PDFs). */
+const CAMPAIGN_COMPOSER_RULES: ComposerRules = {
+  accept: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+  maxBytes: 10 * 1024 * 1024,
+  maxPdfs: 3,
+  dropHint: "1 foto (JPG, PNG, WebP) e até 3 PDFs, 10 MB cada",
 };
-
-/** "Hoje", "Ontem" ou a data, para separar os dias no chat. */
-function chatDay(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((start(new Date()) - start(d)) / 86_400_000);
-  if (diff === 0) return "Hoje";
-  if (diff === 1) return "Ontem";
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-}
-
-/** Texto da mensagem com os links https clicáveis (abrem em outra aba, sem repassar a origem). */
-function renderChatContent(text: string) {
-  return text.split(/(https:\/\/[^\s<]+)/g).map((part, i) =>
-    /^https:\/\//.test(part) ? (
-      <a key={i} href={part} target="_blank" rel="noopener noreferrer">
-        {part}
-      </a>
-    ) : (
-      <span key={i}>{part}</span>
-    ),
-  );
-}
-
-/** Data + hora da publicação (pt-BR). */
-function formatPostDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}

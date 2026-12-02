@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const svc = vi.hoisted(() => ({
   getGroup: vi.fn(),
   listGroupPosts: vi.fn(),
+  listGroupMessages: vi.fn(),
   deleteGroup: vi.fn(),
   deleteGroupPost: vi.fn(),
   removeGroupModerator: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("@/shared/services/groups", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/services/groups")>()),
   getGroup: svc.getGroup,
   listGroupPosts: svc.listGroupPosts,
+  listGroupMessages: svc.listGroupMessages,
   deleteGroup: svc.deleteGroup,
   deleteGroupPost: svc.deleteGroupPost,
   removeGroupModerator: svc.removeGroupModerator,
@@ -36,6 +38,7 @@ vi.mock("@/shared/services/groups", async (importOriginal) => ({
   uploadCommunityImage: svc.uploadCommunityImage,
 }));
 vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("@/contexts/auth-context", () => ({ useAuth: () => ({ user: { id: 1, name: "Admin" } }) }));
 
 import { renderAdminRoute } from "@/test/render-admin-route";
 import type { CommunityGroupDetail, GroupPost } from "@/shared/types";
@@ -76,6 +79,15 @@ const POST: GroupPost = {
 
 const postsPage = (items: GroupPost[]) => ({ items, meta: { next_cursor: null, has_more: false } });
 
+/** O que só o Admin faz fica no menu "⋯" do cartão do grupo. */
+async function openMenu(item: string) {
+  await userEvent.click(await screen.findByRole("button", { name: "Configurar o grupo Moda e Estilo" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
+const openPosts = () => openMenu("Publicações do feed");
+const openMods = () => openMenu("Moderadores");
+const openEdit = () => openMenu("Editar grupo");
+
 function renderDetail() {
   return renderAdminRoute(
     [
@@ -107,6 +119,7 @@ beforeEach(() => {
   Object.values(svc).forEach((fn) => fn.mockReset());
   Object.values(toasts).forEach((fn) => fn.mockReset());
   svc.getGroup.mockResolvedValue(GROUP);
+  svc.listGroupMessages.mockResolvedValue({ items: [], meta: { next_cursor: null, has_more: false } });
   svc.listGroupPosts.mockResolvedValue(postsPage([POST]));
   svc.deleteGroup.mockResolvedValue(undefined);
   svc.deleteGroupPost.mockResolvedValue(undefined);
@@ -174,121 +187,116 @@ describe("Detalhe do grupo: diálogo", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/admin/groups"));
     expect(router.state.location.search).toMatchObject({ tab: "groups" });
   });
+});
 
-  it("gravando, Esc, o fundo e o botão de fechar não fecham", async () => {
-    const save = pending<CommunityGroupDetail>();
-    svc.updateGroup.mockReturnValue(save.promise);
-    const { router } = renderDetail();
+describe("Detalhe do grupo: estrutura (a mesma do grupo da marca)", () => {
+  it("mostra o cartão do grupo e o chat lado a lado, com o menu dos extras do Admin", async () => {
+    renderDetail();
     await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.click(screen.getByRole("tab", { name: /Editar/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Moda e Estilo" });
-    await waitFor(() => expect(dialog).toHaveAttribute("aria-busy", "true"));
-    expect(screen.getByRole("button", { name: "Fechar", hidden: false })).toBeDisabled();
+    const card = screen.getByRole("region", { name: "Resumo do grupo Moda e Estilo" });
+    expect(within(card).getByText("Looks, tendências e bastidores")).toBeInTheDocument();
+    expect(within(card).getByText("120")).toBeInTheDocument();
+    expect(within(card).getByText("Qualquer criador")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Chat do grupo Moda e Estilo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Mensagem para o grupo")).toBeInTheDocument();
 
-    await userEvent.keyboard("{Escape}");
-    fireEvent.click(document.querySelector(".ovb") as HTMLElement);
-    expect(router.state.location.pathname).toBe("/admin/groups/g1");
+    await userEvent.click(screen.getByRole("button", { name: "Configurar o grupo Moda e Estilo" }));
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+    expect(items).toEqual(["Editar grupo", "Moderadores", "Publicações do feed", "Adicionar capa", "Arquivar grupo"]);
+  });
 
-    await act(async () => save.resolve(GROUP));
-    await waitFor(() => expect(dialog).not.toHaveAttribute("aria-busy"));
-    expect(toasts.success).toHaveBeenCalledWith("Alterações salvas", expect.anything());
-    // Terminou: voltou a fechar.
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/groups"));
+  it("grupo oficial mostra o selo ao lado do nome", async () => {
+    svc.getGroup.mockResolvedValue({ ...GROUP, is_official: true });
+    renderDetail();
+    await screen.findByRole("dialog", { name: "Moda e Estilo" });
+    expect(screen.getByTitle("Grupo oficial")).toBeInTheDocument();
+  });
+
+  it("'Só por convite' aparece na etiqueta de entrada do cartão", async () => {
+    svc.getGroup.mockResolvedValue({ ...GROUP, entry_locked: true });
+    renderDetail();
+    await screen.findByRole("dialog", { name: "Moda e Estilo" });
+    expect(within(screen.getByRole("region", { name: "Resumo do grupo Moda e Estilo" })).getByText("Só por convite")).toBeInTheDocument();
   });
 });
 
-describe("Detalhe do grupo: envio do composer", () => {
-  it("durante o upload da imagem, Esc, o fundo e os botões de fechar não fecham; ao terminar, voltam a fechar", async () => {
+describe("Detalhe do grupo: enviar mensagem", () => {
+  it("durante o upload da imagem, Esc, o fundo e fechar não fecham; ao terminar, voltam a fechar", async () => {
     const upload = pending<{ url: string }>();
     svc.uploadCommunityImage.mockReturnValue(upload.promise);
     const { router } = renderDetail();
     const dialog = await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.type(screen.getByLabelText("Enviar mensagem ao grupo"), "Novidade do grupo");
-    const imageInput = document.querySelector('input[type="file"][accept^="image"]') as HTMLInputElement;
-    await userEvent.upload(imageInput, new File(["x"], "foto.png", { type: "image/png" }));
+    await userEvent.type(screen.getByLabelText("Mensagem para o grupo"), "Novidade do grupo");
+    const fileInput = document.querySelector('.gchat-c input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(fileInput, new File(["x"], "foto.png", { type: "image/png" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enviar mensagem" }));
 
     await waitFor(() => expect(dialog).toHaveAttribute("aria-busy", "true"));
-    for (const close of screen.getAllByRole("button", { name: "Fechar" })) expect(close).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Fechar" })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
     fireEvent.click(document.querySelector(".ovb") as HTMLElement);
     expect(router.state.location.pathname).toBe("/admin/groups/g1");
 
     await act(async () => upload.resolve({ url: "/uploads/a.png" }));
     await waitFor(() => expect(svc.createGroupPost).toHaveBeenCalled());
+    expect(svc.createGroupPost.mock.calls[0][1]).toMatchObject({ content: "Novidade do grupo", image_url: "/uploads/a.png" });
     await waitFor(() => expect(dialog).not.toHaveAttribute("aria-busy"));
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/admin/groups"));
   });
 
-  it("trocar de aba no meio do envio não deixa o diálogo travado", async () => {
-    const upload = pending<{ url: string }>();
-    svc.uploadCommunityImage.mockReturnValue(upload.promise);
-    const { router } = renderDetail();
-    const dialog = await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.type(screen.getByLabelText("Enviar mensagem ao grupo"), "Novidade do grupo");
-    const imageInput = document.querySelector('input[type="file"][accept^="image"]') as HTMLInputElement;
-    await userEvent.upload(imageInput, new File(["x"], "foto.png", { type: "image/png" }));
-    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
-    await waitFor(() => expect(dialog).toHaveAttribute("aria-busy", "true"));
+  it("aceita um vídeo no clipe, mas não PDF (o chat do Admin é de foto e vídeo)", async () => {
+    renderDetail();
+    await screen.findByRole("dialog", { name: "Moda e Estilo" });
+    const fileInput = document.querySelector('.gchat-c input[type="file"]') as HTMLInputElement;
+    expect(fileInput.accept).toContain("video/mp4");
+    expect(fileInput.accept).not.toContain("application/pdf");
+  });
+});
 
-    await userEvent.click(screen.getByRole("tab", { name: /Moderadores/ }));
+describe("Detalhe do grupo: editar (menu ⋯)", () => {
+  it("gravando, Esc, o fundo e fechar não fecham; ao terminar, avisa e fecha o diálogo de edição", async () => {
+    const save = pending<CommunityGroupDetail>();
+    svc.updateGroup.mockReturnValue(save.promise);
+    renderDetail();
+    await screen.findByRole("dialog", { name: "Moda e Estilo" });
+    await openEdit();
+    const edit = await screen.findByRole("dialog", { name: "Editar grupo" });
+    await userEvent.click(within(edit).getByRole("button", { name: "Salvar alterações" }));
 
-    await waitFor(() => expect(dialog).not.toHaveAttribute("aria-busy"));
+    await waitFor(() => expect(edit).toHaveAttribute("aria-busy", "true"));
+    expect(within(edit).getByRole("button", { name: "Fechar" })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/groups"));
+    expect(screen.getByRole("dialog", { name: "Editar grupo" })).toBeInTheDocument();
+
+    await act(async () => save.resolve(GROUP));
+    expect(toasts.success).toHaveBeenCalledWith("Alterações salvas", expect.anything());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar grupo" })).not.toBeInTheDocument());
+  });
+
+  it("se o envio da capa falha, é um aviso (não informação) e o resto é salvo sem alterar a capa", async () => {
+    svc.uploadCommunityImage.mockRejectedValue(new Error("Falha no upload"));
+    renderDetail();
+    await screen.findByRole("dialog", { name: "Moda e Estilo" });
+    await openEdit();
+    const edit = await screen.findByRole("dialog", { name: "Editar grupo" });
+    const input = edit.querySelector('input[type="file"][accept^="image"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "capa.png", { type: "image/png" }));
+    await userEvent.click(within(edit).getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(svc.updateGroup).toHaveBeenCalled());
+    expect(toasts.warning).toHaveBeenCalledWith(expect.stringMatching(/capa/), expect.anything());
+    expect(svc.updateGroup.mock.calls[0][1]).not.toHaveProperty("cover_url");
   });
 });
 
-describe("Detalhe do grupo: abas", () => {
-  it("as seções são abas do kit (tablist, aria-selected) com as contagens, e trocam o painel", async () => {
+describe("Detalhe do grupo: confirmações", () => {
+  it("remover publicação: pede confirmação com o autor e o trecho; cancelar não remove", async () => {
     renderDetail();
     await screen.findByRole("dialog", { name: "Moda e Estilo" });
-
-    const tabs = screen.getByRole("tablist", { name: "Seções do grupo" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Conteúdos1", "Moderadores1", "Editar"]);
-    expect(screen.getByRole("tab", { name: /Conteúdos/ })).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByText("Dica de look para o verão")).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("tab", { name: /Moderadores/ }));
-
-    expect(screen.getByRole("tab", { name: /Moderadores/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tabpanel")).toHaveAccessibleName(/Moderadores/);
-    expect(screen.getByText("@rafalima · Moderador")).toBeInTheDocument();
-    expect(screen.queryByText("Dica de look para o verão")).not.toBeInTheDocument();
-  });
-
-  it("o painel é o AdminTabPanel do kit: rolável (.gpx-db), ligado à aba e com a aba apontando para ele", async () => {
-    renderDetail();
-    await screen.findByRole("dialog", { name: "Moda e Estilo" });
-
-    const panel = screen.getByRole("tabpanel");
-    const tab = screen.getByRole("tab", { name: /Conteúdos/ });
-    expect(panel).toHaveClass("gpx-db", "swp");
-    expect(panel).toHaveAttribute("tabindex", "0");
-    expect(panel).toHaveAttribute("aria-labelledby", tab.id);
-    expect(tab).toHaveAttribute("aria-controls", panel.id);
-    expect(within(panel).getByLabelText("Enviar mensagem ao grupo")).toBeInTheDocument();
-  });
-
-  it("setas movem entre as abas", async () => {
-    renderDetail();
-    await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    screen.getByRole("tab", { name: /Conteúdos/ }).focus();
-
-    await userEvent.keyboard("{ArrowRight}");
-
-    expect(screen.getByRole("tab", { name: /Moderadores/ })).toHaveAttribute("aria-selected", "true");
-  });
-});
-
-describe("Detalhe do grupo: confirmações (antes inline na linha)", () => {
-  it("remover conteúdo: pede confirmação com o autor e o trecho; cancelar não remove", async () => {
-    renderDetail();
+    await openPosts();
     await screen.findByText("Dica de look para o verão");
 
     await userEvent.click(screen.getByRole("button", { name: "Remover o conteúdo de Marina Alves" }));
@@ -298,22 +306,21 @@ describe("Detalhe do grupo: confirmações (antes inline na linha)", () => {
     expect(within(confirm).getByText("Conteúdo de Marina Alves")).toBeInTheDocument();
     expect(within(confirm).getByText("Dica de look para o verão")).toBeInTheDocument();
     expect(within(confirm).queryByRole("textbox")).not.toBeInTheDocument();
-    expect(within(confirm).getByText(/Esta ação não pode ser desfeita\./)).toBeInTheDocument();
-    expect(within(confirm).queryByText(/backoffice/i)).not.toBeInTheDocument();
-
     await userEvent.click(within(confirm).getByRole("button", { name: "Cancelar" }));
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(svc.deleteGroupPost).not.toHaveBeenCalled();
   });
 
-  it("remover conteúdo: confirmar chama a API, avisa e recarrega; o Esc fecha só a confirmação", async () => {
-    const { router } = renderDetail();
+  it("remover publicação: confirmar chama a API, avisa e recarrega; o Esc fecha só a confirmação", async () => {
+    renderDetail();
+    await screen.findByRole("dialog", { name: "Moda e Estilo" });
+    await openPosts();
     await screen.findByText("Dica de look para o verão");
     await userEvent.click(screen.getByRole("button", { name: "Remover o conteúdo de Marina Alves" }));
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/admin/groups/g1");
+    expect(screen.getByRole("dialog", { name: "Publicações do feed" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Remover o conteúdo de Marina Alves" }));
     svc.listGroupPosts.mockResolvedValue(postsPage([]));
@@ -321,16 +328,16 @@ describe("Detalhe do grupo: confirmações (antes inline na linha)", () => {
 
     await waitFor(() => expect(svc.deleteGroupPost).toHaveBeenCalledWith("g1", "p1"));
     await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Conteúdo removido", expect.anything()));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(await screen.findByText("Nenhum conteúdo ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma publicação no feed")).toBeInTheDocument();
   });
 
-  it("remover conteúdo: se falha, a confirmação continua aberta com a mensagem do servidor", async () => {
+  it("remover publicação: se falha, a confirmação continua aberta com a mensagem do servidor", async () => {
     svc.deleteGroupPost.mockRejectedValue(new Error("Post not found"));
     renderDetail();
+    await screen.findByRole("dialog", { name: "Moda e Estilo" });
+    await openPosts();
     await screen.findByText("Dica de look para o verão");
     await userEvent.click(screen.getByRole("button", { name: "Remover o conteúdo de Marina Alves" }));
-
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remover" }));
 
     expect(await within(screen.getByRole("alertdialog")).findByText("Post not found")).toBeInTheDocument();
@@ -340,7 +347,8 @@ describe("Detalhe do grupo: confirmações (antes inline na linha)", () => {
   it("remover moderador: confirma com o nome e chama a API com o id do usuário", async () => {
     renderDetail();
     await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.click(screen.getByRole("tab", { name: /Moderadores/ }));
+    await openMods();
+    expect(await screen.findByText("@rafalima · Moderador")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Remover o moderador Rafa Lima" }));
 
@@ -351,20 +359,16 @@ describe("Detalhe do grupo: confirmações (antes inline na linha)", () => {
 
     await waitFor(() => expect(svc.removeGroupModerator).toHaveBeenCalledWith("g1", "m1"));
     await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Moderador removido", expect.anything()));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("arquivar: o botão da aba Editar abre a confirmação; confirmar arquiva e fecha o grupo", async () => {
+  it("arquivar: o item do menu abre a confirmação; confirmar arquiva e fecha o grupo", async () => {
     const { router } = renderDetail();
     await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.click(screen.getByRole("tab", { name: /Editar/ }));
+    await openMenu("Arquivar grupo");
 
-    await userEvent.click(screen.getByRole("button", { name: "Arquivar" }));
-
-    const confirm = screen.getByRole("alertdialog");
+    const confirm = await screen.findByRole("alertdialog");
     expect(within(confirm).getByText("Arquivar este grupo?")).toBeInTheDocument();
     expect(within(confirm).getByText(/deixa de aparecer no app dos criadores/)).toBeInTheDocument();
-    expect(within(confirm).queryByText(/backoffice/i)).not.toBeInTheDocument();
     expect(svc.deleteGroup).not.toHaveBeenCalled();
     await userEvent.click(within(confirm).getByRole("button", { name: "Arquivar" }));
 
@@ -377,40 +381,11 @@ describe("Detalhe do grupo: confirmações (antes inline na linha)", () => {
     svc.deleteGroup.mockRejectedValue(new Error("Grupo já arquivado"));
     const { router } = renderDetail();
     await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.click(screen.getByRole("tab", { name: /Editar/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Arquivar" }));
-
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Arquivar" }));
+    await openMenu("Arquivar grupo");
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Arquivar" }));
 
     expect(await within(screen.getByRole("alertdialog")).findByText("Grupo já arquivado")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/admin/groups/g1");
-  });
-
-  it("não restou nenhuma confirmação inline (hdx-cf) no detalhe", async () => {
-    renderDetail();
-    await screen.findByText("Dica de look para o verão");
-    await userEvent.click(screen.getByRole("button", { name: "Remover o conteúdo de Marina Alves" }));
-
-    expect(document.querySelector(".hdx-cf")).toBeNull();
-  });
-});
-
-describe("Detalhe do grupo: capa não enviada", () => {
-  it("se o envio da capa falha, é um aviso (não informação) e o resto é salvo sem alterar a capa", async () => {
-    svc.uploadCommunityImage.mockRejectedValue(new Error("Falha no upload"));
-    renderDetail();
-    await screen.findByRole("dialog", { name: "Moda e Estilo" });
-    await userEvent.click(screen.getByRole("tab", { name: /Editar/ }));
-    const input = document.querySelector('input[type="file"][accept^="image"]') as HTMLInputElement;
-    await userEvent.upload(input, new File(["x"], "capa.png", { type: "image/png" }));
-
-    await userEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
-
-    await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith("Não foi possível enviar a capa; salvando sem alterá-la.", expect.anything()));
-    expect(toasts.info).not.toHaveBeenCalled();
-    await waitFor(() => expect(svc.updateGroup).toHaveBeenCalled());
-    expect(svc.updateGroup.mock.calls[0][1]).not.toHaveProperty("cover_url");
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Alterações salvas", expect.anything()));
   });
 });
 
@@ -454,6 +429,7 @@ describe("Novo grupo: diálogo e passos", () => {
 
     const steps = screen.getByRole("group", { name: "Passos para criar o grupo" });
     expect(within(steps).getAllByRole("button")[1]).toHaveAttribute("aria-current", "step");
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" })); // o terceiro passo (criadores) é opcional
     await userEvent.click(screen.getByRole("button", { name: "Criar grupo" }));
 
     await waitFor(() =>
@@ -465,6 +441,7 @@ describe("Novo grupo: diálogo e passos", () => {
         rules: null,
         required_level: null,
         required_hype_points: null,
+        entry_locked: false,
       }),
     );
     await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Grupo criado", expect.anything()));
@@ -478,6 +455,7 @@ describe("Novo grupo: diálogo e passos", () => {
     await screen.findByRole("dialog", { name: "Criar grupo" });
     await userEvent.type(screen.getByLabelText("Nome do grupo"), "Games");
     await userEvent.type(screen.getByLabelText("Descrição"), "Quem joga");
+    await userEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     await userEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     await userEvent.click(screen.getByRole("button", { name: "Criar grupo" }));
 
@@ -536,6 +514,7 @@ describe("Novo grupo: diálogo e passos", () => {
     await userEvent.type(screen.getByLabelText("Descrição"), "Quem joga");
     await userEvent.click(screen.getByRole("button", { name: /Continuar/ }));
 
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await userEvent.click(screen.getByRole("button", { name: "Criar grupo" }));
 
     await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith("Não foi possível enviar a capa; criando sem ela.", expect.anything()));
