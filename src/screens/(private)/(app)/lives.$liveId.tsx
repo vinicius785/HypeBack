@@ -399,7 +399,7 @@ function RouteComponent() {
           <nav className="lvc-crumb" aria-label="Você está em">
             <Link to="/lives" className="lvc-back">
               <I n="back" cls="sm" />
-              Lives
+              Comunidade
             </Link>
             <i aria-hidden="true">/</i>
             <b>Lives</b>
