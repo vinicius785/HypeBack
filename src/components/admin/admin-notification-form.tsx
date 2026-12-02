@@ -40,7 +40,6 @@ const STEPS: [string, string][] = [
 const CHANNELS: Array<[AdminNotificationChannel, string]> = [
   ["push", "Aparece no celular dos criadores"],
   ["email", "Vai para o e-mail cadastrado"],
-  ["whatsapp", "Só funciona com modelo aprovado"],
 ];
 
 const MESES = [

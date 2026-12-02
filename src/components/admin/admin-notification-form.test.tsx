@@ -1,5 +1,5 @@
 /**
- * Envio de notificação pelo admin (push, e-mail e WhatsApp para os criadores).
+ * Envio de notificação pelo admin (push e e-mail para os criadores).
  *
  * O que não pode acontecer:
  * - "Enviar agora" disparar na hora, sem o admin ver e confirmar o alcance;

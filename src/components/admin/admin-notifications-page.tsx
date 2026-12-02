@@ -45,7 +45,7 @@ function inTab(n: AdminNotificationListItem, tab: Tab): boolean {
 }
 
 /**
- * Notificações (`/admin/notifications`): avisos para os criadores por push, e-mail e WhatsApp. Uma consulta só
+ * Notificações (`/admin/notifications`): avisos para os criadores por push e e-mail. Uma consulta só
  * traz tudo e as abas agrupam no cliente (Todas, Agendadas, Enviadas, Com falha, Rascunhos), cada uma com a sua
  * contagem, nas pílulas da "ilha" (padrão Dynamic Island) no topo, que também abre um resumo dos envios. A ação primária é "Nova notificação" (diálogo em passos); Duplicar parte de uma notificação existente.
  */
