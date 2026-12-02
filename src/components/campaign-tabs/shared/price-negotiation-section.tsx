@@ -92,7 +92,7 @@ export function PriceNegotiationSection({
   ) {
     if (readOnly) return;
     if (!userIdStr) {
-      toast.error("Não foi possível responder: influenciador sem user_id.");
+      toast.error("Não foi possível responder: criador sem user_id.");
       return;
     }
     try {

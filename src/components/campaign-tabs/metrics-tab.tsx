@@ -540,7 +540,7 @@ export function MetricsTab({
                 <div className="ov-empty">
                   <b>Sem dados ainda</b>
                   <small>
-                    Nenhum dado de cidade ainda (posts identificados com métricas e endereços dos influenciadores).
+                    Nenhum dado de cidade ainda (posts identificados com métricas e endereços dos criadores).
                   </small>
                 </div>
               ) : (

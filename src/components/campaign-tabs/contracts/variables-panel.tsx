@@ -5,7 +5,7 @@ import { Icon } from "@/components/ui/icon";
 import type { ContractVariable } from "@/shared/types";
 
 const GROUP_LABEL: Record<ContractVariable["group"], string> = {
-  influencer: "Dados do influenciador",
+  influencer: "Dados do criador",
   brand: "Dados da marca",
   campaign: "Dados da campanha",
 };

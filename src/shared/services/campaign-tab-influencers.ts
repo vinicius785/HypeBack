@@ -238,7 +238,7 @@ async function fetchTabInfluencers<T>(url: string): Promise<T> {
       body = { message: request.statusText };
     }
     const err = new Error(
-      body?.message || "Falha ao carregar influenciadores"
+      body?.message || "Falha ao carregar criadores"
     ) as Error & { status?: number };
     err.status = request.status;
     throw err;

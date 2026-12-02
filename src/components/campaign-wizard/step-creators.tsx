@@ -313,7 +313,7 @@ export function StepCreators({ formData, updateFormData, fieldErrors, tried }: W
 
   const countErr = (tried && n <= 0) || fieldErrors.has("influencersCount");
   const sum = n
-    ? `${n} ${n === 1 ? "influenciador" : "influenciadores"}${minSet ? " · " + TIERTXT[tier] : ""}`
+    ? `${n} ${n === 1 ? "criador" : "criadores"}${minSet ? " · " + TIERTXT[tier] : ""}`
     : "";
 
   return (
@@ -358,7 +358,7 @@ export function StepCreators({ formData, updateFormData, fieldErrors, tried }: W
             <button
               type="button"
               className="nst-add"
-              aria-label="Adicionar influenciador"
+              aria-label="Adicionar criador"
               onClick={() => setCount(n + 1)}
             >
               <I n="plus" />
@@ -389,7 +389,7 @@ export function StepCreators({ formData, updateFormData, fieldErrors, tried }: W
               inputMode="numeric"
               id="campaign-influencers-count"
               placeholder="0"
-              aria-label="Quantidade de influenciadores"
+              aria-label="Quantidade de criadores"
               value={n || ""}
               onChange={(e) => setCount(parseInt(e.target.value.replace(/\D/g, ""), 10) || 0)}
             />
@@ -404,7 +404,7 @@ export function StepCreators({ formData, updateFormData, fieldErrors, tried }: W
               </button>
             ))}
           </div>
-          <FieldError show={countErr}>Adicione ao menos um influenciador</FieldError>
+          <FieldError show={countErr}>Adicione ao menos um criador</FieldError>
         </div>
 
         {r1 ? (

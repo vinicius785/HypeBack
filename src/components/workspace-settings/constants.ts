@@ -81,14 +81,14 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     ],
   },
   {
-    label: "Influenciadores",
+    label: "Criadores",
     hint: "Convidar, aprovar e ver valores",
     items: [
-      { key: "influencers_read", label: "Ver influenciadores" },
-      { key: "influencer_values_read", label: "Ver valores dos influenciadores" },
-      { key: "influencers_invite", label: "Convidar influenciadores" },
-      { key: "influencers_approve", label: "Aprovar influenciadores" },
-      { key: "influencers_reject", label: "Rejeitar influenciadores" },
+      { key: "influencers_read", label: "Ver criadores" },
+      { key: "influencer_values_read", label: "Ver valores dos criadores" },
+      { key: "influencers_invite", label: "Convidar criadores" },
+      { key: "influencers_approve", label: "Aprovar criadores" },
+      { key: "influencers_reject", label: "Rejeitar criadores" },
     ],
   },
   {

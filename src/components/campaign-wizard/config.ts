@@ -29,7 +29,7 @@ export function wizardMissing(d: CampaignFormData): WizardMissing[] {
   if (!asList(d.whatNotToDo).length) m.push({ step: 1, field: "whatNotToDo", label: "O que não fazer" });
   if (!d.banner?.trim()) m.push({ step: 1, field: "banner", label: "Banner da campanha" });
   if (!(parseInt((d.influencersCount ?? "").replace(/\D/g, ""), 10) > 0))
-    m.push({ step: 2, field: "influencersCount", label: "Quantidade de influenciadores" });
+    m.push({ step: 2, field: "influencersCount", label: "Quantidade de criadores" });
   if (!d.paymentType?.trim()) m.push({ step: 3, field: "paymentType", label: "Tipo de remuneração" });
   if (d.paymentType === "cpa" && isCpaIncomplete({ mode: d.paymentCpaMode, percent: d.paymentCpaPercent, note: d.paymentCpaNote }))
     m.push({
@@ -50,7 +50,7 @@ export const money = (v: string | undefined) => (v && v.trim() ? `R$ ${v}` : "")
 
 export const PAYMENT_LABEL: Record<string, string> = {
   fixed: "Valor fixo por conteúdo",
-  price: "Preço definido pelo influenciador",
+  price: "Preço definido pelo criador",
   individual_price: "Valor individual por criador",
   swap: "Permuta",
   cpa: "CPA (custo por ação)",

@@ -975,7 +975,7 @@ export function InfluencerSelectionTab({
             queryClient.invalidateQueries({
               queryKey: ["campaigns", campaignId, "influencer-selection"],
             });
-            toast.success("Influenciador movido para pré-seleção!");
+            toast.success("Criador movido para pré-seleção!");
             handleCloseModal();
           },
           onError: (error: Error) => {
@@ -1031,11 +1031,11 @@ export function InfluencerSelectionTab({
             queryClient.invalidateQueries({
               queryKey: ["campaigns", campaignId, "influencer-selection"],
             });
-            toast.success("Influenciador convidado com sucesso!");
+            toast.success("Criador convidado com sucesso!");
             handleCloseModal();
           },
           onError: (error: Error) => {
-            toast.error(error?.message || "Erro ao convidar influenciador");
+            toast.error(error?.message || "Erro ao convidar criador");
           },
         }
       );
@@ -1043,7 +1043,7 @@ export function InfluencerSelectionTab({
       // Validar se o influenciador tem perfis permitidos (se houver redes sociais definidas)
       if (allowedSocialNetworks.length > 0 && influencerProfiles.length === 0) {
         toast.error(
-          `Este influenciador não possui perfis nas redes sociais definidas na campanha (${allowedSocialNetworks.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(", ")}). Não é possível adicioná-lo para curadoria.`
+          `Este criador não possui perfis nas redes sociais definidas na campanha (${allowedSocialNetworks.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(", ")}). Não é possível adicioná-lo para curadoria.`
         );
         return;
       }
@@ -1067,7 +1067,7 @@ export function InfluencerSelectionTab({
             queryClient.invalidateQueries({
               queryKey: ["campaigns", campaignId, "users"],
             });
-            toast.success("Influenciador adicionado para curadoria!");
+            toast.success("Criador adicionado para curadoria!");
             handleCloseModal();
           },
           onError: (error: Error) => {
@@ -1106,7 +1106,7 @@ export function InfluencerSelectionTab({
                           queryClient.invalidateQueries({
                             queryKey: ["campaigns", campaignId, "users"],
                           });
-                          toast.success("Influenciador adicionado para curadoria!");
+                          toast.success("Criador adicionado para curadoria!");
                           handleCloseModal();
                         },
                         onError: (updateError: any) => {
@@ -1116,12 +1116,12 @@ export function InfluencerSelectionTab({
                     );
                   },
                   onError: (inviteError: any) => {
-                    toast.error(inviteError?.message || "Erro ao adicionar influenciador à campanha");
+                    toast.error(inviteError?.message || "Erro ao adicionar criador à campanha");
                   },
                 }
               );
             } else {
-              toast.error(errorMessage || "Erro ao adicionar influenciador para curadoria");
+              toast.error(errorMessage || "Erro ao adicionar criador para curadoria");
             }
           },
         }
@@ -1139,7 +1139,7 @@ export function InfluencerSelectionTab({
     "message" in selectionError
       ? String((selectionError as { message?: string }).message)
       : isSelectionError
-        ? "Não foi possível carregar a seleção de influenciadores."
+        ? "Não foi possível carregar a seleção de criadores."
         : "";
 
   const modalInvitePreProfileIds =
@@ -1199,7 +1199,7 @@ export function InfluencerSelectionTab({
           {/* Figma Frame 163 — título da página */}
           <div className="flex flex-col gap-2">
             <h2 className="text-2xl font-semibold leading-7 text-neutral-950">
-              Selecione influenciadores
+              Selecione criadores
             </h2>
             <p className="max-w-2xl text-base leading-5 text-neutral-500">
               Busque, filtre e convide perfis para participar da campanha — individualmente ou em
@@ -1237,7 +1237,7 @@ export function InfluencerSelectionTab({
                 </h3>
                 {flattenedRecommended.length === 0 ? (
                   <p className="py-10 text-center text-base text-neutral-500">
-                    Nenhum influenciador recomendado para o segmento desta campanha.
+                    Nenhum criador recomendado para o segmento desta campanha.
                   </p>
                 ) : (
                   <SelectionRecommendedCarousel
@@ -1277,7 +1277,7 @@ export function InfluencerSelectionTab({
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex min-w-[160px] flex-1 flex-col gap-1">
                     <label className="text-base font-medium leading-5 text-neutral-950">
-                      Buscar influenciador
+                      Buscar criador
                     </label>
                     <div className="flex h-11 items-center gap-2 rounded-full bg-neutral-100 px-4">
                       <Icon name="Search" color="#A3A3A3" size={20} />
@@ -1411,7 +1411,7 @@ export function InfluencerSelectionTab({
               <section className="flex flex-col gap-6 rounded-[28px] bg-white p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <h3 className="text-[22px] font-semibold leading-6 tracking-[-0.03em] text-neutral-950">
-                    Todos os influenciadores
+                    Todos os criadores
                   </h3>
                   <div className="flex flex-wrap gap-2 sm:shrink-0">
                     <Button
@@ -1476,7 +1476,7 @@ export function InfluencerSelectionTab({
                 {isFetchingSelection && !isLoadingSelection ? (
                   <div className="flex items-center justify-center gap-2 py-6 text-neutral-600">
                     <Icon name="Loader" size={24} className="animate-spin" color="#737373" />
-                    <span className="text-base">Carregando influenciadores...</span>
+                    <span className="text-base">Carregando criadores...</span>
                   </div>
                 ) : null}
               </section>
@@ -1780,7 +1780,7 @@ export function InfluencerSelectionTab({
             {modalType === "discover" && (
               <div className="bg-primary-50 rounded-2xl p-4">
                 <p className="text-sm text-primary-900">
-                  O Discover permite que este influenciador encontre sua campanha
+                  O Discover permite que este criador encontre sua campanha
                   automaticamente através de recomendações baseadas no perfil dele.
                 </p>
               </div>
@@ -1798,7 +1798,7 @@ export function InfluencerSelectionTab({
                       Atenção: Perfis não compatíveis
                     </p>
                     <p className="text-xs text-warning-700">
-                      Este influenciador não possui perfis nas redes sociais definidas na campanha ({allowedSocialNetworks.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(", ")}).
+                      Este criador não possui perfis nas redes sociais definidas na campanha ({allowedSocialNetworks.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(", ")}).
                       Ainda assim, você pode adicioná-lo para curadoria, mas ele precisará ter perfis compatíveis para participar da campanha.
                     </p>
                   </div>
@@ -1806,7 +1806,7 @@ export function InfluencerSelectionTab({
                 <div className="flex flex-col gap-1">
                   <Textarea
                     label="Notas para curadoria"
-                    placeholder="Adicione observações sobre este influenciador..."
+                    placeholder="Adicione observações sobre este criador..."
                     value={curationNotes}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1882,9 +1882,9 @@ export function InfluencerSelectionTab({
                   O que é o Descobrir?
                 </p>
                 <p className="text-sm text-primary-800">
-                  O Descobrir permite que influenciadores encontrem e se inscrevam na sua campanha.
+                  O Descobrir permite que criadores encontrem e se inscrevam na sua campanha.
                   Ao ativar, sua campanha ficará visível na seção de descoberta do app, aumentando
-                  o alcance e facilitando o processo de seleção de influenciadores.
+                  o alcance e facilitando o processo de seleção de criadores.
                 </p>
               </div>
               <p className="text-sm text-neutral-600">

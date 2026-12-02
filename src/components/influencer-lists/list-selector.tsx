@@ -194,7 +194,7 @@ export function ListSelector({
         setProgress(null);
         toast.error(
           (err as { message?: string })?.message ||
-            "Erro ao adicionar influenciadores"
+            "Erro ao adicionar criadores"
         );
       }
       return;
@@ -258,7 +258,7 @@ export function ListSelector({
 
     // ── Não-individual: pré-seleção por membro (fluxo existente) ──
     if (members.length === 0) {
-      toast.error("A lista selecionada não possui influenciadores.");
+      toast.error("A lista selecionada não possui criadores.");
       return;
     }
     setProgress({ done: 0, total: members.length });
@@ -277,7 +277,7 @@ export function ListSelector({
     const succeeded = results.filter((r) => r.status === "fulfilled").length;
     const failed = results.length - succeeded;
     if (succeeded > 0) {
-      toast.success(`${succeeded} influenciador(es) ${verb}.`);
+      toast.success(`${succeeded} criador(es) ${verb}.`);
     }
     if (failed > 0) {
       toast.error(
@@ -444,7 +444,7 @@ export function ListSelector({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             disabled={isSubmitting}
-            placeholder="Mensagem para os influenciadores..."
+            placeholder="Mensagem para os criadores..."
           />
         </div>
 
@@ -457,7 +457,7 @@ export function ListSelector({
               <b>
                 {isIndividualPrice
                   ? `${keptProfiles.length} perfil(is) convidável(is)`
-                  : `${members.length} influenciador(es)`}
+                  : `${members.length} criador(es)`}
               </b>
               <small>
                 {isIndividualPrice
@@ -485,7 +485,7 @@ export function ListSelector({
               <small>
                 {isIndividualPrice
                   ? "Nenhum perfil da lista é compatível com as redes da campanha."
-                  : "A lista selecionada não possui influenciadores."}
+                  : "A lista selecionada não possui criadores."}
               </small>
             </div>
           ) : isIndividualPrice ? (

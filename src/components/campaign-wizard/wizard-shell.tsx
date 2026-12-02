@@ -327,7 +327,7 @@ export function WizardShell(p: WizardShellProps) {
                 ["O que fazer", asList(d.whatToDo).join(" · ")],
                 ["O que não fazer", asList(d.whatNotToDo).join(" · ")],
               ])}
-              {rv("Influenciadores", 2, [
+              {rv("Criadores", 2, [
                 ["Quantidade", d.influencersCount],
                 ["Seguidores mínimos", d.minFollowers],
                 ["Nichos", nicheNames(`${d.mainNiche},${d.subniches}`)],

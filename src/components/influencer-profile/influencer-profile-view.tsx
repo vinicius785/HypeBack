@@ -156,7 +156,7 @@ export function InfluencerProfileView({
   }, [availableNetworks.join(","), metricsTab]);
 
   const influencer = data.influencer;
-  const name = influencer?.name ?? "Influenciador";
+  const name = influencer?.name ?? "Criador";
 
   const nicheName = influencer?.niche_name ?? null;
   const subNicheNames = influencer?.sub_niche_names ?? [];
