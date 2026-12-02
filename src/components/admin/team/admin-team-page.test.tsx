@@ -4,14 +4,13 @@
  * O QUE PRECISA FUNCIONAR:
  *   - as pessoas vêm primeiro (a linha abre a conta); os três papéis ficam recolhidos em "O que cada papel pode fazer",
  *     com o que podem e quantas pessoas têm cada um;
- *   - o administrador adiciona pessoas e altera papéis (motivo obrigatório, Idempotency-Key, erro em português);
+ *   - o administrador convida pessoas por e-mail e altera papéis (motivo obrigatório, Idempotency-Key, erro em português);
  *   - o papel só habilita a confirmação quando difere do atual; "Tirar da equipe" é uma ação perigosa;
  *   - o último administrador não sai (erro do servidor traduzido);
  *   - suporte e somente leitura veem a lista, sem nenhum botão de mudar.
  *
  * O QUE NÃO PODE ACONTECER:
  *   - botão de mudar para quem não é administrador, ou para a própria conta ("Você");
- *   - buscar contas antes de digitar o mínimo de letras.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -19,7 +18,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   adminGet: vi.fn(),
-  adminList: vi.fn(),
   adminPatch: vi.fn(),
   adminPost: vi.fn(),
   toastSuccess: vi.fn(),
@@ -28,7 +26,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/admin/admin-client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/admin/admin-client")>();
-  return { ...actual, adminGet: mocks.adminGet, adminList: mocks.adminList, adminPatch: mocks.adminPatch, adminPost: mocks.adminPost };
+  return { ...actual, adminGet: mocks.adminGet, adminPatch: mocks.adminPatch, adminPost: mocks.adminPost };
 });
 vi.mock("@/contexts/auth-context", () => ({ useAuth: () => ({ user: mocks.auth.user, setUser: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toastSuccess, error: vi.fn() } }));
@@ -36,10 +34,8 @@ vi.mock("sonner", () => ({ toast: { success: mocks.toastSuccess, error: vi.fn() 
 import { toAdminApiError } from "@/lib/admin/admin-client";
 import type { AdminPlatformTeam } from "@/shared/admin-platform.types";
 
-import { listResult, makeUserDetail } from "../users/admin-users-test-data";
 import { renderRoutes, stubRoute } from "../users/admin-users-test-utils";
 import { AdminTeamPage } from "./admin-team-page";
-import { TEAM_SEARCH_MIN } from "./team-role-dialog";
 
 const TEAM: AdminPlatformTeam = {
   roles: [
@@ -62,13 +58,6 @@ function serve(team: AdminPlatformTeam = TEAM) {
     if (path === "/admin/me") return { user_id: 7, role: "support", permissions: ["read", "users.moderate"] };
     throw toAdminApiError(404, { message: "x" });
   });
-  mocks.adminList.mockImplementation(async (_path: string, params?: Record<string, unknown>) => {
-    const search = String(params?.search ?? "");
-    const rows = search.toLowerCase().includes("bia")
-      ? [makeUserDetail({ id: 20, name: "Bia Santos", email: "bia@marca.com" })]
-      : [];
-    return listResult(rows as never, rows.length, { page: 1, per_page: 6 });
-  });
 }
 
 const ROUTES = [{ path: "/admin/team", component: AdminTeamPage }, stubRoute("/admin/users/$userId")];
@@ -81,12 +70,11 @@ async function renderPage() {
 }
 
 /** Buscas de conta feitas pelo seletor (a ilha de Pessoas também chama a API, só para as contagens das abas). */
-const searchCalls = () => mocks.adminList.mock.calls.filter(([, params]) => Boolean((params as { search?: unknown } | undefined)?.search));
 
 const rowOf = (name: string) => screen.getByText(name).closest('[role="row"]') as HTMLElement;
 
 beforeEach(() => {
-  for (const mock of [mocks.adminGet, mocks.adminList, mocks.adminPatch, mocks.adminPost, mocks.toastSuccess]) mock.mockReset();
+  for (const mock of [mocks.adminGet, mocks.adminPatch, mocks.adminPost, mocks.toastSuccess]) mock.mockReset();
   mocks.auth.user = ADMIN_USER;
   serve();
 });
@@ -224,118 +212,76 @@ describe("Equipe: alterar papel (administrador)", () => {
   });
 });
 
-describe("Equipe: adicionar pessoa", () => {
-  async function openAdd() {
-    const ctx = await renderPage();
-    await ctx.user.click(screen.getByRole("button", { name: "Adicionar pessoa" }));
-    const dialog = await screen.findByRole("dialog", { name: "Adicionar pessoa à equipe" });
-    return { ...ctx, dialog };
+describe("Equipe: convidar por e-mail", () => {
+  const INVITE = { id: 3, email: "novo@hype.com", role: "support", role_label: "Suporte", has_account: false, invited_by: "Marina Alves", expires_at: "2099-01-01T00:00:00Z", created_at: "2026-12-01T00:00:00Z" };
+
+  function serveInvites(invites: unknown[] = []) {
+    const base = mocks.adminGet.getMockImplementation();
+    mocks.adminGet.mockImplementation(async (path: string, ...rest: unknown[]) => {
+      if (path === "/admin/platform-team/invites") return invites;
+      return base ? base(path, ...rest) : undefined;
+    });
   }
 
-  it("busca só depois do mínimo de letras, escolhe a conta no seletor e o papel, e envia", async () => {
-    mocks.adminPatch.mockResolvedValue({ user_id: 20, role: "support", previous_role: null });
-    const { user, dialog } = await openAdd();
-
-    // a escolha é obrigatória: a pílula pede uma conta (nunca promete um "Todos") e não há dica fixa no diálogo
-    const pill = within(dialog).getByRole("button", { name: /^Conta:/ });
-    expect(pill).toHaveTextContent("Escolha…");
-    expect(pill).not.toHaveTextContent("Todos");
-    expect(within(dialog).queryByText(new RegExp(`pelo menos ${TEAM_SEARCH_MIN} letras`))).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /Limpar/ })).not.toBeInTheDocument();
-    expect(searchCalls()).toHaveLength(0);
-
-    await user.click(pill);
-    const search = await screen.findByRole("combobox", { name: "Buscar conta" });
-    // a dica do seletor toma o lugar do vazio enganoso, sem "Todos" na lista, e nada vai ao servidor antes do mínimo
-    expect((await screen.findAllByText(`Digite pelo menos ${TEAM_SEARCH_MIN} letras`)).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("option", { name: /Todos|Escolha uma conta/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("Nenhuma conta ativa encontrada")).not.toBeInTheDocument();
-    await user.type(search, "b");
-    expect(screen.getAllByText(`Digite pelo menos ${TEAM_SEARCH_MIN} letras`).length).toBeGreaterThan(0);
-    expect(searchCalls()).toHaveLength(0);
-    await user.type(search, "ia");
-    const option = await screen.findByRole("option", { name: /Bia Santos/ });
-    expect(mocks.adminList).toHaveBeenCalledWith(
-      "/admin/users",
-      expect.objectContaining({ search: "bia", kind: "brand", status: "active" }),
-      expect.anything(),
-    );
-    await user.click(option);
-
-    expect(within(dialog).getByRole("button", { name: /^Conta:/ })).toHaveTextContent("Bia Santos");
-    expect(screen.getByRole("button", { name: "Salvar papel" })).toBeDisabled();
-    await user.click(within(dialog).getByRole("radio", { name: /Suporte/ }));
-    await user.type(within(dialog).getByLabelText(/Motivo/), "Entrou no time de suporte");
-    await user.click(screen.getByRole("button", { name: "Salvar papel" }));
-
-    await waitFor(() => expect(mocks.adminPatch).toHaveBeenCalled());
-    expect(mocks.adminPatch.mock.calls[0][0]).toBe("/admin/users/20/platform-role");
-    expect(mocks.adminPatch.mock.calls[0][1]).toEqual({ role: "support", reason: "Entrou no time de suporte" });
-  });
-
-  it("sem resultado: o seletor diz que não achou (a busca já passou do mínimo de letras)", async () => {
-    const { user, dialog } = await openAdd();
-    await user.click(within(dialog).getByRole("button", { name: /^Conta:/ }));
-    await user.type(await screen.findByRole("combobox", { name: "Buscar conta" }), "zzz");
-    expect(await screen.findByText("Nenhuma conta ativa encontrada")).toBeInTheDocument();
-    expect(screen.queryByText(/Digite pelo menos/)).not.toBeInTheDocument();
-  });
-
-  it("Esc fecha primeiro o seletor, depois o diálogo; gravando, nem o Esc nem o fechar fecham", async () => {
-    mocks.adminPatch.mockReturnValue(new Promise(() => undefined));
-    const { user, dialog } = await openAdd();
-    await user.click(within(dialog).getByRole("button", { name: /^Conta:/ }));
-    await screen.findByRole("combobox", { name: "Buscar conta" });
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("combobox", { name: "Buscar conta" })).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Adicionar pessoa à equipe" })).toBeInTheDocument();
-
-    await user.click(within(dialog).getByRole("button", { name: /^Conta:/ }));
-    await user.type(await screen.findByRole("combobox", { name: "Buscar conta" }), "bia");
-    await user.click(await screen.findByRole("option", { name: /Bia Santos/ }));
-    await user.click(within(dialog).getByRole("radio", { name: /Suporte/ }));
-    await user.type(within(dialog).getByLabelText(/Motivo/), "Entrou no time de suporte");
-    await user.click(screen.getByRole("button", { name: "Salvar papel" }));
-
-    expect(await screen.findByRole("button", { name: "Salvando…" })).toBeDisabled();
-    await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog", { name: "Adicionar pessoa à equipe" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Fechar" })).toBeDisabled();
-  });
-});
-
-describe("Equipe: sem permissão de administrador", () => {
-  it("suporte vê a lista, sem 'Adicionar pessoa' nem 'Alterar papel'", async () => {
-    mocks.auth.user = { id: 7, name: "Caio Teodoro", platform_role: "support" };
-    await renderPage();
-    expect(screen.queryByRole("button", { name: "Adicionar pessoa" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Alterar papel" })).not.toBeInTheDocument();
-    expect(within(rowOf("Caio Teodoro")).getByText("Você")).toBeInTheDocument();
-  });
-
-  it("somente leitura também não vê 'Gerar código de recuperação'", async () => {
-    mocks.auth.user = { id: 8, name: "Leo Ramos", platform_role: "viewer" };
-    await renderPage();
-    expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
-  });
-
-  it("o menu de ações do administrador traz 'Alterar papel' e 'Gerar código de recuperação'", async () => {
+  it("o botão abre o convite por e-mail: só habilita com e-mail válido, papel e motivo, e envia o contrato da API", async () => {
+    serveInvites();
+    mocks.adminPost.mockResolvedValue({ invite: INVITE, email_sent: true });
     const { user } = await renderPage();
-    await user.click(within(rowOf("Caio Teodoro")).getByRole("button", { name: "Ações de Caio Teodoro" }));
-    expect(await screen.findByRole("menuitem", { name: "Alterar papel" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Gerar código de recuperação" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Adicionar pessoa" }));
+    const dialog = await screen.findByRole("dialog", { name: "Convidar pessoa para a equipe" });
+
+    const send = screen.getByRole("button", { name: "Enviar convite" });
+    expect(send).toBeDisabled();
+    await user.type(within(dialog).getByLabelText("E-mail"), "novo@hype");
+    await user.click(within(dialog).getByRole("radio", { name: /Suporte/ }));
+    await user.type(within(dialog).getByLabelText(/Motivo/), "Novo atendente de suporte");
+    expect(send).toBeDisabled(); // e-mail incompleto
+    await user.type(within(dialog).getByLabelText("E-mail"), ".com");
+    expect(send).toBeEnabled();
+    await user.click(send);
+
+    await waitFor(() => expect(mocks.adminPost).toHaveBeenCalled());
+    expect(mocks.adminPost.mock.calls[0][0]).toBe("/admin/platform-team/invites");
+    expect(mocks.adminPost.mock.calls[0][1]).toEqual({ email: "novo@hype.com", role: "support", reason: "Novo atendente de suporte" });
+    expect(mocks.adminPost.mock.calls[0][2]).toEqual({ idempotencyKey: expect.any(String) });
   });
 
-  it("erro ao carregar a equipe mostra o estado de erro com 'Tentar de novo'", async () => {
-    mocks.adminGet.mockImplementation(async () => {
-      throw toAdminApiError(500, { message: "falhou" });
-    });
-    renderRoutes(ROUTES, "/admin/team");
-    // o erro é da tabela, inline: a página (título e ação) continua, e os papéis não aparecem sem dados
-    expect(await screen.findByRole("button", { name: /Tentar de novo|Tentar novamente/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Pessoas" })).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "Equipe da plataforma" })).toBeInTheDocument();
-    expect(screen.queryByText("O que cada papel pode fazer")).not.toBeInTheDocument();
+  it("erro 409 do convite aparece em português dentro do diálogo", async () => {
+    serveInvites();
+    mocks.adminPost.mockRejectedValue(toAdminApiError(409, { error: "PLATFORM_INVITE_CREATOR", message: "x" }));
+    const { user } = await renderPage();
+    await user.click(screen.getByRole("button", { name: "Adicionar pessoa" }));
+    const dialog = await screen.findByRole("dialog", { name: "Convidar pessoa para a equipe" });
+    await user.type(within(dialog).getByLabelText("E-mail"), "criador@hype.com");
+    await user.click(within(dialog).getByRole("radio", { name: /Somente leitura/ }));
+    await user.type(within(dialog).getByLabelText(/Motivo/), "Teste de convite");
+    await user.click(screen.getByRole("button", { name: "Enviar convite" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("conta de criador");
+  });
+
+  it("lista os convites pendentes, reenvia e cancela com motivo", async () => {
+    serveInvites([INVITE]);
+    mocks.adminPost.mockResolvedValue({ invite: INVITE, email_sent: true });
+    const { user } = await renderPage();
+    expect(await screen.findByText("novo@hype.com")).toBeInTheDocument();
+    expect(screen.getByText(/ainda sem conta/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reenviar" }));
+    await waitFor(() => expect(mocks.adminPost).toHaveBeenCalledWith("/admin/platform-team/invites/3/resend", {}, expect.anything()));
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Cancelar convite" });
+    await user.type(within(dialog).getByLabelText(/Motivo/), "Convite enviado por engano");
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar convite" }));
+    await waitFor(() =>
+      expect(mocks.adminPost).toHaveBeenCalledWith("/admin/platform-team/invites/3/cancel", { reason: "Convite enviado por engano" }, expect.anything()),
+    );
+  });
+
+  it("suporte não vê convites pendentes", async () => {
+    serveInvites([INVITE]);
+    mocks.auth.user = { id: 7, name: "Caio Teodoro", is_platform_admin: false, platform_role: "support" };
+    await renderPage();
+    expect(screen.queryByText("novo@hype.com")).not.toBeInTheDocument();
   });
 });

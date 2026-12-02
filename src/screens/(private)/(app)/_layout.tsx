@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 
 import { WorkspaceProvider, useWorkspaceContext } from "@/contexts/workspace-context";
 import { MyInvitesPanel } from "@/components/workspace-invites/my-invites";
+import { PlatformInviteCard } from "@/components/workspace-invites/platform-invite-card";
 import { Sidebar } from "@/components/sidebar";
 import { MobileNav } from "@/components/mobile-nav";
 import { Header } from "@/components/header";
@@ -89,6 +90,7 @@ function RouteComponent() {
             <WorkspaceStateTop>{!detailOwnsTop && <Header title={title} />}</WorkspaceStateTop>
 
             <main ref={mainRef} className="w-full flex-1 overflow-y-auto px-2 pb-10 pt-4 max-[900px]:px-5 max-[900px]:pb-32">
+              <PlatformInviteCard />
               <InvitesBanner />
               <WorkspaceStateContent>
                 <Outlet />

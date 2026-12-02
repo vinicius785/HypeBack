@@ -9,10 +9,13 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/contexts/auth-context";
 import type { User } from "@/shared/types";
-import { adminPatch, adminPath } from "@/lib/admin/admin-client";
+import { adminPatch, adminPath, adminPost } from "@/lib/admin/admin-client";
 import type {
   AdminMe,
   AdminPlatformPermission,
+  AdminPlatformInvite,
+  AdminPlatformInviteBody,
+  AdminPlatformInviteResult,
   AdminPlatformRole,
   AdminPlatformRoleBody,
   AdminPlatformRoleChange,
@@ -105,5 +108,45 @@ export function useAdminSetPlatformRole(userId: number) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: adminKeys.resource(ADMIN_TEAM_RESOURCE) });
     },
+  });
+}
+
+/** Convites pendentes para a equipe (`GET /admin/platform-team/invites`). */
+export function useAdminPlatformInvites(options: { enabled?: boolean } = {}) {
+  return useAdminItem<AdminPlatformInvite[]>({
+    resource: ADMIN_TEAM_RESOURCE,
+    scope: ["invites"],
+    path: "/admin/platform-team/invites",
+    enabled: options.enabled ?? true,
+  });
+}
+
+/** O que convidar, reenviar ou cancelar muda: a lista de convites e a trilha de auditoria. */
+const AFTER_INVITE_CHANGE = [adminKeys.resource(ADMIN_TEAM_RESOURCE), adminKeys.resource(ADMIN_AUDIT_RESOURCE)] as const;
+
+/** `POST /admin/platform-team/invites`: convida por e-mail (a pessoa aceita depois de entrar no painel). */
+export function useAdminInviteTeamMember() {
+  return useAdminMutation<AdminPlatformInviteResult, AdminPlatformInviteBody>({
+    mutationFn: (body, idempotencyKey) =>
+      adminPost<AdminPlatformInviteResult>("/admin/platform-team/invites", body, { idempotencyKey }),
+    invalidate: AFTER_INVITE_CHANGE,
+  });
+}
+
+/** `POST /admin/platform-team/invites/:id/resend`: reenvia o e-mail e renova o prazo (72 h). */
+export function useAdminResendTeamInvite() {
+  return useAdminMutation<AdminPlatformInviteResult, { id: number }>({
+    mutationFn: ({ id }, idempotencyKey) =>
+      adminPost<AdminPlatformInviteResult>(adminPath`/admin/platform-team/invites/${id}/resend`, {}, { idempotencyKey }),
+    invalidate: AFTER_INVITE_CHANGE,
+  });
+}
+
+/** `POST /admin/platform-team/invites/:id/cancel`: cancela o convite (motivo obrigatório). */
+export function useAdminCancelTeamInvite() {
+  return useAdminMutation<unknown, { id: number; reason: string }>({
+    mutationFn: ({ id, reason }, idempotencyKey) =>
+      adminPost(adminPath`/admin/platform-team/invites/${id}/cancel`, { reason }, { idempotencyKey }),
+    invalidate: AFTER_INVITE_CHANGE,
   });
 }

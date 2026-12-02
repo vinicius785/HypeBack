@@ -21,6 +21,8 @@ import type { AdminPlatformRoleInfo, AdminPlatformTeamMember } from "@/shared/ad
 import { userDetailLink } from "../users/admin-users-links";
 import { ADMIN_ONLY_TEXT, PERMISSION_TEXT, ROLE_FALLBACK_LABEL, ROLE_TONE } from "./team-labels";
 import { StaffRecoveryDialogs, type StaffRecoveryTarget } from "./staff-recovery-dialogs";
+import { AdminTeamInviteDialog } from "./team-invite-dialog";
+import { TeamInvitesBlock } from "./team-invites-block";
 import { AdminTeamRoleDialog, type TeamTarget } from "./team-role-dialog";
 
 import "@/styles/admin-team.css";
@@ -104,7 +106,8 @@ export function AdminTeamPage() {
   const query = useAdminPlatformTeam();
   const capabilities = useAdminCapabilities();
   const { user } = useAuth();
-  const [dialog, setDialog] = useState<{ target?: TeamTarget } | null>(null);
+  const [dialog, setDialog] = useState<{ target: TeamTarget } | null>(null);
+  const [inviting, setInviting] = useState(false);
   const [recovery, setRecovery] = useState<StaffRecoveryTarget | null>(null);
 
   const team = query.data;
@@ -176,7 +179,7 @@ export function AdminTeamPage() {
         subtitle="Quem acessa a plataforma: usuários, criadores, workspaces e a equipe do Admin, com o que cada pessoa pode fazer."
         actions={
           capabilities.isAdmin ? (
-            <button type="button" className="btn" disabled={!team} onClick={() => setDialog({})}>
+            <button type="button" className="btn" disabled={!team} onClick={() => setInviting(true)}>
               <I n="plus" cls="sm" /> Adicionar pessoa
             </button>
           ) : undefined
@@ -199,13 +202,18 @@ export function AdminTeamPage() {
           retrying={query.isRefetching}
           empty={{
             title: "Ninguém na equipe ainda",
-            description: capabilities.isAdmin ? "Use “Adicionar pessoa” para dar um papel a uma conta." : undefined,
+            description: capabilities.isAdmin ? "Use “Adicionar pessoa” para convidar alguém por e-mail." : undefined,
           }}
         />
       </AdminSection>
 
+      <TeamInvitesBlock enabled={capabilities.isAdmin} />
+
       <RolesBlock loading={query.isLoading} roles={roles} members={members} />
 
+      {inviting ? (
+        <AdminTeamInviteDialog roles={roles} onClose={() => setInviting(false)} />
+      ) : null}
       {dialog ? <AdminTeamRoleDialog target={dialog.target} roles={roles} onClose={() => setDialog(null)} /> : null}
       <StaffRecoveryDialogs target={recovery} onClose={() => setRecovery(null)} />
     </AdminPage>

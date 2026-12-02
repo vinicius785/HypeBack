@@ -48,6 +48,14 @@ export function describeTeamError(error: unknown): string {
       return "Só administradores da plataforma podem mudar papéis da equipe.";
     case "NOT_FOUND":
       return "Não encontramos esta conta. Ela pode ter sido removida.";
+    case "PLATFORM_INVITE_CREATOR":
+      return "Este e-mail é de uma conta de criador. Criadores não fazem parte da equipe da plataforma.";
+    case "PLATFORM_INVITE_ACCOUNT_DELETED":
+      return "Este e-mail era de uma conta excluída e não pode ser convidado.";
+    case "PLATFORM_INVITE_SELF":
+      return "Você não pode convidar o seu próprio e-mail.";
+    case "PLATFORM_INVITE_ALREADY_MEMBER":
+      return "Esta pessoa já faz parte da equipe.";
     case "BAD_REQUEST":
     case "UNPROCESSABLE": {
       const translated = [...new Set(error.messages.map(translateValidationMessage).filter(Boolean))];
