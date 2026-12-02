@@ -16,14 +16,19 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  addGroupMembersBulk,
   addGroupModerator,
   createGroup,
   createGroupPost,
   deleteGroup,
+  deleteGroupMessage,
   deleteGroupPost,
   getGroup,
+  listGroupMembers,
+  listGroupMessages,
   listGroupPosts,
   listGroups,
+  removeGroupMember,
   removeGroupModerator,
   updateGroup,
   uploadCommunityVideo,
@@ -45,6 +50,8 @@ export const groupKeys = {
     ["admin-groups", "list", status, search] as const,
   detail: (id: string) => ["admin-groups", "detail", id] as const,
   posts: (id: string) => ["admin-groups", "posts", id] as const,
+  members: (id: string) => ["admin-groups", "members", id] as const,
+  messages: (id: string) => ["admin-groups", "messages", id] as const,
 };
 
 // ---------------------------------------------------------------------------
@@ -107,6 +114,30 @@ export function useGroupPosts(
     enabled: (options.enabled ?? true) && !!id,
     staleTime: 15 * 1000,
     refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Chat do grupo: a página mais nova primeiro e, com `fetchNextPage`, as mais antigas (cursor). Atualiza sozinho enquanto a
+ * conversa está aberta.
+ */
+export function useGroupMessages(id: string | null | undefined) {
+  return useInfiniteQuery({
+    queryKey: groupKeys.messages(id ?? ""),
+    queryFn: ({ pageParam }) => listGroupMessages(id as string, { cursor: pageParam, limit: 40 }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.meta.has_more ? last.meta.next_cursor : undefined),
+    enabled: !!id,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useDeleteGroupMessage(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string) => deleteGroupMessage(id, messageId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.messages(id) }),
   });
 }
 
@@ -186,6 +217,38 @@ export function useRemoveGroupModerator(id: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Participantes: listar, adicionar criadores em lote e remover
+// ---------------------------------------------------------------------------
+
+export function useGroupMembers(id: string, params: { q?: string; page?: number }) {
+  return useQuery({
+    queryKey: [...groupKeys.members(id), params.q ?? "", params.page ?? 1],
+    queryFn: () => listGroupMembers(id, { q: params.q || undefined, page: params.page ?? 1, per_page: 20 }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Mexer nos participantes muda a lista, a contagem do grupo e a lista de grupos. */
+function useRefreshAfterMembers(id: string) {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: groupKeys.members(id) });
+    queryClient.invalidateQueries({ queryKey: groupKeys.detail(id) });
+    queryClient.invalidateQueries({ queryKey: groupKeys.all });
+  };
+}
+
+export function useAddGroupMembers(id: string) {
+  const refresh = useRefreshAfterMembers(id);
+  return useMutation({ mutationFn: (userIds: number[]) => addGroupMembersBulk(id, userIds), onSuccess: refresh });
+}
+
+export function useRemoveGroupMember(id: string) {
+  const refresh = useRefreshAfterMembers(id);
+  return useMutation({ mutationFn: (userId: number) => removeGroupMember(id, userId), onSuccess: refresh });
+}
+
+// ---------------------------------------------------------------------------
 // Mutations — moderação de conteúdo (§4.7)
 // ---------------------------------------------------------------------------
 
@@ -213,6 +276,8 @@ export function useCreateGroupPost(id: string) {
   return useMutation({
     mutationFn: (payload: CreateGroupPostPayload) => createGroupPost(id, payload),
     onSuccess: () => {
+      // O que o admin escreve vai para o chat: a conversa mostra a mensagem nova na hora.
+      queryClient.invalidateQueries({ queryKey: groupKeys.messages(id) });
       queryClient.invalidateQueries({ queryKey: groupKeys.posts(id) });
       queryClient.invalidateQueries({ queryKey: groupKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: groupKeys.all });

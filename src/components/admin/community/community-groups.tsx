@@ -127,6 +127,7 @@ export function CommunityGroups({ tools }: { tools?: HTMLElement | null } = {}) 
                 official: g.is_official,
                 level: g.required_level,
                 hype: g.required_hype_points,
+                locked: g.entry_locked === true,
                 members: g.members_count,
                 posts: g.posts_count,
                 archived: !!g.deleted_at,
