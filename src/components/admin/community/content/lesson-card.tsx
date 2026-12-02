@@ -1,0 +1,71 @@
+import { AdminActionMenu } from "@/components/admin/platform";
+import { I } from "@/components/prototype/ui";
+import { useAdminUser } from "@/hooks/admin/use-admin-users";
+import { formatDate, formatInt } from "@/lib/admin/format";
+import { getUploadUrl } from "@/lib/utils/api";
+import type { CommunityLesson } from "@/shared/community-content.types";
+
+import { formatDuration, instructorLabel } from "./content-format";
+
+import "@/styles/admin-community.css";
+
+function thumb(url: string | null): string | undefined {
+  return url ? (url.startsWith("/") ? getUploadUrl(url) : url) : undefined;
+}
+
+/**
+ * Aula como cartão: a capa em cima (duração e custo sobre ela), o título e, embaixo, as informações. As ações ficam
+ * no menu "⋯" ao lado do título.
+ */
+export function LessonCard({ lesson, onEdit, onDelete }: { lesson: CommunityLesson; onEdit: () => void; onDelete: () => void }) {
+  const cover = thumb(lesson.thumbnail_url);
+  const duration = formatDuration(lesson.duration_seconds);
+  const free = lesson.points_cost === 0;
+  // A API devolve só o id do instrutor: o nome vem da conta (a consulta é guardada em cache e repetida pouco).
+  const instructorId = lesson.instructor_id === null || lesson.instructor_id === "" ? undefined : lesson.instructor_id;
+  const instructorUser = useAdminUser(instructorId);
+  const instructor =
+    instructorId === undefined ? instructorLabel(null) : (instructorUser.data?.name ?? (instructorUser.isLoading ? "…" : instructorLabel(instructorId)));
+  return (
+    <li className="adm-lesson">
+      <div className="adm-lesson-cover">
+        {cover ? <img src={cover} alt="" loading="lazy" /> : <I n="video" cls="adm-lesson-ph" />}
+        <span className="adm-lesson-cost" data-free={free ? "true" : undefined}>
+          {free ? "Livre" : `${formatInt(lesson.points_cost)} pts`}
+        </span>
+        {duration ? <span className="adm-lesson-dur">{duration}</span> : null}
+      </div>
+      <div className="adm-lesson-body">
+        <div className="adm-lesson-head">
+          <div>
+            <h3>{lesson.title}</h3>
+            <small>{lesson.category || "Sem categoria"}</small>
+          </div>
+          <AdminActionMenu
+            iconOnly
+            variant="ghost"
+            ariaLabel={`Ações de “${lesson.title}”`}
+            items={[
+              { id: "edit", label: "Editar", onSelect: onEdit },
+              { id: "delete", label: "Excluir", tone: "danger", onSelect: onDelete },
+            ]}
+          />
+        </div>
+        <dl className="adm-lesson-meta">
+          <div>
+            <dt>Desbloquearam</dt>
+            <dd>{formatInt(lesson.unlocks_count)}</dd>
+          </div>
+          <div>
+            <dt>Instrutor</dt>
+            <dd title={instructor}>{instructor}</dd>
+          </div>
+          <div>
+            <dt>Criada em</dt>
+            <dd>{formatDate(lesson.created_at)}</dd>
+          </div>
+        </dl>
+      </div>
+    </li>
+  );
+}

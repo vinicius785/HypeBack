@@ -1,6 +1,16 @@
 import { useState } from "react";
 
-import { AdminBadge, AdminConfirmDialog, AdminSection, adminToast, type AdminConfirmValues } from "@/components/admin/platform";
+import {
+  AdminActionMenu,
+  AdminBadge,
+  AdminConfirmDialog,
+  AdminEntityCell,
+  AdminSection,
+  AdminTable,
+  adminToast,
+  type AdminConfirmValues,
+  type AdminTableColumn,
+} from "@/components/admin/platform";
 import {
   useAdminCancelTeamInvite,
   useAdminPlatformInvites,
@@ -23,49 +33,6 @@ export function inviteExpiry(expiresAt: string, now: number = Date.now()): strin
   if (left < DAY_MS) return "vence hoje";
   if (left < 2 * DAY_MS) return "vence amanhã";
   return `vence em ${Math.ceil(left / DAY_MS)} dias`;
-}
-
-function InviteRow({ invite, onCancel }: { invite: AdminPlatformInvite; onCancel: (invite: AdminPlatformInvite) => void }) {
-  const resend = useAdminResendTeamInvite();
-  const expiry = inviteExpiry(invite.expires_at);
-  return (
-    <li className="adm-team-inv">
-      <span className="adm-team-inv-av" aria-hidden="true">
-        {invite.email.charAt(0).toUpperCase()}
-      </span>
-      <div className="adm-team-inv-who">
-        <b>{invite.email}</b>
-        <small>
-          {[invite.invited_by ? `Convidado por ${invite.invited_by}` : "", invite.has_account ? "já tem conta" : "ainda sem conta", expiry]
-            .filter(Boolean)
-            .join(" · ")}
-        </small>
-      </div>
-      <AdminBadge tone={ROLE_TONE[invite.role]}>{invite.role_label}</AdminBadge>
-      <div className="adm-team-inv-act">
-        <button
-          type="button"
-          className="adm-textbtn"
-          disabled={resend.isPending}
-          onClick={() =>
-            resend.mutate(
-              { id: invite.id },
-              {
-                onSuccess: (result) =>
-                  result.email_sent ? adminToast.success(`Convite reenviado para ${invite.email}.`) : adminToast.error("O prazo foi renovado, mas o e-mail não saiu. Tente de novo."),
-                onError: (failure) => adminToast.error(describeTeamError(failure)),
-              },
-            )
-          }
-        >
-          {resend.isPending ? "Reenviando…" : "Reenviar"}
-        </button>
-        <button type="button" className="adm-textbtn" onClick={() => onCancel(invite)}>
-          Cancelar
-        </button>
-      </div>
-    </li>
-  );
 }
 
 function CancelInviteDialog({ invite, onClose }: { invite: AdminPlatformInvite; onClose: () => void }) {
@@ -101,22 +68,88 @@ function CancelInviteDialog({ invite, onClose }: { invite: AdminPlatformInvite; 
   );
 }
 
+/** Situação do convite: vencido pede "Reenviar" (renova o prazo); os outros esperam a pessoa aceitar ou criar a conta. */
+function inviteStatus(invite: AdminPlatformInvite): { tone: "muted" | "bad"; label: string } {
+  if (inviteExpiry(invite.expires_at) === "vencido") return { tone: "bad", label: "Vencido" };
+  return { tone: "muted", label: invite.has_account ? "Aguardando aceite" : "Sem conta ainda" };
+}
+
 /**
- * Convites pendentes para a equipe, com reenviar e cancelar. Só o administrador vê o bloco; sem convites (ou enquanto a API
- * ainda não tem a rota), não aparece nada: a página não ganha um vazio a mais.
+ * Convites pendentes para a equipe, na mesma tabela da equipe (pessoa, papel, status) e com as ações no menu "⋯": reenviar e
+ * cancelar. Só o administrador vê o bloco; sem convites (ou enquanto a API ainda não tem a rota), não aparece nada.
  */
 export function TeamInvitesBlock({ enabled }: { enabled: boolean }) {
   const query = useAdminPlatformInvites({ enabled });
+  const resend = useAdminResendTeamInvite();
   const [cancelling, setCancelling] = useState<AdminPlatformInvite | null>(null);
   const invites = query.data ?? [];
   if (!enabled || invites.length === 0) return null;
+
+  const resendInvite = (invite: AdminPlatformInvite) =>
+    resend.mutate(
+      { id: invite.id },
+      {
+        onSuccess: (result) =>
+          result.email_sent
+            ? adminToast.success(`Convite reenviado para ${invite.email}.`)
+            : adminToast.error("O prazo foi renovado, mas o e-mail não saiu. Tente de novo."),
+        onError: (failure) => adminToast.error(describeTeamError(failure)),
+      },
+    );
+
+  const columns: AdminTableColumn<AdminPlatformInvite>[] = [
+    {
+      key: "person",
+      header: "Convidado",
+      width: "minmax(0, 2fr)",
+      primary: true,
+      cell: (invite) => (
+        <AdminEntityCell name={invite.email} subtitle={invite.invited_by ? `Convidado por ${invite.invited_by}` : undefined} size={36} />
+      ),
+    },
+    {
+      key: "role",
+      header: "Papel",
+      width: "minmax(0, 1fr)",
+      cell: (invite) => <AdminBadge tone={ROLE_TONE[invite.role]}>{invite.role_label}</AdminBadge>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      width: "170px",
+      cell: (invite) => {
+        const status = inviteStatus(invite);
+        return <AdminBadge tone={status.tone}>{status.label}</AdminBadge>;
+      },
+    },
+    {
+      key: "expires",
+      header: "Prazo",
+      width: "130px",
+      hideBelow: "md",
+      cell: (invite) => inviteExpiry(invite.expires_at) || "—",
+    },
+  ];
+
   return (
-    <AdminSection title="Convites pendentes" description="Pessoas convidadas que ainda não aceitaram. O convite vence em 72 horas.">
-      <ul className="adm-team-invs" aria-label="Convites pendentes">
-        {invites.map((invite) => (
-          <InviteRow key={invite.id} invite={invite} onCancel={setCancelling} />
-        ))}
-      </ul>
+    <AdminSection flush title="Convites pendentes" description="Pessoas convidadas que ainda não aceitaram. O convite vence em 72 horas.">
+      <AdminTable
+        caption="Convites pendentes"
+        columns={columns}
+        rows={invites}
+        rowKey={(invite) => invite.id}
+        rowActions={(invite) => (
+          <AdminActionMenu
+            iconOnly
+            variant="ghost"
+            ariaLabel={`Ações do convite de ${invite.email}`}
+            items={[
+              { id: "resend", label: "Reenviar convite", icon: "send", onSelect: () => resendInvite(invite) },
+              { id: "cancel", label: "Cancelar convite", icon: "x", tone: "danger", onSelect: () => setCancelling(invite) },
+            ]}
+          />
+        )}
+      />
       {cancelling ? <CancelInviteDialog invite={cancelling} onClose={() => setCancelling(null)} /> : null}
     </AdminSection>
   );

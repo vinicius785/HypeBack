@@ -9,9 +9,10 @@ import type { AdminPlatformPermission, AdminPlatformRole } from "@/shared/admin-
 
 import { translateValidationMessage } from "../users/admin-user-errors";
 
+/** Papéis em cinza: o papel é informação, não alerta. A cor fica para o que pede atenção (conta suspensa, convite vencido). */
 export const ROLE_TONE: Record<AdminPlatformRole, AdminBadgeTone> = {
-  admin: "brand",
-  support: "ok",
+  admin: "muted",
+  support: "muted",
   viewer: "muted",
 };
 

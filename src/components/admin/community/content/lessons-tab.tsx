@@ -1,27 +1,22 @@
 import { useState } from "react";
 
 import {
-  AdminActionMenu,
   AdminConfirmDialog,
+  AdminEmptyState,
+  AdminErrorState,
   AdminSection,
-  AdminTable,
+  AdminSkeleton,
   adminErrorMessage,
   adminToast,
-  type AdminTableColumn,
 } from "@/components/admin/platform";
 import { useCommunityLessons, useLessonMutations } from "@/hooks/admin/use-admin-community-content";
-import { formatDate, formatInt } from "@/lib/admin/format";
-import { getUploadUrl } from "@/lib/utils/api";
+import { formatInt } from "@/lib/admin/format";
 import type { CommunityLesson } from "@/shared/community-content.types";
 
-import { formatDuration, instructorLabel } from "./content-format";
+import { LessonCard } from "./lesson-card";
 import { LessonDialog } from "./lesson-dialog";
 
 import "@/styles/admin-community.css";
-
-function thumb(url: string | null): string | undefined {
-  return url ? (url.startsWith("/") ? getUploadUrl(url) : url) : undefined;
-}
 
 /** Aba Aulas: o que está na aba Conteúdos do app, com custo, quantos desbloquearam e o instrutor. */
 export function CommunityLessons() {
@@ -30,30 +25,6 @@ export function CommunityLessons() {
   const [editing, setEditing] = useState<CommunityLesson | "new" | null>(null);
   const [deleting, setDeleting] = useState<CommunityLesson | null>(null);
   const [deleteError, setDeleteError] = useState<string | undefined>();
-
-  const columns: AdminTableColumn<CommunityLesson>[] = [
-    {
-      key: "title",
-      header: "Aula",
-      width: "minmax(220px, 2.4fr)",
-      primary: true,
-      cell: (lesson) => (
-        <span className="adm-content-cell">
-          <span className="adm-content-thumb" data-ratio="wide" aria-hidden="true">
-            {thumb(lesson.thumbnail_url) ? <img src={thumb(lesson.thumbnail_url)} alt="" /> : null}
-          </span>
-          <span>
-            <b>{lesson.title}</b>
-            <small>{[lesson.category, formatDuration(lesson.duration_seconds)].filter(Boolean).join(" · ") || "Sem categoria"}</small>
-          </span>
-        </span>
-      ),
-    },
-    { key: "cost", header: "Custo", width: "110px", align: "right", cell: (lesson) => (lesson.points_cost === 0 ? "Livre" : `${formatInt(lesson.points_cost)} pts`) },
-    { key: "unlocks", header: "Desbloquearam", width: "130px", align: "right", hideBelow: "sm", cell: (lesson) => formatInt(lesson.unlocks_count) },
-    { key: "instructor", header: "Instrutor", width: "minmax(120px, 1fr)", hideBelow: "md", cell: (lesson) => instructorLabel(lesson.instructor_id) },
-    { key: "created", header: "Criada em", width: "120px", hideBelow: "lg", cell: (lesson) => formatDate(lesson.created_at) },
-  ];
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -72,35 +43,38 @@ export function CommunityLessons() {
       <AdminSection
         title="Aulas"
         description="Vídeos da aba Conteúdos do app. Custo 0 deixa a aula livre."
-        flush
         actions={
           <button type="button" className="btn adm-btn-sm" onClick={() => setEditing("new")}>
             Nova aula
           </button>
         }
       >
-        <AdminTable
-          caption="Aulas"
-          columns={columns}
-          rows={query.data}
-          rowKey={(lesson) => lesson.id}
-          loading={query.isLoading}
-          error={query.error}
-          onRetry={() => void query.refetch()}
-          retrying={query.isRefetching}
-          empty={{ title: "Nenhuma aula cadastrada", description: "O app esconde a fileira de aulas até haver conteúdo. Use “Nova aula” para começar." }}
-          rowActions={(lesson) => (
-            <AdminActionMenu
-              iconOnly
-              variant="ghost"
-              ariaLabel={`Ações de “${lesson.title}”`}
-              items={[
-                { id: "edit", label: "Editar", onSelect: () => setEditing(lesson) },
-                { id: "delete", label: "Excluir", tone: "danger", onSelect: () => (setDeleteError(undefined), setDeleting(lesson)) },
-              ]}
-            />
-          )}
-        />
+        {query.isLoading ? (
+          <div className="adm-lesson-grid" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <AdminSkeleton key={i} height={250} />
+            ))}
+          </div>
+        ) : query.error ? (
+          <AdminErrorState error={query.error} onRetry={() => void query.refetch()} retrying={query.isRefetching} compact />
+        ) : (query.data ?? []).length === 0 ? (
+          <AdminEmptyState
+            compact
+            title="Nenhuma aula cadastrada"
+            description="O app esconde a fileira de aulas até haver conteúdo. Use “Nova aula” para começar."
+          />
+        ) : (
+          <ul className="adm-lesson-grid" aria-label="Aulas">
+            {(query.data ?? []).map((lesson) => (
+              <LessonCard
+                key={lesson.id}
+                lesson={lesson}
+                onEdit={() => setEditing(lesson)}
+                onDelete={() => (setDeleteError(undefined), setDeleting(lesson))}
+              />
+            ))}
+          </ul>
+        )}
       </AdminSection>
 
       {editing ? <LessonDialog lesson={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} /> : null}

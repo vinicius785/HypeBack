@@ -264,12 +264,14 @@ describe("Equipe: convidar por e-mail", () => {
     mocks.adminPost.mockResolvedValue({ invite: INVITE, email_sent: true });
     const { user } = await renderPage();
     expect(await screen.findByText("novo@hype.com")).toBeInTheDocument();
-    expect(screen.getByText(/ainda sem conta/)).toBeInTheDocument();
+    expect(screen.getByText("Sem conta ainda")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Reenviar" }));
+    await user.click(screen.getByRole("button", { name: "Ações do convite de novo@hype.com" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Reenviar convite" }));
     await waitFor(() => expect(mocks.adminPost).toHaveBeenCalledWith("/admin/platform-team/invites/3/resend", {}, expect.anything()));
 
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Ações do convite de novo@hype.com" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Cancelar convite" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Cancelar convite" });
     await user.type(within(dialog).getByLabelText(/Motivo/), "Convite enviado por engano");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar convite" }));

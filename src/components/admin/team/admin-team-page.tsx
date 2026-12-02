@@ -137,7 +137,9 @@ export function AdminTeamPage() {
       key: "status",
       header: "Status",
       width: "150px",
-      cell: (member) => <AdminStatusBadge kind="user" value={member.status} />,
+      // Conta ativa é o normal: cinza. Suspensa e as outras situações seguem coloridas, que é o que chama a atenção.
+      cell: (member) =>
+        member.status === "active" ? <AdminBadge tone="muted">Ativo</AdminBadge> : <AdminStatusBadge kind="user" value={member.status} />,
     },
     {
       key: "actions",

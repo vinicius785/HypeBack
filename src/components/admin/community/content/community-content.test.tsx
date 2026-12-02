@@ -67,7 +67,10 @@ function inspirations() {
 beforeEach(() => {
   posts.list.mockReset();
   Object.values(mocks).forEach((m) => m.mockReset());
-  mocks.adminGet.mockImplementation(async (path: string) => (path.includes("inspirations") ? [INSPIRATION] : [LESSON]));
+  mocks.adminGet.mockImplementation(async (path: string) => {
+    if (path === "/admin/users/42") return { id: 42, name: "Marina Alves" };
+    return path.includes("inspirations") ? [INSPIRATION] : [LESSON];
+  });
 });
 afterEach(() => cleanup());
 
@@ -86,11 +89,13 @@ describe("Aulas", () => {
   it("lista com custo, quantas pessoas desbloquearam e o instrutor", async () => {
     await lessons();
     await screen.findByText("Como gravar um bom UGC");
-    const table = screen.getByRole("table", { name: "Aulas" });
+    const table = screen.getByRole("list", { name: "Aulas" });
     expect(within(table).getByText("Como gravar um bom UGC")).toBeInTheDocument();
     expect(within(table).getByText("300 pts")).toBeInTheDocument();
     expect(within(table).getByText("17")).toBeInTheDocument();
-    expect(within(table).getByText("Usuário 42")).toBeInTheDocument();
+    // o instrutor aparece pelo nome da conta, não pelo número
+    expect(await within(table).findByText("Marina Alves")).toBeInTheDocument();
+    expect(within(table).queryByText("Usuário 42")).not.toBeInTheDocument();
     expect(mocks.adminGet.mock.calls[0][0]).toBe("/admin/community/lessons");
   });
 
