@@ -490,13 +490,15 @@ export interface AdminPlatformTeam {
 
 /** Convite pendente para a equipe da plataforma (`GET /admin/platform-team/invites`). */
 export interface AdminPlatformInvite {
-  id: number;
+  /** UUID do convite. */
+  id: string;
   email: string;
   role: AdminPlatformRole;
   role_label: string;
   /** A pessoa já tem conta no painel com este e-mail. */
   has_account: boolean;
-  invited_by: string | null;
+  /** Quem convidou (`GET` devolve o objeto; `null` se a conta saiu). */
+  invited_by: { user_id: number; name: string } | null;
   expires_at: string;
   created_at: string;
 }

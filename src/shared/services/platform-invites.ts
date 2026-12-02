@@ -3,7 +3,8 @@ import { buildApiError } from "@/lib/workspace-state/api-error";
 
 /** Convite para a equipe da plataforma, do ponto de vista de quem foi convidado (`GET /me/platform-invites`). */
 export interface MyPlatformInvite {
-  id: number;
+  /** UUID do convite. */
+  id: string;
   role: string;
   roleLabel: string;
   roleDescription: string | null;
@@ -37,7 +38,7 @@ export async function listMyPlatformInvites(): Promise<MyPlatformInvite[]> {
   return rows
     .filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && (r as { id?: unknown }).id != null)
     .map((r) => ({
-      id: Number(r.id),
+      id: String(r.id),
       role: String(r.role ?? ""),
       roleLabel: text(r.role_label) ?? "Equipe",
       roleDescription: text(r.role_description),
@@ -47,12 +48,12 @@ export async function listMyPlatformInvites(): Promise<MyPlatformInvite[]> {
     }));
 }
 
-export async function acceptMyPlatformInvite(id: number): Promise<void> {
+export async function acceptMyPlatformInvite(id: string): Promise<void> {
   const request = await fetch(getApiUrl(`/me/platform-invites/${id}/accept`), { method: "POST", headers: headers() });
   if (!request.ok) await failure(request, "Não foi possível aceitar o convite.");
 }
 
-export async function declineMyPlatformInvite(id: number): Promise<void> {
+export async function declineMyPlatformInvite(id: string): Promise<void> {
   const request = await fetch(getApiUrl(`/me/platform-invites/${id}/decline`), { method: "POST", headers: headers() });
   if (!request.ok) await failure(request, "Não foi possível recusar o convite.");
 }

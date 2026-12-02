@@ -213,7 +213,7 @@ describe("Equipe: alterar papel (administrador)", () => {
 });
 
 describe("Equipe: convidar por e-mail", () => {
-  const INVITE = { id: 3, email: "novo@hype.com", role: "support", role_label: "Suporte", has_account: false, invited_by: "Marina Alves", expires_at: "2099-01-01T00:00:00Z", created_at: "2026-12-01T00:00:00Z" };
+  const INVITE = { id: "inv-3", email: "novo@hype.com", role: "support", role_label: "Suporte", has_account: false, invited_by: { user_id: 1, name: "Marina Alves" }, expires_at: "2099-01-01T00:00:00Z", created_at: "2026-12-01T00:00:00Z" };
 
   function serveInvites(invites: unknown[] = []) {
     const base = mocks.adminGet.getMockImplementation();
@@ -265,10 +265,11 @@ describe("Equipe: convidar por e-mail", () => {
     const { user } = await renderPage();
     expect(await screen.findByText("novo@hype.com")).toBeInTheDocument();
     expect(screen.getByText("Sem conta ainda")).toBeInTheDocument();
+    expect(screen.getByText("Convidado por Marina Alves")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Ações do convite de novo@hype.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Reenviar convite" }));
-    await waitFor(() => expect(mocks.adminPost).toHaveBeenCalledWith("/admin/platform-team/invites/3/resend", {}, expect.anything()));
+    await waitFor(() => expect(mocks.adminPost).toHaveBeenCalledWith("/admin/platform-team/invites/inv-3/resend", {}, expect.anything()));
 
     await user.click(screen.getByRole("button", { name: "Ações do convite de novo@hype.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Cancelar convite" }));
@@ -276,7 +277,7 @@ describe("Equipe: convidar por e-mail", () => {
     await user.type(within(dialog).getByLabelText(/Motivo/), "Convite enviado por engano");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar convite" }));
     await waitFor(() =>
-      expect(mocks.adminPost).toHaveBeenCalledWith("/admin/platform-team/invites/3/cancel", { reason: "Convite enviado por engano" }, expect.anything()),
+      expect(mocks.adminPost).toHaveBeenCalledWith("/admin/platform-team/invites/inv-3/cancel", { reason: "Convite enviado por engano" }, expect.anything()),
     );
   });
 
