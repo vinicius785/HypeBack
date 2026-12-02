@@ -15,7 +15,7 @@ export interface PlanBlock {
 const FEATURE_LABEL: Record<string, string> = {
   franquias: "Franquias",
   campanhas: "Campanhas",
-  application_boost: "o Boost de candidatura",
+  application_boost: "o Boost de inscrição",
 };
 
 function planName(code: string | undefined): string {

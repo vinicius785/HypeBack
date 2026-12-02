@@ -177,7 +177,7 @@ function RouteComponent() {
         <span>
           <I n="lock" />
         </span>
-        <b>A Comunidade não está no seu plano</b>
+        <b>Lives e grupos não estão no seu plano</b>
         <small>Lives e grupos por campanha ficam disponíveis em planos que incluem essas funcionalidades.</small>
       </div>,
     );
@@ -351,7 +351,7 @@ function RouteComponent() {
     <>
       <div className="head fade lvhd">
         <div>
-          <h1>Comunidade</h1>
+          <h1>Lives</h1>
           <p>
             {section === "groups"
               ? "Os grupos de cada campanha: veja todos de uma vez ou abra um para gerenciar."

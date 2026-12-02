@@ -82,7 +82,7 @@ function ChatDrawerButtonInner() {
   // Franquias: a marca-mãe e a unidade da rede ganham a aba da rede (o chat entre elas). Sem a flag, nada muda.
   const franchise = useFranchiseAccess();
   const hasNetwork = franchise.isFranchisor || franchise.isUnit;
-  const TABS = hasNetwork ? [...BASE_TABS, { id: "network" as const, label: franchise.isFranchisor ? "Unidades" : "Rede" }] : BASE_TABS;
+  const TABS = hasNetwork ? [...BASE_TABS, { id: "network" as const, label: "Unidades" }] : BASE_TABS;
   const networkUnread = (useFranchiseChatConversations(hasNetwork).data ?? []).reduce((sum, c) => sum + c.unread, 0);
   const totalUnread = creatorsUnread + teamUnread + networkUnread;
 

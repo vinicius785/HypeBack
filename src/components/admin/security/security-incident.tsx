@@ -108,7 +108,7 @@ export function StatusDialog({ alert, onClose, initial }: { alert: SecurityAlert
           value={note}
           maxLength={NOTE_MAX}
           readOnly={mutation.isPending}
-          placeholder="Ex.: era o time de QA testando o login."
+          placeholder="Ex.: era a equipe de QA testando o login."
           onChange={(event) => setNote(event.target.value)}
         />
         <div className="adm-field-foot">

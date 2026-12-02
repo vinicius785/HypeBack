@@ -46,7 +46,7 @@ function ParticipationsSection({ campaign }: { campaign: AdminCampaignDetailData
       description={`${formatInt(participations)} ${participations === 1 ? "participação" : "participações"} no total, ${formatInt(participating)} em andamento.`}
     >
       {groups.length === 0 ? (
-        <AdminEmptyState compact title="Nenhuma participação ainda" description="Quando criadores se candidatarem ou forem convidados, a distribuição aparece aqui." />
+        <AdminEmptyState compact title="Nenhuma participação ainda" description="Quando criadores se inscreverem ou forem convidados, a distribuição aparece aqui." />
       ) : (
         <ul className="adm-campaigns-dist">
           {groups.map((group) => (

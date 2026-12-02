@@ -67,7 +67,7 @@ export const CAMPAIGN_COLUMN_DEFINITIONS = {
   owner: "A campanha não tem responsável próprio no banco: vale o proprietário do workspace.",
   participants: "Total: todas as participações. Em andamento: os 14 estados ativos da regra de capacidade de vagas.",
   deliveries: 'Conteúdos com status "publicado".',
-  pending: "Participações aguardando ação do time do cliente (roteiro, conteúdo ou participante pendentes).",
+  pending: "Participações aguardando ação da equipe da marca (roteiro, conteúdo ou participante pendentes).",
   committed: "Reservas em aberto desta campanha. É um compromisso, não um pagamento.",
   released: 'Valor liberado a criadores (em carência, disponível ou já sacado). Não é "pago via PIX".',
 } as const;

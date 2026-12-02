@@ -341,7 +341,7 @@ export function BrandFormDialog({
                 className="ni"
                 rows={3}
                 maxLength={DESC_MAX}
-                placeholder="O que a marca vende, tom de voz, observações para o time"
+                placeholder="O que a marca vende, tom de voz, observações para a equipe"
                 value={values.description}
                 onChange={(e) => set("description", e.target.value)}
               />

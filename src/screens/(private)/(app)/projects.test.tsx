@@ -198,7 +198,7 @@ describe("lista", () => {
   it("cabeçalho, abas com contagem e só os projetos em andamento (encerrados ficam recolhidos)", () => {
     render(<Page />);
     expect(screen.getByRole("heading", { name: "Projetos" })).toBeInTheDocument();
-    expect(screen.getByText("Organize tarefas e entregas do time.")).toBeInTheDocument();
+    expect(screen.getByText("Organize tarefas e entregas da equipe.")).toBeInTheDocument();
     expect(tabs().getByRole("tab", { name: /^Todos/ })).toHaveTextContent("5");
     expect(tabs().getByRole("tab", { name: /^Ativos/ })).toHaveTextContent("2");
     expect(tabs().getByRole("tab", { name: /^Em risco/ })).toHaveTextContent("1");

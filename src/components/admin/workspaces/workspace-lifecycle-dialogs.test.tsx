@@ -81,7 +81,7 @@ describe("Suspender, reativar, desarquivar e restaurar", () => {
     renderDialog("suspend");
 
     expect(screen.getByRole("dialog", { name: "Suspender workspace" })).toBeInTheDocument();
-    expect(await screen.findByText("O time do cliente perde todo o acesso até a reativação.")).toBeInTheDocument();
+    expect(await screen.findByText("A equipe da marca perde todo o acesso até a reativação.")).toBeInTheDocument();
     expect(screen.getByText("O dinheiro não para: aportes e saques continuam.")).toBeInTheDocument();
 
     expect(button("Suspender")).toBeDisabled();
@@ -235,7 +235,7 @@ describe("Arquivar e excluir · resumo de impacto", () => {
     expect(text).toContain("2 saques");
     expect(text).toContain("4 reservados · 2 em carência · 7 sacados");
     expect(text).toMatch(/Resumo calculado em 31\/10\/2026 12:00/);
-    expect(screen.getByText("O time do cliente passa a ver o workspace somente em modo leitura.")).toBeInTheDocument();
+    expect(screen.getByText("A equipe da marca passa a ver o workspace somente em modo leitura.")).toBeInTheDocument();
     expect(screen.getByText("6 pessoas da equipe do cliente perdem o acesso ao workspace.")).toBeInTheDocument();
     expect(api.adminGet).toHaveBeenCalledWith(IMPACT_PATH, undefined, expect.anything());
   });
@@ -382,7 +382,7 @@ describe("Excluir · confirmação", () => {
     await screen.findByText("O que existe hoje");
 
     expect(screen.getByRole("alertdialog", { name: "Excluir workspace" })).toBeInTheDocument();
-    expect(screen.getByText("O workspace some para o time do cliente (exclusão lógica).")).toBeInTheDocument();
+    expect(screen.getByText("O workspace some para a equipe da marca (exclusão lógica).")).toBeInTheDocument();
     await userEvent.type(reasonBox(), "Cliente encerrou o contrato");
     expect(button("Excluir workspace")).toBeDisabled();
     await userEvent.type(typedBox(), "Café Serra Verde");

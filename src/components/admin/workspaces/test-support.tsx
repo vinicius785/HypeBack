@@ -386,9 +386,9 @@ export function makeImpact(over: Partial<AdminWorkspaceImpact> = {}): AdminWorks
     blockers: [],
     warnings: [{ code: "MEMBERS_LOSE_ACCESS", message: "6 pessoas da equipe do cliente perdem o acesso ao workspace." }],
     consequences: {
-      suspend: ["O time do cliente perde todo o acesso até a reativação.", "O dinheiro não para: aportes e saques continuam."],
-      archive: ["O time do cliente passa a ver o workspace somente em modo leitura.", "É reversível: dá para desarquivar."],
-      delete: ["O workspace some para o time do cliente (exclusão lógica).", "Só a plataforma pode restaurá-lo."],
+      suspend: ["A equipe da marca perde todo o acesso até a reativação.", "O dinheiro não para: aportes e saques continuam."],
+      archive: ["A equipe da marca passa a ver o workspace somente em modo leitura.", "É reversível: dá para desarquivar."],
+      delete: ["O workspace some para a equipe da marca (exclusão lógica).", "Só a plataforma pode restaurá-lo."],
     },
     can: { delete: true },
     impact_token: "token-1",
