@@ -143,6 +143,10 @@ export const ADMIN_ERROR_CODES = [
   'CANNOT_ACT_ON_PLATFORM_ADMIN', // 409
   'LAST_OWNER', // 409
   'LAST_PLATFORM_ADMIN', // 409: tirar o papel do último administrador ativo da plataforma
+  'PLATFORM_INVITE_CREATOR', // 409: o e-mail é de uma conta de criador
+  'PLATFORM_INVITE_ACCOUNT_DELETED', // 409: o e-mail era de uma conta excluída
+  'PLATFORM_INVITE_SELF', // 409: convidar o próprio e-mail
+  'PLATFORM_INVITE_ALREADY_MEMBER', // 409: a pessoa já é da equipe
   'IDEMPOTENCY_CONFLICT', // 409
   'EMAIL_ALREADY_REGISTERED', // 409: criar conta com um e-mail que já tem cadastro
   'WATCH_ALREADY_ACTIVE', // 409: o e-mail já está na lista de vigiados da sentinela de segurança
@@ -482,6 +486,32 @@ export interface AdminPlatformTeamMember {
 export interface AdminPlatformTeam {
   roles: AdminPlatformRoleInfo[];
   members: AdminPlatformTeamMember[];
+}
+
+/** Convite pendente para a equipe da plataforma (`GET /admin/platform-team/invites`). */
+export interface AdminPlatformInvite {
+  id: number;
+  email: string;
+  role: AdminPlatformRole;
+  role_label: string;
+  /** A pessoa já tem conta no painel com este e-mail. */
+  has_account: boolean;
+  invited_by: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+/** Corpo de `POST /admin/platform-team/invites`. */
+export interface AdminPlatformInviteBody {
+  email: string;
+  role: AdminPlatformRole;
+  reason: string;
+}
+
+/** Resposta de `POST /admin/platform-team/invites`: `email_sent: false` = o convite existe, mas o e-mail não saiu (use Reenviar). */
+export interface AdminPlatformInviteResult {
+  invite: AdminPlatformInvite;
+  email_sent: boolean;
 }
 
 /** Resposta do PATCH /admin/users/:userId/platform-role. `role: null` = a pessoa saiu da equipe. */
