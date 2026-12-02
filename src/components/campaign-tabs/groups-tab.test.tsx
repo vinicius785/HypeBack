@@ -47,7 +47,7 @@ beforeEach(() => {
   // jsdom não implementa `scrollTo` nos elementos (o chat rola até a última mensagem).
   Element.prototype.scrollTo = vi.fn();
   vi.mocked(service.listCampaignGroups).mockResolvedValue([group]);
-  vi.mocked(service.listCampaignGroupPosts).mockResolvedValue({ data: [], meta: { page: 1, per_page: 40, total: 0, total_pages: 0 } });
+  vi.mocked(service.listCampaignGroupPosts).mockResolvedValue({ data: [], meta: { next_cursor: null, has_more: false } });
   vi.mocked(service.listCampaignGroupParticipants).mockResolvedValue(page([person(1, "Ana", "approved"), person(2, "Bia", "applications")]));
 });
 
@@ -139,5 +139,30 @@ describe("grupos da campanha", () => {
       expect(service.createCampaignGroup).toHaveBeenCalledWith("7", { name: "Novo", description: "Outro grupo", auto_join_on_approval: false, auto_join_on_application: false, remove_on_campaign_exit: false }),
     );
     expect(await screen.findByRole("button", { name: "Adicionar participantes agora" })).toBeInTheDocument();
+  });
+
+  it("histórico do chat: carrega as mensagens anteriores pelo cursor e acaba em 'Início da conversa'", async () => {
+    const post = (id: string, content: string, created_at: string): service.CampaignGroupPost => ({
+      id,
+      content,
+      image_url: null,
+      attachments: [],
+      origin: "app",
+      created_at,
+      author_name: "Ana",
+    });
+    vi.mocked(service.listCampaignGroupPosts)
+      .mockResolvedValueOnce({ data: [post("m2", "Mensagem nova", "2026-11-10T12:00:00Z")], meta: { next_cursor: "c1", has_more: true } })
+      .mockResolvedValue({ data: [post("m1", "Mensagem antiga", "2026-11-01T12:00:00Z")], meta: { next_cursor: null, has_more: false } });
+    const user = userEvent.setup();
+    renderTab();
+    await screen.findByText("Mensagem nova");
+    expect(screen.queryByText("Mensagem antiga")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Carregar mensagens anteriores" }));
+    expect(await screen.findByText("Mensagem antiga")).toBeInTheDocument();
+    expect(service.listCampaignGroupPosts).toHaveBeenLastCalledWith("7", "g1", { per_page: 40, cursor: "c1" });
+    expect(screen.getByText("Início da conversa")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Carregar mensagens anteriores" })).not.toBeInTheDocument();
   });
 });

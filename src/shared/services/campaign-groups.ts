@@ -273,25 +273,36 @@ function messageToPost(message: CampaignGroupMessageDto): CampaignGroupPost {
   };
 }
 
+/** Página de mensagens do chat: paginação por cursor (`next_cursor` leva às mais antigas; `null` = não há mais). */
+export interface CampaignGroupMessagesPage {
+  data: CampaignGroupPost[];
+  meta: { next_cursor: string | null; has_more: boolean };
+}
+
 /**
  * Mensagens do CHAT do grupo (o que o app mostra dentro do grupo), das mais novas para as mais antigas. As rotas
- * `.../posts` criam publicação do feed "Para você", não mensagem de chat: o chat usa `.../messages`.
+ * `.../posts` criam publicação do feed "Para você", não mensagem de chat: o chat usa `.../messages`. Sem `cursor`, vem a
+ * página mais nova; com o `next_cursor` da página anterior, a página imediatamente mais antiga.
  */
 export async function listCampaignGroupPosts(
   campaignId: string,
   groupId: string,
-  params: { page: number; per_page: number },
-): Promise<ApiPage<CampaignGroupPost>> {
+  params: { per_page: number; cursor?: string | null },
+): Promise<CampaignGroupMessagesPage> {
   const query = new URLSearchParams({ limit: String(params.per_page) });
+  if (params.cursor) query.set("cursor", params.cursor);
   const response = await fetch(
     getApiUrl(`${base(campaignId)}/${encodeURIComponent(groupId)}/messages?${query}`),
     { headers: headers() },
   );
-  const page = await parse<ApiPage<CampaignGroupMessageDto>>(
+  const page = await parse<{ data?: CampaignGroupMessageDto[]; meta?: { next_cursor?: string | null; has_more?: boolean } }>(
     response,
     "Falha ao carregar as mensagens do grupo",
   );
-  return { ...page, data: (page.data ?? []).map(messageToPost) };
+  return {
+    data: (page.data ?? []).map(messageToPost),
+    meta: { next_cursor: page.meta?.next_cursor ?? null, has_more: page.meta?.has_more ?? false },
+  };
 }
 
 /**
