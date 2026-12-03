@@ -23,7 +23,7 @@ export interface FirstAccessErrorText {
   /** Conta suspensa (403 `ACCOUNT_SUSPENDED`): a tela mostra o aviso de suspensa, como o login. */
   suspended?: string;
   /** Textos junto de cada campo (validação do servidor). */
-  fields?: Partial<Record<"email" | "code" | "password", string>>;
+  fields?: Partial<Record<"email" | "code" | "password" | "name", string>>;
 }
 
 /**
@@ -47,6 +47,7 @@ export function describeFirstAccessError(error: unknown): FirstAccessErrorText {
       if (/e-?mail/i.test(text)) fields.email = fields.email ?? text;
       else if (/c[óo]digo|code/i.test(text)) fields.code = fields.code ?? text;
       else if (/senha|password/i.test(text)) fields.password = fields.password ?? text;
+      else if (/nome|name/i.test(text)) fields.name = fields.name ?? text;
       else if (text) loose.push(text);
     }
     if (Object.keys(fields).length > 0 || loose.length > 0) {

@@ -14,6 +14,7 @@ import { Route as publicLayoutRouteImport } from './screens/(public)/_layout'
 import { Route as privateadminLayoutRouteImport } from './screens/(private)/(admin)/_layout'
 import { Route as privateappLayoutRouteImport } from './screens/(private)/(app)/_layout'
 import { Route as privateOnboardingLayoutRouteImport } from './screens/(private)/onboarding/_layout'
+import { Route as publicConviteEquipeRouteImport } from './screens/(public)/convite-equipe'
 import { Route as publicForgotPasswordRouteImport } from './screens/(public)/forgot-password'
 import { Route as publicPrimeiroAcessoRouteImport } from './screens/(public)/primeiro-acesso'
 import { Route as publicResetPasswordRouteImport } from './screens/(public)/reset-password'
@@ -90,6 +91,11 @@ const privateOnboardingLayoutRoute = privateOnboardingLayoutRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
   getParentRoute: () => privateLayoutRoute,
+} as any)
+const publicConviteEquipeRoute = publicConviteEquipeRouteImport.update({
+  id: '/convite-equipe',
+  path: '/convite-equipe',
+  getParentRoute: () => publicLayoutRoute,
 } as any)
 const publicForgotPasswordRoute = publicForgotPasswordRouteImport.update({
   id: '/forgot-password',
@@ -398,6 +404,7 @@ const privateappCampaignsCampaignIdInfluencerInfluencerIdRoute =
 
 export interface FileRoutesByFullPath {
   '/onboarding': typeof privateOnboardingLayoutRouteWithChildren
+  '/convite-equipe': typeof publicConviteEquipeRoute
   '/forgot-password': typeof publicForgotPasswordRoute
   '/primeiro-acesso': typeof publicPrimeiroAcessoRoute
   '/reset-password': typeof publicResetPasswordRoute
@@ -455,6 +462,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$campaignId/influencer/$influencerId': typeof privateappCampaignsCampaignIdInfluencerInfluencerIdRoute
 }
 export interface FileRoutesByTo {
+  '/convite-equipe': typeof publicConviteEquipeRoute
   '/forgot-password': typeof publicForgotPasswordRoute
   '/primeiro-acesso': typeof publicPrimeiroAcessoRoute
   '/reset-password': typeof publicResetPasswordRoute
@@ -515,6 +523,7 @@ export interface FileRoutesById {
   '/(private)/(admin)': typeof privateadminLayoutRouteWithChildren
   '/(private)/(app)': typeof privateappLayoutRouteWithChildren
   '/(private)/onboarding': typeof privateOnboardingLayoutRouteWithChildren
+  '/(public)/convite-equipe': typeof publicConviteEquipeRoute
   '/(public)/forgot-password': typeof publicForgotPasswordRoute
   '/(public)/primeiro-acesso': typeof publicPrimeiroAcessoRoute
   '/(public)/reset-password': typeof publicResetPasswordRoute
@@ -575,6 +584,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/onboarding'
+    | '/convite-equipe'
     | '/forgot-password'
     | '/primeiro-acesso'
     | '/reset-password'
@@ -632,6 +642,7 @@ export interface FileRouteTypes {
     | '/campaigns/$campaignId/influencer/$influencerId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/convite-equipe'
     | '/forgot-password'
     | '/primeiro-acesso'
     | '/reset-password'
@@ -691,6 +702,7 @@ export interface FileRouteTypes {
     | '/(private)/(admin)'
     | '/(private)/(app)'
     | '/(private)/onboarding'
+    | '/(public)/convite-equipe'
     | '/(public)/forgot-password'
     | '/(public)/primeiro-acesso'
     | '/(public)/reset-password'
@@ -789,6 +801,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding'
       preLoaderRoute: typeof privateOnboardingLayoutRouteImport
       parentRoute: typeof privateLayoutRoute
+    }
+    '/(public)/convite-equipe': {
+      id: '/(public)/convite-equipe'
+      path: '/convite-equipe'
+      fullPath: '/convite-equipe'
+      preLoaderRoute: typeof publicConviteEquipeRouteImport
+      parentRoute: typeof publicLayoutRoute
     }
     '/(public)/forgot-password': {
       id: '/(public)/forgot-password'
@@ -1415,6 +1434,7 @@ const privateLayoutRouteWithChildren = privateLayoutRoute._addFileChildren(
 )
 
 interface publicLayoutRouteChildren {
+  publicConviteEquipeRoute: typeof publicConviteEquipeRoute
   publicForgotPasswordRoute: typeof publicForgotPasswordRoute
   publicPrimeiroAcessoRoute: typeof publicPrimeiroAcessoRoute
   publicResetPasswordRoute: typeof publicResetPasswordRoute
@@ -1426,6 +1446,7 @@ interface publicLayoutRouteChildren {
 }
 
 const publicLayoutRouteChildren: publicLayoutRouteChildren = {
+  publicConviteEquipeRoute: publicConviteEquipeRoute,
   publicForgotPasswordRoute: publicForgotPasswordRoute,
   publicPrimeiroAcessoRoute: publicPrimeiroAcessoRoute,
   publicResetPasswordRoute: publicResetPasswordRoute,
