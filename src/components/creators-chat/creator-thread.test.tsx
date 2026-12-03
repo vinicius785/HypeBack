@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/use-current-user", () => ({ useCurrentUser: () => ({ user: { id: 1 } }) }));
+const role = vi.hoisted(() => ({ current: "admin" }));
+vi.mock("@/contexts/workspace-context", () => ({ useWorkspaceContext: () => ({ selectedWorkspace: { role: role.current } }) }));
 vi.mock("@/hooks/use-campaign-chat", () => ({
   useInfluencerMessages: () => ({ data: h.messages, isLoading: false }),
   useSendMessage: () => ({ mutateAsync: h.mutateAsync, isPending: false }),
@@ -54,6 +56,16 @@ describe("CreatorThread", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.messages = [];
+    role.current = "admin";
+  });
+
+  it("observador e Cliente só leem: o campo de mensagem fica travado", () => {
+    for (const r of ["observador", "cliente"]) {
+      role.current = r;
+      const { unmount } = renderThread();
+      expect(screen.getByText("Seu papel só permite acompanhar esta conversa.")).toBeTruthy();
+      unmount();
+    }
   });
 
   it("estado da própria mensagem vem de read_at: lida ou enviada", () => {
