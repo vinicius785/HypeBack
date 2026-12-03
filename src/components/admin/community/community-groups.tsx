@@ -125,7 +125,6 @@ export function CommunityGroups({ tools }: { tools?: HTMLElement | null } = {}) 
                 description: g.description,
                 cover: getUploadUrl(g.cover_url) ?? null,
                 official: g.is_official,
-                level: g.required_level,
                 hype: g.required_hype_points,
                 locked: g.entry_locked === true,
                 members: g.members_count,

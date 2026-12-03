@@ -18,12 +18,9 @@ export const RULES_MAX = 2000;
 
 const nfmt = (n: number) => new Intl.NumberFormat("pt-BR").format(n);
 
-/** Rótulo do requisito de entrada (nível e HP são combináveis). */
-export function entryLabel(level: number | null, hype: number | null): string {
-  const parts: string[] = [];
-  if (level != null) parts.push(`Nível ${level}+`);
-  if (hype != null && hype > 0) parts.push(`${nfmt(hype)} HP`);
-  return parts.length ? parts.join(" · ") : "Aberto";
+/** Rótulo do requisito de entrada: o saldo mínimo de HypePoints, ou "Aberto". */
+export function entryLabel(hype: number | null): string {
+  return hype != null && hype > 0 ? `${nfmt(hype)} HP` : "Aberto";
 }
 
 export interface PvGroupCardData {
@@ -32,7 +29,6 @@ export interface PvGroupCardData {
   /** URL já resolvida (ou blob de pré-visualização). */
   cover: string | null;
   official: boolean;
-  level: number | null;
   hype: number | null;
   /** Entrada trancada (só entra quem o admin adicionar): a etiqueta vira "Trancado". */
   locked?: boolean;
@@ -106,7 +102,7 @@ export function GroupCardPv({
   prev?: boolean;
   onOpen?: () => void;
 }) {
-  const open = !g.locked && g.level == null && !(g.hype != null && g.hype > 0);
+  const open = !g.locked && !(g.hype != null && g.hype > 0);
   return (
     <div
       className={`gpx-c ${prev ? "prev" : ""}`}
@@ -138,7 +134,7 @@ export function GroupCardPv({
         </div>
         <span className={`gpx-en ${open ? "open" : "level"}`}>
           <I n={open ? "check" : "lock"} cls="sm" />
-          {g.locked ? "Trancado" : entryLabel(g.level, g.hype)}
+          {g.locked ? "Trancado" : entryLabel(g.hype)}
         </span>
       </div>
       <div className="gpx-bo">
@@ -242,11 +238,9 @@ export interface GroupFormValues {
   name: string;
   description: string;
   rules: string;
-  levelOn: boolean;
-  level: string;
   hypeOn: boolean;
   hype: string;
-  /** Só por convite: ninguém entra sozinho, só quem o admin adicionar (exclui nível e HypePoints). */
+  /** Só por convite: ninguém entra sozinho, só quem o admin adicionar (exclui o mínimo de HypePoints). */
   locked: boolean;
   official: boolean;
 }
@@ -273,7 +267,7 @@ export interface GroupFormInitial {
 }
 
 /** Ordem dos campos na tela: o primeiro com erro é o que recebe o foco. */
-const FIELD_ORDER = ["name", "description", "rules", "level", "hype"] as const;
+const FIELD_ORDER = ["name", "description", "rules", "hype"] as const;
 
 export function useGroupForm(initial?: GroupFormInitial) {
   const uid = useId();
@@ -282,8 +276,6 @@ export function useGroupForm(initial?: GroupFormInitial) {
     name: initial?.name ?? "",
     description: initial?.description ?? "",
     rules: initial?.rules ?? "",
-    levelOn: initial?.required_level != null,
-    level: initial?.required_level != null ? String(initial.required_level) : "3",
     hypeOn:
       initial?.required_hype_points != null && initial.required_hype_points > 0,
     hype: initial?.required_hype_points
@@ -317,10 +309,6 @@ export function useGroupForm(initial?: GroupFormInitial) {
     else if (v.description.length > DESC_MAX)
       e.description = `Máx ${DESC_MAX} caracteres`;
     if (v.rules.length > RULES_MAX) e.rules = `Máx ${RULES_MAX} caracteres`;
-    if (v.levelOn && !v.locked) {
-      const n = Number.parseInt(v.level, 10);
-      if (!v.level || Number.isNaN(n) || n < 1) e.level = "O valor mínimo é 1";
-    }
     if (v.hypeOn && !v.locked) {
       const n = Number.parseInt(v.hype, 10);
       if (!v.hype || Number.isNaN(n) || n < 1) e.hype = "O valor mínimo é 1";
@@ -360,7 +348,8 @@ export function useGroupForm(initial?: GroupFormInitial) {
     description: v.description.trim(),
     is_official: v.official,
     rules: v.rules.trim() || null,
-    required_level: v.levelOn ? Number.parseInt(v.level, 10) : null,
+    // O nível deixou de existir: grupo salvo por aqui sai sem nível.
+    required_level: null,
     required_hype_points: v.hypeOn ? Number.parseInt(v.hype, 10) : null,
     entry_locked: v.locked,
   });
@@ -539,35 +528,27 @@ export function NameDescRules({
 }
 
 /**
- * "Quem pode entrar". Nível e HypePoints são combináveis no backend, então os
- * dois botões alternam de forma independente; "Todos" limpa ambos.
+ * "Quem pode entrar": qualquer criador, só por convite ou por saldo mínimo de HypePoints.
  */
 export function AccessPicker({ f }: { f: GroupFormApi }) {
   const { v, set, errors, tried } = f;
   const labelId = useId();
-  const open = !v.locked && !v.levelOn && !v.hypeOn;
-  const bad = tried && !v.locked && (errors.level || errors.hype);
+  const open = !v.locked && !v.hypeOn;
+  const bad = tried && !v.locked && errors.hype;
   const opts: { icon: string; title: string; hint: string; on: boolean; pick: () => void }[] = [
     {
       icon: "users",
       title: "Qualquer criador",
       hint: "Entra sem pedir",
       on: open,
-      pick: () => set({ locked: false, levelOn: false, hypeOn: false }),
+      pick: () => set({ locked: false, hypeOn: false }),
     },
     {
       icon: "lock",
       title: "Só por convite",
       hint: "Ninguém entra sozinho: só quem você adicionar",
       on: v.locked,
-      pick: () => set({ locked: true, levelOn: false, hypeOn: false }),
-    },
-    {
-      icon: "trend",
-      title: "Por nível",
-      hint: "Só a partir de um nível mínimo",
-      on: !v.locked && v.levelOn,
-      pick: () => set({ locked: false, levelOn: !v.levelOn }),
+      pick: () => set({ locked: true, hypeOn: false }),
     },
     {
       icon: "zap",
@@ -594,28 +575,6 @@ export function AccessPicker({ f }: { f: GroupFormApi }) {
           </button>
         ))}
       </div>
-      {!v.locked && v.levelOn && (
-        <>
-          <div className="gpx-ev">
-            <span>Nível mínimo</span>
-            <input
-              id={fieldId("level")}
-              className="cm-in"
-              inputMode="numeric"
-              value={v.level}
-              aria-label="Nível mínimo"
-              aria-invalid={tried && errors.level ? true : undefined}
-              aria-describedby={tried && errors.level ? `${fieldId("level")}-err` : undefined}
-              onChange={(e) => set({ level: e.target.value.replace(/\D/g, "") })}
-            />
-          </div>
-          {tried && errors.level ? (
-            <small className="nfe" id={`${fieldId("level")}-err`}>
-              {errors.level}
-            </small>
-          ) : null}
-        </>
-      )}
       {!v.locked && v.hypeOn && (
         <>
           <div className="gpx-ev">
