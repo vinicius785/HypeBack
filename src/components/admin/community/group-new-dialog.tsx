@@ -25,7 +25,7 @@ const STEPS: [string, string][] = [
 ];
 
 /**
- * Diálogo "Criar grupo" (`/admin/groups/new`), em três passos: detalhes, acesso (qualquer criador, só por convite, nível ou HypePoints) e, opcional, os criadores que já entram. Abre por cima da aba Grupos.
+ * Diálogo "Criar grupo" (`/admin/groups/new`), em três passos: detalhes, acesso (qualquer criador, só por convite ou HypePoints) e, opcional, os criadores que já entram. Abre por cima da aba Grupos.
  *
  * Gravando (upload da capa e criação), Esc, o fundo e o botão de fechar não fecham, e os botões de passo ficam
  * desabilitados. Com algo digitado ou escolhido, o clique no fundo não fecha (Esc e "Fechar" continuam fechando). O passo atual é anunciado
@@ -48,7 +48,7 @@ export function GroupNewDialog() {
   };
 
   const step0Bad = !!(f.errors.name || f.errors.description || f.errors.rules);
-  const step1Bad = !f.v.locked && !!(f.errors.level || f.errors.hype);
+  const step1Bad = !f.v.locked && !!f.errors.hype;
 
   const go = (k: number) => {
     // Avançar com erro num passo anterior: fica ali (ou volta para ele) e leva o foco ao campo.
@@ -119,7 +119,6 @@ export function GroupNewDialog() {
     }
   };
 
-  const level = f.v.levelOn && !f.v.locked ? Number.parseInt(f.v.level, 10) || null : null;
   const hype = f.v.hypeOn && !f.v.locked ? Number.parseInt(f.v.hype, 10) || null : null;
 
   return (
@@ -190,7 +189,6 @@ export function GroupNewDialog() {
                 description: f.v.description,
                 cover: f.preview,
                 official: f.v.official,
-                level,
                 hype,
                 locked: f.v.locked,
                 members: picked.size,

@@ -237,7 +237,7 @@ function GroupDetail({ group, onClose }: { group: CommunityGroupDetail; onClose:
     }
   };
 
-  const requirement = entryLabel(group.required_level, group.required_hype_points);
+  const requirement = entryLabel(group.required_hype_points);
   const accessText = locked ? "Só por convite" : requirement === "Aberto" ? "Qualquer criador" : requirement;
   const logo = (size: number) => (group.cover_url ? <img src={getUploadUrl(group.cover_url)} alt="" /> : <Av name={group.name} size={size} />);
 
