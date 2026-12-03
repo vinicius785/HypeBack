@@ -9,7 +9,7 @@ import { getUploadUrl } from "@/lib/utils/api";
 import { clearClientSession } from "@/lib/utils/session";
 import { formatPhoneNumber } from "@/lib/utils/format";
 import { logout } from "@/shared/services/auth";
-import { removeProfilePhoto, updateCurrentUserProfile, uploadProfilePhoto } from "@/shared/services/me";
+import { confirmEmailChange, removeProfilePhoto, updateCurrentUserProfile, uploadProfilePhoto } from "@/shared/services/me";
 import { validateProfilePhoto } from "@/lib/utils/photo-crop";
 import type { WorkspaceRole } from "@/shared/types";
 
@@ -123,6 +123,17 @@ function SettingsScreen() {
   const [picked, setPicked] = useState<File | null>(null);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  // A API não reenvia o código em menos de 1 min; o botão espera esse tempo.
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+  const [code, setCode] = useState("");
+  const [codeErr, setCodeErr] = useState<string | null>(null);
   const leaving = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -141,7 +152,17 @@ function SettingsScreen() {
     onSuccess: (updated) => {
       setUser(updated);
       void queryClient.invalidateQueries({ queryKey: ["get-current-user"] });
-      toast.success("Alterações salvas");
+      if (updated.pending_email) {
+        // O e-mail só troca depois do código enviado ao endereço novo.
+        setSentTo(updated.pending_email);
+        setCooldown(60);
+        setCodeOpen(true);
+        setCode("");
+        setCodeErr(null);
+        toast.success("Alterações salvas. Enviamos um código para o e-mail novo.");
+      } else {
+        toast.success("Alterações salvas");
+      }
     },
     onError: (e: unknown) => {
       const message = e instanceof Error ? e.message : "Não foi possível salvar as alterações.";
@@ -149,6 +170,19 @@ function SettingsScreen() {
       if (/e-?mail/i.test(message)) setErr((p) => ({ ...p, e: message }));
       else toast.error(message);
     },
+  });
+
+  const { mutate: confirmEmail, isPending: confirmingEmail } = useMutation({
+    mutationFn: confirmEmailChange,
+    onSuccess: (res) => {
+      if (user) setUser({ ...user, email: res.email || user.email, pending_email: null });
+      void queryClient.invalidateQueries({ queryKey: ["get-current-user"] });
+      setCodeOpen(false);
+      setSentTo(null);
+      setCode("");
+      toast.success("E-mail atualizado");
+    },
+    onError: (e: unknown) => setCodeErr(e instanceof Error ? e.message : "Não foi possível confirmar o e-mail."),
   });
 
   const { mutate: sendPhoto, isPending: sendingPhoto } = useMutation({
@@ -373,11 +407,18 @@ function SettingsScreen() {
                     inputMode="email"
                     readOnly={isPending}
                     error={err.e}
+                    hint={user.pending_email ? `Aguardando confirmação de ${user.pending_email}.` : undefined}
                     onChange={(v) => {
                       setEmail(v);
                       clear("e");
                     }}
                   />
+                  {user.pending_email ? (
+                    <button type="button" className="btn out" onClick={() => { setCode(""); setCodeErr(null); setCodeOpen(true); }}>
+                      <I n="send" cls="sm" />
+                      Digitar código de confirmação
+                    </button>
+                  ) : null}
                   <Field
                     id="mpt"
                     label="Celular com DDD"
@@ -448,6 +489,60 @@ function SettingsScreen() {
             sendPhoto(blob);
           }}
         />
+      ) : null}
+      {codeOpen && (sentTo ?? user.pending_email) ? (
+        <WkModal
+          cls="wkm"
+          sub="Troca de e-mail"
+          title="Confirme o e-mail novo"
+          onClose={() => setCodeOpen(false)}
+          footer={
+            <>
+              <button type="button" className="btn out" disabled={isPending || cooldown > 0} onClick={() => mutate({ email: (sentTo ?? user.pending_email) as string })}>
+                {cooldown > 0 ? `Reenviar código (${cooldown}s)` : "Reenviar código"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={confirmingEmail || code.length !== 6}
+                onClick={() => {
+                  setCodeErr(null);
+                  confirmEmail(code);
+                }}
+              >
+                {confirmingEmail ? "Confirmando…" : "Confirmar e-mail"}
+              </button>
+            </>
+          }
+        >
+          <p className="wkm-hn">
+            Enviamos um código de 6 dígitos para {sentTo ?? user.pending_email}. Ele vale por 15 minutos.
+          </p>
+          <div className={`mpx-fd ${codeErr ? "bad" : ""}`}>
+            <label htmlFor="mpc">Código de confirmação</label>
+            <div className="mpx-in">
+              <input
+                id="mpc"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="000000"
+                value={code}
+                aria-invalid={codeErr ? true : undefined}
+                aria-describedby={codeErr ? "mpc-err" : undefined}
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setCodeErr(null);
+                }}
+              />
+            </div>
+            {codeErr ? (
+              <small id="mpc-err" role="alert">
+                {codeErr}
+              </small>
+            ) : null}
+          </div>
+        </WkModal>
       ) : null}
       {confirmLogout ? (
         <WkModal

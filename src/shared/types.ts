@@ -4,6 +4,8 @@ export interface User {
   email: string;
   phone: string | null;
   email_verified_at?: string;
+  /** E-mail novo aguardando o código de confirmação (`PUT /me` com e-mail diferente). */
+  pending_email?: string | null;
   created_at: string;
   updated_at: string;
   /** Foto de perfil (path relativo ou URL) — `avatar`, `photo` na API. */

@@ -28,6 +28,8 @@ function mapUserFromApi(raw: unknown): User {
     created_at: String(o.created_at ?? ""),
     updated_at: String(o.updated_at ?? ""),
     avatar: typeof av === "string" && av.trim() ? av : null,
+    pending_email:
+      typeof o.pending_email === "string" && o.pending_email.trim() ? o.pending_email : null,
     birth_date: typeof o.birth_date === "string" && o.birth_date ? o.birth_date.slice(0, 10) : null,
     is_platform_admin: isPlatformAdmin || undefined,
     platform_role: isPlatformAdmin
@@ -113,21 +115,61 @@ export async function updateCurrentUserProfile(
   });
 
   if (!request.ok) {
-    let errorData: { message?: string; errors?: Record<string, string[]> };
+    let errorData: { message?: string; code?: unknown; error?: unknown; errors?: Record<string, string[]> };
     try {
       errorData = await request.json();
     } catch {
       errorData = { message: "Não foi possível atualizar o perfil" };
     }
     const msg =
-      typeof errorData?.message === "string"
+      EMAIL_CHANGE_ERRORS[String(errorData?.code ?? errorData?.error ?? "")] ??
+      (typeof errorData?.message === "string"
         ? errorData.message
-        : "Não foi possível atualizar o perfil";
+        : "Não foi possível atualizar o perfil");
     throw new Error(msg);
   }
 
   const response = await request.json();
   return mapUserFromApi(response.data);
+}
+
+/** Códigos de erro da troca de e-mail (`PUT /me` e `POST /me/email/confirm`). */
+export const EMAIL_CHANGE_ERRORS: Record<string, string> = {
+  EMAIL_CHANGE_CODE_INVALID: "Código incorreto ou vencido. Confira o e-mail ou peça um novo código.",
+  EMAIL_ALREADY_REGISTERED: "Esse e-mail já pertence a outra conta.",
+  EMAIL_CHANGE_THROTTLED: "Aguarde um minuto para pedir outro código.",
+  EMAIL_DELIVERY_UNAVAILABLE: "Não conseguimos enviar o e-mail agora. Tente de novo em instantes.",
+};
+
+/** POST /me/email/confirm — troca o e-mail com o código enviado ao e-mail novo. */
+export async function confirmEmailChange(code: string): Promise<{ email: string; message?: string }> {
+  const request = await fetch(getApiUrl("/me/email/confirm"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "Client-Type": "backoffice",
+      Authorization: `Bearer ${getAuthToken()}`,
+    },
+    body: JSON.stringify({ code }),
+  });
+  if (!request.ok) {
+    let body: { code?: unknown; error?: unknown; message?: unknown } = {};
+    try {
+      body = await request.json();
+    } catch {
+      // corpo vazio ou não-JSON
+    }
+    const errCode = String(body.code ?? body.error ?? "");
+    const err = new Error(
+      EMAIL_CHANGE_ERRORS[errCode] ??
+        (typeof body.message === "string" && body.message ? body.message : "Não foi possível confirmar o e-mail."),
+    ) as Error & { code?: string };
+    err.code = errCode;
+    throw err;
+  }
+  const data = (await request.json()).data ?? {};
+  return { email: String(data.email ?? ""), message: typeof data.message === "string" ? data.message : undefined };
 }
 
 async function readApiMessage(request: Response, fallback: string): Promise<string> {
