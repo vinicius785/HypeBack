@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SIGNUP_ENABLED } from "@/shared/constants/signup";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -18,6 +18,9 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/(public)/sign-in")({
   component: RouteComponent,
+  // `?email=` vem do botão "Ver convite" do e-mail de convite da equipe: só pré-preenche o campo.
+  validateSearch: (search: Record<string, unknown>): { email?: string } =>
+    typeof search.email === "string" && search.email.trim() ? { email: search.email.trim() } : {},
 });
 
 const signInSchema = z.object({
@@ -35,6 +38,7 @@ type SignInSchemaData = z.infer<typeof signInSchema>;
 
 function RouteComponent() {
   const navigate = useNavigate();
+  const { email: emailFromUrl } = useSearch({ from: "/(public)/sign-in" });
 
   const {
     register,
@@ -43,7 +47,7 @@ function RouteComponent() {
   } = useForm<SignInSchemaData>({
     resolver: zodResolver(signInSchema),
     defaultValues: {
-      email: "",
+      email: emailFromUrl ?? "",
       password: "",
     },
   });

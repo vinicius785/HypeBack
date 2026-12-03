@@ -25,6 +25,7 @@ vi.mock("@tanstack/react-router", () => ({
     </a>
   ),
   useNavigate: () => ctx.navigate,
+  useSearch: () => ({}),
 }));
 vi.mock("sonner", () => ({ toast: ctx.toast }));
 vi.mock("@/shared/services/auth", () => ({ signIn: ctx.signIn, signUp: ctx.signUp }));

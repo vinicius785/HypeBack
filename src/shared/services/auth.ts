@@ -227,6 +227,8 @@ interface FirstAccessRequestData {
   email: string;
   code: string;
   password: string;
+  /** Opcional (1 a 100 caracteres): a API grava como nome da conta (convite da equipe, conta ainda sem nome). */
+  name?: string;
 }
 
 /** Falha do primeiro acesso: só status, código de domínio e textos do servidor (nunca os dados enviados). */

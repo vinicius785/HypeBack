@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
     </a>
   ),
   useNavigate: () => vi.fn(),
+  useSearch: () => ({}),
   useLocation: () => ({ pathname: "/onboarding/create-workspace", search: {} }),
   useRouter: () => ({}),
 }));
