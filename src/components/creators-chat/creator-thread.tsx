@@ -13,6 +13,7 @@ import { useCampaign } from "@/hooks/use-campaigns";
 import { useWorkspaceQueryKey, withWorkspaceKey } from "@/hooks/use-workspace-query-key";
 import { getCampaignUsers } from "@/shared/services/campaign-users";
 import { useQuery } from "@tanstack/react-query";
+import { useWorkspaceContext } from "@/contexts/workspace-context";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useInfluencerMessages, useSendMessage } from "@/hooks/use-campaign-chat";
 import { useMarkChatNotificationsAsRead } from "@/hooks/use-notifications";
@@ -52,6 +53,9 @@ export function CreatorThread({
   onOpenCampaign: () => void;
 }) {
   const { user } = useCurrentUser();
+  const workspaceRole = useWorkspaceContext().selectedWorkspace?.role;
+  // Observador e Cliente da agência só acompanham a conversa; a API recusa o envio.
+  const readOnlyReason = workspaceRole === "observador" || workspaceRole === "cliente" ? "Seu papel só permite acompanhar esta conversa." : null;
   const me = user?.id != null ? String(user.id) : null;
   const { data = [], isLoading } = useInfluencerMessages(conv.campaignId, conv.influencerId);
   const messages: ChatMessage[] = useMemo(
@@ -249,7 +253,7 @@ export function CreatorThread({
       )}
       <ChatComposer
         conversationId={conv.id}
-        blockedReason={null}
+        blockedReason={readOnlyReason}
         sending={sending}
         maxBody={MAX_BODY}
         upload={(file) => uploadChatAttachment(conv.campaignId, conv.influencerId, file)}

@@ -3,6 +3,7 @@ import { SocialHandle } from "@/components/social-handle";
 import { toast } from "sonner";
 
 import { Av, I } from "@/components/prototype/ui";
+import { useWorkspacePermissions } from "@/contexts/workspace-context";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,9 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   const campaignId = useCampaignTabId();
   // Só leitura (franquia): as linhas vêm prontas do provider, sem consultas da campanha nem enviar/reenviar/baixar/selecionar.
   const { readOnly, data: readOnlyData } = useCampaignReadOnly();
+  // Enviar e reenviar contrato pedem `contracts_write`; baixar o assinado só pede leitura.
+  const { contracts_write: hasContractsWrite } = useWorkspacePermissions();
+  const canWrite = !readOnly && hasContractsWrite;
 
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -217,7 +221,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   const pct = total ? Math.round((signedCount / total) * 100) : 0;
 
   const selectableIds = visibleRows
-    .filter((c) => !readOnly && SELECTABLE.includes(effStatus(c)))
+    .filter((c) => canWrite && SELECTABLE.includes(effStatus(c)))
     .map((c) => c.campaign_user_id);
   const nSel = selectableIds.filter((id) => checked.has(id)).length;
   const hasSelectable = selectableIds.length > 0;
@@ -256,7 +260,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   };
 
   const handleResend = (contract: CampaignContract) => {
-    if (!contract.id || readOnly) return;
+    if (!contract.id || !canWrite) return;
     resend(contract.id, {
       onSuccess: () => {
         toast.success("Contrato reenviado.");
@@ -311,6 +315,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
   const rowAction = (c: CampaignContract) => {
     if (readOnly) return;
     const s = effStatus(c);
+    if (s !== "signed" && !canWrite) return;
     if (s === "pending") openSendModal(c.campaign_user_id);
     else if (s === "signed") handleDownload(c);
     else handleResend(c);
@@ -392,7 +397,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                       autoComplete="off"
                     />
                   </label>
-                  {readOnly ? null : (
+                  {!canWrite ? null : (
                     <button
                       className="round"
                       onClick={handleViewTemplate}
@@ -442,7 +447,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                     <div className={`ctlist gt ${hasSelectable ? "" : "nocb"}`}>
                       {visibleRows.map((r) => {
                         const s = effStatus(r);
-                        const can = !readOnly && SELECTABLE.includes(s);
+                        const can = canWrite && SELECTABLE.includes(s);
                         const id = r.campaign_user_id;
                         return (
                           <div
@@ -479,7 +484,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                               {STATUS_LABEL[s]}
                             </span>
                             <span className="cra">
-                              {readOnly ? null : (
+                              {readOnly || (!canWrite && s !== "signed") ? null : (
                               <button
                                 className="gact"
                                 disabled={(s === "signed" && isDownloading) || (s !== "pending" && s !== "signed" && isResending)}
@@ -498,7 +503,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                 )}
               </div>
               <div id="ctbar">
-                {nChecked > 0 && !readOnly && (
+                {nChecked > 0 && canWrite && (
                   <div className="gbar">
                     <span className="gbc">{nChecked}</span>
                     <b>selecionado{nChecked > 1 ? "s" : ""}</b>
@@ -564,7 +569,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
                 username={usernameOf(selectedRow)}
                 network={networkOf(selectedRow)}
                 onClose={() => setSelectedId(null)}
-                onAction={readOnly ? undefined : () => rowAction(selectedRow)}
+                onAction={readOnly || (!canWrite && effStatus(selectedRow) !== "signed") ? undefined : () => rowAction(selectedRow)}
                 onView={() => setDetail(selectedRow)}
               />
             )}
@@ -572,7 +577,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
         </div>
       </div>
 
-      {sendModalOpen && !readOnly && (
+      {sendModalOpen && canWrite && (
         <SendContractModal
           campaignId={campaignId || ""}
           influencers={sendCandidates}
@@ -582,7 +587,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
         />
       )}
 
-      {templatesModalOpen && !readOnly && (
+      {templatesModalOpen && canWrite && (
         <TemplatePreviewModal
           templates={templates}
           onClose={() => setTemplatesModalOpen(false)}
@@ -596,7 +601,7 @@ export function ContractsTab({ influencers = [] }: ContractsTabProps) {
           network={networkOf(detail)}
           onClose={() => setDetail(null)}
           onResend={
-            readOnly
+            !canWrite
               ? undefined
               : () => {
                   handleResend(detail);
