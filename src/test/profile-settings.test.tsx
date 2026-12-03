@@ -2,11 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  user: { id: 1, name: "Ana Souza", email: "ana@x.com", phone: "11999998888", avatar: null as string | null },
+  user: { id: 1, name: "Ana Souza", email: "ana@x.com", phone: "11999998888", avatar: null as string | null, pending_email: undefined as string | undefined },
   setUser: vi.fn(),
   upload: vi.fn(),
   remove: vi.fn(),
   update: vi.fn(),
+  confirm: vi.fn(),
   navigate: vi.fn(),
   proceed: vi.fn(),
   reset: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock("@/shared/services/me", () => ({
   uploadProfilePhoto: mocks.upload,
   removeProfilePhoto: mocks.remove,
   updateCurrentUserProfile: mocks.update,
+  confirmEmailChange: mocks.confirm,
 }));
 vi.mock("@/shared/services/auth", () => ({ logout: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -79,6 +81,7 @@ describe("Meu perfil", () => {
     vi.stubEnv("VITE_SERVER_URL", "http://api.test");
     mocks.user.avatar = null;
     mocks.blocked = false;
+    mocks.user.pending_email = undefined;
   });
 
   it("mostra título, descrição e a identificação do usuário", () => {
@@ -152,5 +155,35 @@ describe("Meu perfil", () => {
     renderPage();
     fireEvent.click(screen.getByText("Descartar e sair"));
     expect(mocks.proceed).toHaveBeenCalled();
+  });
+
+  it("trocar o e-mail abre o código; confirmar com 6 dígitos atualiza o usuário", async () => {
+    mocks.update.mockResolvedValue({ ...mocks.user, pending_email: "novo@x.com" });
+    mocks.confirm.mockResolvedValue({ email: "novo@x.com" });
+    renderPage();
+    fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "novo@x.com" } });
+    fireEvent.click(screen.getByText("Salvar alterações"));
+    const input = await screen.findByLabelText("Código de confirmação");
+    const confirmar = screen.getByText("Confirmar e-mail").closest("button") as HTMLButtonElement;
+    expect(confirmar.disabled).toBe(true);
+    fireEvent.change(input, { target: { value: "12ab34 56" } });
+    expect((input as HTMLInputElement).value).toBe("123456");
+    fireEvent.click(confirmar);
+    await waitFor(() => expect(mocks.confirm.mock.calls[0][0]).toBe("123456"));
+    await waitFor(() =>
+      expect(mocks.setUser).toHaveBeenCalledWith(expect.objectContaining({ email: "novo@x.com", pending_email: null })),
+    );
+    expect(screen.queryByLabelText("Código de confirmação")).toBeNull();
+  });
+
+  it("código errado mostra o erro dentro do diálogo e mantém ele aberto", async () => {
+    mocks.user.pending_email = "novo@x.com";
+    mocks.confirm.mockRejectedValue(new Error("Código incorreto ou vencido."));
+    renderPage();
+    fireEvent.click(screen.getByText("Digitar código de confirmação"));
+    fireEvent.change(screen.getByLabelText("Código de confirmação"), { target: { value: "000000" } });
+    fireEvent.click(screen.getByText("Confirmar e-mail"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/incorreto ou vencido/));
+    expect(screen.getByLabelText("Código de confirmação")).toBeTruthy();
   });
 });
