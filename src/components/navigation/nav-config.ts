@@ -137,6 +137,15 @@ export const PLATFORM_NAV: readonly NavSection[] = [
     ],
   },
   {
+    id: "hype-points",
+    label: "Hype Points",
+    items: [
+      { id: "challenges", label: "Desafios", icon: "navtrophy", href: "/admin/desafios" },
+      { id: "marketplace", label: "Marketplace", icon: "navstore", href: "/admin/marketplace" },
+      { id: "orders", label: "Pedidos", icon: "navorders", href: "/admin/pedidos" },
+    ],
+  },
+  {
     id: "administracao",
     label: "Administração",
     items: [
