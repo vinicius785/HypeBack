@@ -11,7 +11,9 @@
  *   contêiner onde ficam);
  * - visual de Início: fundo neutro, cartões brancos (raio 28), tipografia 32/18/14, preto na ação
  *   principal, roxo só como acento (selecionado, contagem ativa), divisores finos, cores chapadas, sem
- *   gradiente. Vermelho só para erro e ação destrutiva.
+ *   gradiente. Vermelho só para erro e ação destrutiva. Uma exceção, no fim do arquivo: a moldura de celular
+ *   (`adm-phone`) desenha a tela do criador dentro do Admin, não uma superfície do Admin — é o aparelho que
+ *   tem gradiente, e por isso ela também é a única regra daqui com cor literal fora dos tokens.
  */
 
 .pv {
@@ -586,3 +588,21 @@
 /* Painel compacto: o seletor ativo mantém o fundo claro do painel, então o texto continua escuro. */
 .pv .adm-filters-panel[data-compact="true"] .adm-select[data-active="true"] { color: var(--ink); }
 .pv .adm-filters-panel[data-compact="true"] .adm-select[data-active="true"] .ico { color: var(--adm-text-muted); }
+
+/* Moldura de celular para as prévias do Admin (pop-up, item e desafio do marketplace): o aparelho desenhado
+   em volta do cartão, com as barras fantasma do app atrás. Subiu do CSS dos pop-ups quando a terceira tela
+   passou a usá-la, como a nota do `admin-hype-points.css` manda. As cores são literais de propósito: é o
+   app do criador que ela imita, não a superfície do Admin, então não há token `--adm-*` que sirva. */
+.pv .adm-phone { position: relative; display: grid; place-items: center; aspect-ratio: 9 / 12; overflow: hidden; padding: 28px 18px 22px; border-radius: 28px; background: linear-gradient(180deg, #2c2c30, #1c1c1f); box-shadow: 0 0 0 5px #0a0a0a, 0 0 0 6.5px var(--adm-rule); }
+.pv .adm-phone::before { content: ""; position: absolute; left: 50%; top: 9px; width: 52px; height: 5px; margin-left: -26px; border-radius: 99px; background: rgba(255, 255, 255, .22); }
+.pv .adm-phone-ghost { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; pointer-events: none; }
+.pv .adm-phone-ghost i { display: block; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+.pv .adm-phone-ghost i:first-child { height: 22px; width: 55%; }
+.pv .adm-phone-ghost i:nth-child(3) { height: 96px; }
+
+/* A grade de CAMPOS de formulário: dois lado a lado, colapsando pela largura do CONTÊINER e não da janela — é o
+   que serve num diálogo cuja coluna muda de largura sem a janela mudar de faixa (a prévia some em 960). Não é
+   utilidade de propósito geral: é esta posição, dentro de um formulário. `-wide` é o campo que ocupa a linha
+   inteira dentro dela, e só faz sentido aí — por isso os dois moram juntos. */
+.pv .adm-2col { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start; }
+.pv .adm-2col-wide { grid-column: 1 / -1; }

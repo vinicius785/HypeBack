@@ -10,8 +10,8 @@ export function PopupPreview({ draft }: { draft: PopupDraft }) {
   const reward = showButton && /^\d+$/.test(draft.rewardPoints.trim()) && Number(draft.rewardPoints) > 0 ? rewardBadge(draft.rewardPoints, draft.rewardLabel) : null;
   return (
     <figure className="adm-pop-pv" aria-label="Prévia do pop-up">
-      <div className="adm-pop-stage">
-        <span className="adm-pop-ghost" aria-hidden="true">
+      <div className="adm-phone">
+        <span className="adm-phone-ghost" aria-hidden="true">
           <i />
           <i />
           <i />

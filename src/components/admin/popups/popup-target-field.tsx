@@ -80,7 +80,7 @@ export function PopupTargetField({ draft, options, error, onChange }: Props) {
       </div>
 
       {idField ? (
-        <div className={`n4c adm-pop-wide ${error ? "bad" : ""}`}>
+        <div className={`n4c adm-2col-wide ${error ? "bad" : ""}`}>
           <label className="n4l" htmlFor={detailId}>
             {idFieldLabel(idField)}
           </label>
@@ -98,7 +98,7 @@ export function PopupTargetField({ draft, options, error, onChange }: Props) {
       ) : null}
 
       {isLink ? (
-        <div className={`n4c adm-pop-wide ${error ? "bad" : ""}`}>
+        <div className={`n4c adm-2col-wide ${error ? "bad" : ""}`}>
           <label className="n4l" htmlFor={detailId}>
             Link
           </label>
