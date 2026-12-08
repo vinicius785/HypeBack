@@ -201,6 +201,26 @@ describe("Inspirações: escolher da comunidade", () => {
 });
 
 describe("Inspirações", () => {
+  it("o autor aparece pelo nome da conta, não pelo número — como na Aula", async () => {
+    const comAutor: CommunityInspiration = { ...INSPIRATION, id: "i2", title: "Look do dia", author_id: 42 };
+    mocks.adminGet.mockImplementation(async (path: string) => {
+      if (path === "/admin/users/42") return { id: 42, name: "Marina Alves" };
+      return path.includes("inspirations") ? [comAutor] : [LESSON];
+    });
+    await inspirations();
+    await screen.findByText("Look do dia");
+    expect(await screen.findByText("Marina Alves")).toBeInTheDocument();
+    expect(screen.queryByText("Usuário 42")).not.toBeInTheDocument();
+  });
+
+  it("sem autor, a coluna fica com o travessão: a inspiração é da marca, não de alguém", async () => {
+    await inspirations();
+    await screen.findByText("Reel de verão");
+    // o INSPIRATION do arquivo tem author_id null e marca "Marca X"
+    expect(screen.getByText("Marca X")).toBeInTheDocument();
+    expect(screen.queryByText(/^Usuário /)).toBeNull();
+  });
+
   it("lista e cria com a foto (obrigatória) enviada pela rota de imagem", async () => {
     const user = userEvent.setup();
     mocks.uploadImage.mockResolvedValue({ url: "https://cdn.test/foto.jpg" });

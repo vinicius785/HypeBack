@@ -10,6 +10,7 @@ import {
   type AdminTableColumn,
 } from "@/components/admin/platform";
 import { useCommunityInspirations, useInspirationMutations } from "@/hooks/admin/use-admin-community-content";
+import { useAdminUser } from "@/hooks/admin/use-admin-users";
 import { getUploadUrl } from "@/lib/utils/api";
 import type { CommunityInspiration } from "@/shared/community-content.types";
 
@@ -19,6 +20,23 @@ import "@/styles/admin-community.css";
 
 function media(url: string | null): string | undefined {
   return url ? (url.startsWith("/") ? getUploadUrl(url) : url) : undefined;
+}
+
+/**
+ * O nome de quem publicou. A API da inspiração manda só o `author_id`, então o nome vem da conta — do mesmo
+ * jeito que o cartão da aula busca o instrutor (`lesson-card.tsx`). O react-query junta os ids repetidos pela
+ * chave da consulta, e o Admin não repete pedido em 4xx, então um autor que a ficha não acha custa uma ida só.
+ * Quantas idas saem ao todo é o número de autores DISTINTOS da tabela inteira: esta lista não é paginada.
+ *
+ * É componente, e não um trecho dentro da `cell`, porque a `cell` é chamada por linha e hook não pode ser
+ * chamado dentro dela. Mora aqui porque só esta aba usa.
+ *
+ * A reserva é o `Usuário {id}` que a coluna já mostrava: se a conta não vier, continua dando para identificar
+ * a publicação pelo número, que é melhor do que não dizer nada.
+ */
+function AuthorName({ id }: { id: string | number }) {
+  const user = useAdminUser(id);
+  return <>{user.data?.name ?? (user.isLoading ? "…" : `Usuário ${id}`)}</>;
 }
 
 /** Aba Inspirações: fotos e reels verticais da aba Conteúdos do app. */
@@ -47,7 +65,8 @@ export function CommunityInspirations() {
         </span>
       ),
     },
-    { key: "author", header: "Autor", width: "minmax(120px, 1fr)", hideBelow: "sm", cell: (item) => (item.author_id !== null && item.author_id !== undefined && item.author_id !== "" ? `Usuário ${item.author_id}` : "—") },
+    // Sem autor fica "—", como a coluna "Marca" ao lado. Nada de "Plataforma": para isso existe a Marca.
+    { key: "author", header: "Autor", width: "minmax(120px, 1fr)", hideBelow: "sm", cell: (item) => (item.author_id !== null && item.author_id !== undefined && item.author_id !== "" ? <AuthorName id={item.author_id} /> : "—") },
     { key: "source", header: "Marca", width: "minmax(120px, 1fr)", hideBelow: "md", cell: (item) => item.source || "—" },
   ];
 
