@@ -11,8 +11,9 @@ vi.mock("@/lib/admin/admin-client", async (importOriginal) => {
 
 import { toAdminApiError } from "@/lib/admin/admin-client";
 
+import { ActiveSection } from "./active-tab";
 import { ProfileSection } from "./creators-tab";
-import { PROFILE, TIMELINE_MONTH, TIMELINE_WEEK } from "./growth-fixtures";
+import { ACTIVE, ACTIVE_WITH_HISTORY, PROFILE, TIMELINE_MONTH, TIMELINE_WEEK } from "./growth-fixtures";
 import { TimelineSection, timelineWindow } from "./growth-tab";
 
 /** Um ano quase inteiro (330 dias): o gráfico agrupa por mês, 12 meses. */
@@ -27,6 +28,7 @@ function serve(overrides: Source = {}) {
   const table: Source = {
     timeline: (params: { granularity: string }) => (params.granularity === "week" ? TIMELINE_WEEK : TIMELINE_MONTH),
     profile: PROFILE,
+    active: ACTIVE,
     ...overrides,
   };
   api.adminGetStamped.mockImplementation(async (path: string, params?: unknown) => {
@@ -214,6 +216,73 @@ describe("Perfil dos criadores", () => {
     });
     renderTab(<ProfileSection />);
     const section = (await screen.findByRole("heading", { name: "Perfil dos criadores" })).closest("section")!;
+    expect(await within(section).findByText("Sem permissão")).toBeInTheDocument();
+  });
+});
+
+describe("Base ativa", () => {
+  it("as cinco janelas com a fatia da base, mais quem sumiu, e a base no rodapé", async () => {
+    renderTab(<ActiveSection />);
+    const section = (await screen.findByRole("heading", { name: "Base ativa" })).closest("section")!;
+    await within(section).findByText("24 horas");
+    // o rótulo de 1 dia é "24 horas", não "1 dia"
+    expect(within(section).queryByText("1 dia")).toBeNull();
+    for (const label of ["24 horas", "7 dias", "15 dias", "30 dias", "90 dias"]) {
+      expect(within(section).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(section).getByText("410")).toBeInTheDocument();
+    expect(within(section).getByText("4,2% da base")).toBeInTheDocument();
+    expect(within(section).getByText("49% da base")).toBeInTheDocument();
+    // o rótulo não pode prometer mais do que o número é: churned_30_90 é só a faixa de 30 a 90 dias
+    expect(within(section).getByText("Deixaram de usar")).toBeInTheDocument();
+    expect(within(section).getByText("Usaram em 90 dias, não nos últimos 30")).toBeInTheDocument();
+    expect(within(section).getByText("1.700")).toBeInTheDocument();
+    expect(section.querySelector(".adm-gr-note")).toHaveTextContent("Base de 9.800 contas de criador.");
+    expect(section.querySelector(".adm-gr-note")).toHaveTextContent("acesso ao Backoffice ou ao site não entra");
+    // a grade é `quiet`, como as outras 5 do app: sem isso cada um dos 6 cartões ganha um selo "Posição atual"
+    expect(section.querySelector(".adm-kind")).toBeNull();
+    expect(calls("active")[0][0]).toBe("/admin/dashboard/growth/active");
+  });
+
+  it("histórico vazio não é falha: avisa que o registro diário ainda não começou, e os números ficam", async () => {
+    renderTab(<ActiveSection />);
+    const section = (await screen.findByRole("heading", { name: "Base ativa" })).closest("section")!;
+    expect(await within(section).findByText("O histórico diário ainda não começou")).toBeInTheDocument();
+    expect(within(section).getByText(/Os números acima não dependem dele/)).toBeInTheDocument();
+    expect(section.querySelector("g.adm-gr-line")).toBeNull();
+    // os números das janelas continuam lá
+    expect(within(section).getByText("410")).toBeInTheDocument();
+  });
+
+  it("com histórico, o gráfico traz TRÊS das cinco janelas e a nota diz desde quando a série existe", async () => {
+    serve({ active: ACTIVE_WITH_HISTORY });
+    renderTab(<ActiveSection />);
+    const section = (await screen.findByRole("heading", { name: "Base ativa" })).closest("section")!;
+    const table = await within(section).findByRole("table", { name: "Criadores ativos por dia, em três janelas" });
+    expect(within(table).getByRole("columnheader", { name: "24 horas" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "7 dias" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "30 dias" })).toBeInTheDocument();
+    // 15 e 90 dias ficam de fora do gráfico: o desenho do projeto só distingue três linhas
+    expect(within(table).queryByRole("columnheader", { name: "15 dias" })).toBeNull();
+    expect(within(table).queryByRole("columnheader", { name: "90 dias" })).toBeNull();
+    expect(section.querySelectorAll("g.adm-gr-line")).toHaveLength(3);
+    expect(within(table).getByText("23/11/2026")).toBeInTheDocument();
+    // o subtítulo é h3: a seção já abre com o h2 do AdminSection, e pular nível quebra a leitura por cabeçalhos
+    expect(within(section).getByRole("heading", { level: 3, name: "Dia a dia" })).toBeInTheDocument();
+
+    const notes = [...section.querySelectorAll(".adm-gr-note")].map((n) => n.textContent ?? "");
+    expect(notes.some((t) => t.includes("A série começa em 23/11/2026"))).toBe(true);
+    expect(notes.some((t) => t.includes("a foto de cada dia"))).toBe(true);
+  });
+
+  it("uma consulta que falha mostra o próprio erro", async () => {
+    serve({
+      active: () => {
+        throw toAdminApiError(403, { error: "FORBIDDEN" });
+      },
+    });
+    renderTab(<ActiveSection />);
+    const section = (await screen.findByRole("heading", { name: "Base ativa" })).closest("section")!;
     expect(await within(section).findByText("Sem permissão")).toBeInTheDocument();
   });
 });

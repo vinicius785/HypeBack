@@ -15,6 +15,7 @@ import {
 import { formatDateTime } from "@/lib/admin/format";
 import { formatPeriodRange, MAX_PERIOD_DAYS, PERIOD_LABEL, PERIOD_PRESETS, type AdminPeriodChoice } from "@/lib/admin/period";
 
+import { ActiveSection } from "./growth/active-tab";
 import { ProfileSection } from "./growth/creators-tab";
 import { TimelineSection } from "./growth/growth-tab";
 import { LazyMount } from "./lazy-mount";
@@ -103,6 +104,7 @@ export function AdminDashboardPage() {
 
       <LazyMount>
         <TimelineSection period={period} />
+        <ActiveSection />
         <ProfileSection />
       </LazyMount>
     </AdminPage>
