@@ -147,6 +147,96 @@ describe("CommunityFeed: a lista", () => {
   });
 });
 
+describe("CommunityFeed: o nome leva à ficha", () => {
+  it("com id de conta, o nome vira link para a ficha do criador", async () => {
+    posts.list.mockResolvedValue(postPage([makePost({ author: { id: "5350", name: "Ludmila Moriya", avatar_url: null } })]));
+    renderFeed();
+    const link = await screen.findByRole("link", { name: "Ludmila Moriya" });
+    expect(link).toHaveAttribute("href", expect.stringContaining("/admin/users/5350"));
+  });
+
+  it("id que a ficha não aceita fica texto: nome não leva a beco sem saída", async () => {
+    // a fixture usa "u1", que não é id de conta; a ficha responderia "Usuário não encontrado"
+    renderFeed();
+    await screen.findByText("Gravei um vídeo novo hoje!");
+    expect(screen.getByText("Marina Alves")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Marina Alves" })).toBeNull();
+  });
+});
+
+describe("CommunityFeed: endereços no texto", () => {
+  it("o endereço vira link que abre em outra aba, sem `opener`", async () => {
+    posts.list.mockResolvedValue(postPage([makePost({ content: "me segue https://www.instagram.com/lari.okoinski aqui" })]));
+    renderFeed();
+    const link = await screen.findByRole("link", { name: "https://www.instagram.com/lari.okoinski" });
+    expect(link).toHaveAttribute("href", "https://www.instagram.com/lari.okoinski");
+    expect(link).toHaveAttribute("target", "_blank");
+    // sem `opener` a página aberta não mexe nesta; `nofollow` não empresta a reputação do Backoffice
+    expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
+  });
+
+  // Estes dois NÃO quebram se o `linkify` for desfeito — sem link nenhum na tela, os dois `queryByRole`
+  // devolvem `null` do mesmo jeito. São guarda contra uma implementação ingênua FUTURA (um regex que
+  // linkifique `javascript:`), não prova de que a mudança de hoje está lá. Quem prova isso é o teste acima.
+  // A rejeição de esquema do próprio `linkify` já tem teste em `flow.test.ts`.
+  it("esquema que não é http(s) continua texto: não vira link clicável", async () => {
+    posts.list.mockResolvedValue(postPage([makePost({ content: "olha javascript:alert(1) isso" })]));
+    renderFeed();
+    await screen.findByText(/olha/);
+    expect(screen.queryByRole("link", { name: /javascript/ })).toBeNull();
+  });
+
+  it("post sem endereço nenhum não ganha link", async () => {
+    renderFeed();
+    await screen.findByText("Gravei um vídeo novo hoje!");
+    expect(screen.queryByRole("link", { name: /^https?:/ })).toBeNull();
+  });
+});
+
+describe("CommunityFeed: post comprido", () => {
+  const LONGO = "a".repeat(400);
+  // o controle se repete a cada publicação, então o nome acessível diz de quem ela é — como o Remover ao lado
+  const VER_TUDO = "Ver tudo da publicação de Marina Alves";
+  const VER_MENOS = "Ver menos da publicação de Marina Alves";
+
+  it("post comprido abre cortado e o 'Ver tudo' solta o texto", async () => {
+    posts.list.mockResolvedValue(postPage([makePost({ content: LONGO })]));
+    renderFeed();
+
+    const texto = await screen.findByText(LONGO);
+    // o corte é do CSS; o que a tela guarda são as classes que o ligam (`cut`) e o desarmam (`open`)
+    expect(texto).toHaveClass("cut");
+    expect(texto).not.toHaveClass("open");
+
+    const abrir = screen.getByRole("button", { name: VER_TUDO });
+    expect(abrir).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(abrir);
+    expect(screen.getByText(LONGO)).toHaveClass("open");
+
+    const fechar = screen.getByRole("button", { name: VER_MENOS });
+    expect(fechar).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(fechar);
+    expect(screen.getByText(LONGO)).not.toHaveClass("open");
+  });
+
+  it("post curto não ganha corte nem controle: nada fica escondido sem saída", async () => {
+    renderFeed();
+    const texto = await screen.findByText("Gravei um vídeo novo hoje!");
+    // corte e controle presos à mesma condição: sem botão, sem corte — em largura nenhuma
+    expect(texto).not.toHaveClass("cut");
+    expect(screen.queryByRole("button", { name: /^Ver (tudo|menos) da publicação/ })).toBeNull();
+  });
+
+  it("muita quebra de linha também conta como comprido, mesmo com pouco texto", async () => {
+    const escada = "um\ndois\ntrês\nquatro\ncinco";
+    posts.list.mockResolvedValue(postPage([makePost({ content: escada })]));
+    renderFeed();
+    expect(await screen.findByText(/um/)).toHaveClass("cut");
+    expect(screen.getByRole("button", { name: VER_TUDO })).toBeInTheDocument();
+  });
+});
+
 describe("CommunityFeed: barra e remover por publicação", () => {
   it("o Atualizar é um ícone no fim da barra de filtros e busca o feed de novo", async () => {
     renderFeed();

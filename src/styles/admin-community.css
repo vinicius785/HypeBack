@@ -32,7 +32,93 @@
 .pv .adm-com-group i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .pv .adm-com-group span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Quatro linhas. O número veio da citação mais abaixo (`.adm-com-quote`), que cortava no mesmo tipo de texto;
+   ela deixou de cortar — num diálogo de confirmação o trecho é prova, e o corpo do diálogo já rola — então o
+   NÚMERO ficou sem precedente vivo. O outro `-webkit-line-clamp: 4` do projeto (`.adm-sec-reason`,
+   `admin-security.css:150`) é resto: o único elemento com essa classe é um chip de motivo, que a regra de
+   `:672` redesenha como pílula de 28px. Os demais cortes são de 1, 2 e 3 linhas. O que sustenta o corte aqui
+   não é número de ninguém, é a SAÍDA pareada — e nisso a tela tem companhia: `.apj-dh-d`
+   (`agency-projects.css:91`, descrição de projeto, 3 linhas) e `.adm-inc-what` (`admin-security.css:523`,
+   1 linha) também cortam com um jeito de abrir. Cortar corpo de texto, aliás, é comum no projeto: além
+   dessas duas, `.gdesc` e `.lst-desc` cortam em 3 e 2 — mas sem saída nenhuma. O corte existe porque num
+   feed de moderação um post comprido empurra os outros para fora da tela — medido na produção, 642px contra
+   os 117 a 159 de um post normal. `.open` desarma o corte, do jeito que o `.apj-dh-d` desarma. O 13px do
+   controle é o tamanho que o projeto dá a esse botão.
+
+   O corte é MODIFICADOR (`.cut`), e não o estado normal do parágrafo, porque quem decide que o post é
+   comprido conta caracteres, e caracteres não sabem a largura da coluna. Cortar sempre esconderia texto
+   sem botão nenhum na tela estreita (aos ~245px da coluna no celular, 4 linhas são umas 140 letras, não
+   as ~340 do desktop). Com o corte preso à mesma condição do controle, não existe largura em que o texto
+   suma sem saída — e numa tela de moderação esse é o erro que não pode acontecer. */
 .pv .adm-com-text { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv .adm-com-text.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.pv .adm-com-text.cut.open { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.pv .adm-com-text-more { padding: 4px 0; font-size: 13px; }
+
+/* O nome do autor é o cabeçalho do item e leva à ficha do criador. Sublinhado FRACO em repouso, de propósito.
+   Com o `adm-textlink` do Admin, medido no preview, a tela ficava com 35 sublinhados de tinta cheia — 20 nomes
+   e 15 endereços dentro dos posts —, e a diferença entre as duas peças (peso 600 contra 500, offset 3px contra
+   2px) não se enxerga no tamanho real: o nome ficava igual ao endereço. Num feed de moderação quem tem de
+   saltar é o ENDEREÇO, que é o que decide se a publicação fica. O outro feed do Admin já trata o nome de quem
+   agiu sem decoração (`activity-feed.tsx:66`).
+
+   O mesmo arranjo aparece no Dashboard (`dashboard-activity.tsx:33`): `AdminLink` por dentro de `<b>`, sem
+   classe, em item de lista. Nos dois é feed. O que NÃO se copia de lá: sem classe, o foco fica no anel padrão
+   do navegador, e não no anel do Admin — o projeto não tem regra global de foco para `<a>`, cada peça tem a
+   sua. Aqui o foco usa `--adm-ring`, o mesmo do `adm-textlink`.
+
+   Desvio registrado, COM a condição que o justifica: a convenção do Admin para nome que leva à ficha é
+   `adm-textlink` (7 usos em 6 arquivos), e ela vale onde o nome é o único texto clicável por perto. Aqui não
+   é: o item do feed é o primeiro lugar do Admin onde o nome divide o bloco com links escritos pelo próprio
+   usuário. Fora dessa condição, use `adm-textlink` — senão isto vira o quarto idioma de link de pessoa no
+   Admin sem motivo.
+
+   Mas sem sublinhado NENHUM o nome não avisa que é clicável, e quem usa toque não tem hover para descobrir.
+   O Vinicius provou isso na primeira olhada: perguntou "cadê as coisas novas" diante de 20 nomes que tinham
+   acabado de virar link. Daí o sublinhado DISCRETO, que é o idioma do kit para link quieto (`.adm-textbtn`,
+   `admin-platform.css:257`, e as ações da aba Inspirações nesta mesma folha, linha 237): linha fraca em
+   repouso, tinta cheia no hover. Assim o nome avisa e o ENDEREÇO continua ganhando, porque o dele é tinta
+   cheia desde o começo.
+
+   A força é a do kit, `--adm-rule` (10% da tinta). Passei por 30% (o valor do `.st-link`, `settings.css:216`)
+   e o Vinicius disse que estava forte demais na tela dele — num screenshot comprimido eu tinha achado 10%
+   fraco demais, e o olho dele na tela real decide, não o meu numa imagem. Fica o token do kit.
+
+   O `::after` abaixo é limitado de propósito: devolve altura de alvo SEM alcançar a primeira linha do texto
+   do post, que é o que o `::after` do `adm-textlink` fazia aqui (clicar no texto abria a ficha). */
+.pv .adm-com-author { position: relative; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--adm-rule); border-radius: 4px; }
+/* 8px acima e 6px abaixo de uma caixa de ~20px dão ~34px de alvo. O limite de baixo é a margem de 6px do
+   `.adm-com-text`: passar disso volta a cobrir a primeira linha do post. */
+.pv .adm-com-author::after { content: ""; position: absolute; inset: -8px -4px -6px; }
+.pv .adm-com-author:hover { text-decoration-color: var(--ink); }
+.pv .adm-com-author:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+/* ───────── comentários da publicação ─────────
+   Abrem DENTRO do item, abaixo das contagens, recuados para a conversa se ler como
+   subordinada à publicação e não como outra publicação. O recuo é a largura do avatar
+   pequeno (28px) mais o mesmo respiro de 12px, para a coluna de texto do comentário
+   começar onde a do post começa. */
+.pv .adm-com-stat-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 4px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--adm-rule); }
+.pv .adm-com-stat-btn:hover { text-decoration-color: currentColor; }
+.pv .adm-com-stat-btn:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+
+.pv .adm-com-cs { margin: 12px 0 0; padding: 12px 0 0; border-top: 1.5px solid var(--line); }
+.pv .adm-com-c-list, .pv .adm-com-c-replies { list-style: none; margin: 0; padding: 0; }
+.pv .adm-com-c-replies { margin: 8px 0 0; padding-left: 40px; }
+
+.pv .adm-com-c { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 8px 0; }
+.pv .adm-com-c + .adm-com-c { border-top: 1px solid var(--line); }
+.pv .adm-com-c-body { min-width: 0; }
+.pv .adm-com-c > .adm-tip-wrap { margin: -4px -6px 0 0; }
+
+.pv .adm-com-c-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 13.5px; line-height: 1.4; }
+.pv .adm-com-c-meta b { font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.pv .adm-com-c-meta time { color: var(--adm-text-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Sem corte: comentário é prova de moderação, como a citação do diálogo de remover. */
+.pv .adm-com-c-text { margin: 2px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv .adm-com-c-more { padding: 4px 0; font-size: 12.5px; }
+.pv .adm-com-c-load { margin: 0; padding: 4px 0; color: var(--adm-text-muted); font-size: 13px; }
+
 .pv .adm-com-media { display: block; margin-top: 10px; max-width: min(100%, 420px); max-height: 320px; border-radius: var(--adm-r-md); background: #000; }
 .pv .adm-com-stats { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--adm-text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pv .adm-com-stats > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -43,8 +129,15 @@
 /* "Carregar mais" do feed: rodapé do cartão, com o contador de publicações */
 .pv .adm-com-more { padding: 0 26px 20px; border-top: 1.5px solid var(--line); }
 
-/* trecho da publicação dentro do diálogo de remover */
-.pv .adm-com-quote { margin: 0; padding: 12px 14px; border-radius: var(--adm-r-md); background: var(--bg); color: var(--ink); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+/* Trecho da publicação dentro do diálogo de remover — a mesma regra serve o diálogo do grupo e o de apagar
+   mensagem do chat. SEM corte, de propósito: este trecho é a prova que o moderador lê para conferir que está
+   apagando a publicação certa, e cortar parte dela é esconder justamente o que decide a confirmação.
+   Também não precisa de limite próprio: o corpo do diálogo já rola (`.adm-dialog-b`, `overflow-y: auto`),
+   preso ao `max-height: calc(100dvh - 32px)` do `.adm-dialog`, e Cancelar e Remover ficam no rodapé, FORA
+   do rolador — então texto nenhum, por maior que seja, empurra os botões para fora do alcance. O irmão mais
+   próximo cita texto de usuário do mesmo jeito e também não corta: `.rst-cb-m` (`agency-roster.css:122`),
+   com os mesmos 13.5px, 1.5 de entrelinha, `pre-wrap` e `overflow-wrap: anywhere`. */
+.pv .adm-com-quote { margin: 0; padding: 12px 14px; border-radius: var(--adm-r-md); background: var(--bg); color: var(--ink); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ───────────────────────── aba Grupos: carregando ───────────────────────── */
 
@@ -58,6 +151,7 @@
 
 @media (max-width: 560px) {
   .pv .adm-com-item { padding: 16px 20px; gap: 6px 12px; }
+  .pv .adm-com-c-replies { padding-left: 20px; }
   .pv .adm-com-skel { padding: 8px 20px 12px; }
   .pv .adm-com-more { padding: 0 20px 18px; }
 }
