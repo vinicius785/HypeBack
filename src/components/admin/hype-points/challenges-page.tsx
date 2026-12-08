@@ -104,7 +104,7 @@ export function AdminChallengesPage() {
     <AdminPage>
       <AdminPageHeader
         title="Desafios"
-        subtitle={`Metas mensais que pagam Hype Points ao criador. O prêmio vai até ${CHALLENGE_REWARD_CAP} pontos por período e o resgate vale por ${CHALLENGE_REDEEM_DAYS} dias depois do fim.`}
+        subtitle={`Metas mensais que pagam Hype Points ao criador. O prêmio vai até ${CHALLENGE_REWARD_CAP} pontos por período e o resgate vale por ${CHALLENGE_REDEEM_DAYS} dias depois do fim. Ainda sem ligação com a API: a lista vem de lá, e nada feito aqui fica salvo.`}
         actions={
           <button type="button" className="btn" onClick={() => setForm({})}>
             <I n="plus" cls="sm" />
@@ -122,7 +122,7 @@ export function AdminChallengesPage() {
         error={query.error}
         onRetry={() => void query.refetch()}
         retrying={query.isRefetching}
-        empty={{ title: "Nenhum desafio ainda", description: "Use “Novo desafio” para criar a meta do próximo período." }}
+        empty={{ title: "Nenhum desafio ainda", description: "Os desafios vêm da API, que ainda não tem essas rotas. Enquanto isso a lista fica vazia." }}
         rowActions={(c) => (
           <AdminActionMenu
             iconOnly
