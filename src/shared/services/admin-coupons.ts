@@ -1,6 +1,7 @@
 /**
- * Estoque de códigos de cupom por item. A API ainda não tem essas rotas (MP-2): enquanto isso, o estoque vive só
- * nesta aba do navegador (dados de exemplo). Contrato proposto, para trocar o mock:
+ * Estoque de códigos de cupom por item. A API ainda não tem essas rotas (MP-2): enquanto isso o estoque nasce
+ * VAZIO e o que for importado vive só na memória desta aba. Sem códigos de exemplo de propósito: isto está no ar,
+ * e código na tela é indistinguível de código que vale. Contrato proposto, para trocar o mock:
  *
  * - `GET /admin/hype-points/items/:itemId/coupons?status=&page=&per_page=` → `{ data, meta }`, com `meta.available`
  *   e `meta.used` contando o item inteiro (a tela mostra os dois números, e não dá para somá-los a partir da página);
@@ -29,21 +30,9 @@ import type { CouponCode, CouponImportResult, CouponListParams, CouponListResult
 
 const USE_MOCK = true;
 
-const daysAgo = (d: number) => new Date(Date.now() - d * 24 * 60 * 60 * 1000).toISOString();
 
 /** Estoque por item. A chave é o id do item. */
-const store = new Map<string, CouponCode[]>([
-  [
-    "mk-1",
-    [
-      { id: "cp-1", code: "PRO7DIAS-A1B2", status: "used", used_at: daysAgo(3), used_by: { id: "cr-1", name: "Amanda Ramos" } },
-      { id: "cp-2", code: "PRO7DIAS-C3D4", status: "used", used_at: daysAgo(1), used_by: { id: "cr-2", name: "Milena Melo" } },
-      { id: "cp-3", code: "PRO7DIAS-E5F6", status: "available", used_at: null, used_by: null },
-      { id: "cp-4", code: "PRO7DIAS-G7H8", status: "available", used_at: null, used_by: null },
-      { id: "cp-5", code: "PRO7DIAS-J9K0", status: "available", used_at: null, used_by: null },
-    ],
-  ],
-]);
+const store = new Map<string, CouponCode[]>();
 
 const later = <T,>(value: T): Promise<T> => new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), 120));
 const notWired = () => new Error("Rotas dos códigos de cupom ainda não ligadas.");

@@ -77,7 +77,7 @@ export function AdminMarketplacePage() {
     <AdminPage>
       <AdminPageHeader
         title="Marketplace"
-        subtitle="O que o criador troca por Hype Points: benefícios digitais, entregues sozinhos, e produtos físicos, que viram pedidos."
+        subtitle="O que o criador troca por Hype Points: benefícios digitais, entregues sozinhos, e produtos físicos, que viram pedidos. Ainda sem ligação com a API: a lista vem de lá, e nada feito aqui fica salvo."
         actions={
           <button type="button" className="btn" onClick={() => setForm({})}>
             <I n="plus" cls="sm" />
@@ -91,7 +91,7 @@ export function AdminMarketplacePage() {
       ) : query.error ? (
         <AdminErrorState error={query.error} onRetry={() => void query.refetch()} retrying={query.isRefetching} boxed />
       ) : !rows || rows.length === 0 ? (
-        <AdminEmptyState title="Nenhum item ainda" description="Use “Novo item” para colocar o primeiro benefício ou produto no marketplace." boxed />
+        <AdminEmptyState title="Nenhum item ainda" description="Os itens vêm da API, que ainda não tem essas rotas. Enquanto isso a lista fica vazia." boxed />
       ) : (
         <ul className="adm-hp-grid-cards" aria-label="Itens do marketplace">
           {rows.map((item) => {

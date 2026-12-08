@@ -125,7 +125,7 @@ export function AdminOrdersPage() {
     <AdminPage>
       <AdminPageHeader
         title="Pedidos"
-        subtitle="Os produtos físicos que o criador trocou por Hype Points. Cancelar um pedido devolve os pontos a ele."
+        subtitle="Os produtos físicos que o criador trocou por Hype Points. Cancelar um pedido devolve os pontos a ele. Ainda sem ligação com a API: a lista vem de lá, e nada feito aqui fica salvo."
       />
 
       {/*
@@ -181,7 +181,7 @@ export function AdminOrdersPage() {
           empty={
             q || status !== "all"
               ? { title: "Nenhum pedido encontrado", description: "Nada combina com a busca ou com o filtro." }
-              : { title: "Nenhum pedido ainda", description: "Quando um criador trocar pontos por um produto físico, o pedido aparece aqui." }
+              : { title: "Nenhum pedido ainda", description: "Os pedidos vêm da API, que ainda não tem essas rotas. Enquanto isso a fila fica vazia." }
           }
           footer={meta ? <AdminPager page={meta.page} perPage={meta.per_page} total={meta.total} onPageChange={setPage} disabled={list.isFetching} /> : undefined}
         />
