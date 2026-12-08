@@ -87,12 +87,21 @@ export function labelOf(map: Record<string, string>, key: string): string {
 
 const SHORT_MONTH = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
+const CIVIL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `2026-11-17` como "17/11": o rótulo curto de UM dia no eixo de um gráfico. Data torta aparece como veio. */
+export function dayLabel(date: string): string {
+  const match = CIVIL_DATE.exec(date);
+  return match ? `${match[3]}/${match[2]}` : date;
+}
+
 /** `2026-11-17` na granularidade: semana → "17/11"; mês → "nov/2026". Data torta aparece como veio. */
 export function periodLabel(start: string, granularity: GrowthGranularity): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start);
+  const match = CIVIL_DATE.exec(start);
   if (!match) return start;
   if (granularity === "month") return `${SHORT_MONTH[Number(match[2]) - 1] ?? match[2]}/${match[1]}`;
-  return `${match[3]}/${match[2]}`;
+  // a semana é rotulada pelo dia em que começa; é o mesmo formato, dito uma vez só
+  return dayLabel(start);
 }
 
 /** Nome completo do período para leitor de tela e tooltip: "Semana de 17/11/2026" ou "nov/2026". */

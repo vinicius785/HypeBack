@@ -32,10 +32,11 @@ vi.mock("./dashboard-attention", () => ({ DashboardAttention: () => <div>atenç�
 vi.mock("./dashboard-activity", () => ({ DashboardActivity: () => <div>atividade</div> }));
 
 import { AdminDashboardPage } from "./admin-dashboard-page";
-import { PROFILE, TIMELINE_MONTH } from "./growth/growth-fixtures";
+import { ACTIVE, PROFILE, TIMELINE_MONTH } from "./growth/growth-fixtures";
 
 const BY_NAME: Record<string, unknown> = {
   timeline: TIMELINE_MONTH,
+  active: ACTIVE,
   profile: PROFILE,
 };
 
@@ -58,7 +59,7 @@ beforeEach(() => {
   });
 });
 
-const GROWTH_CALLS = ["timeline"];
+const GROWTH_CALLS = ["timeline", "active"];
 const CREATORS_CALLS = ["profile"];
 
 /** Instala um IntersectionObserver falso que nunca dispara sozinho; `reach()` simula o bloco chegando perto da tela. */
@@ -88,12 +89,13 @@ afterEach(() => {
 });
 
 describe("uma página só, sem abas", () => {
-  it("não tem lista de abas nem abas; as seções são Resumo, Precisa de atenção, Atividade recente, Ao longo do tempo e Perfil dos criadores", async () => {
+  it("não tem lista de abas nem abas; as seções são Resumo, Precisa de atenção, Atividade recente, Ao longo do tempo, Base ativa e Perfil dos criadores", async () => {
     renderPage();
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getByRole("region", { name: "Resumo" })).toHaveTextContent("áreas de números");
     expect(await screen.findByRole("heading", { name: "Ao longo do tempo" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Base ativa" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Perfil dos criadores" })).toBeInTheDocument();
     expect(screen.getByText("atenção")).toBeInTheDocument();
     expect(screen.getByText("atividade")).toBeInTheDocument();
@@ -108,7 +110,7 @@ describe("uma página só, sem abas", () => {
     expect(screen.getByRole("button", { name: "Este mês", pressed: true })).toBeInTheDocument();
   });
 
-  it("sem IntersectionObserver (jsdom), as duas seções de baixo montam na hora e pedem os seus dados", async () => {
+  it("sem IntersectionObserver (jsdom), as seções de baixo montam na hora e pedem os seus dados", async () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: "Ao longo do tempo" })).toBeInTheDocument();
     await waitFor(() => expect(calledNames()).toEqual(expect.arrayContaining([...GROWTH_CALLS, ...CREATORS_CALLS])));
@@ -116,7 +118,7 @@ describe("uma página só, sem abas", () => {
 });
 
 describe("crescimento sob demanda", () => {
-  it("com um observador que nunca dispara, as duas seções de baixo não montam e nada de crescimento é pedido", () => {
+  it("com um observador que nunca dispara, as seções de baixo não montam e nada de crescimento é pedido", () => {
     const { observers } = fakeObserver();
     renderPage();
     expect(observers).toHaveLength(1);
@@ -129,13 +131,14 @@ describe("crescimento sob demanda", () => {
     expect(api.adminGetStamped).not.toHaveBeenCalled();
   });
 
-  it("ao chegar perto da tela, monta as duas seções, pede os dados e solta o observador", async () => {
+  it("ao chegar perto da tela, monta as seções de baixo, pede os dados e solta o observador", async () => {
     const { observers, reach } = fakeObserver();
     renderPage();
     expect(api.adminGetStamped).not.toHaveBeenCalled();
 
     reach();
     expect(await screen.findByRole("heading", { name: "Ao longo do tempo" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Base ativa" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Perfil dos criadores" })).toBeInTheDocument();
     await waitFor(() => expect(calledNames()).toEqual(expect.arrayContaining([...GROWTH_CALLS, ...CREATORS_CALLS])));
     expect(observers[0].disconnect).toHaveBeenCalled();
