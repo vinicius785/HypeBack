@@ -73,7 +73,7 @@ const nav = () => screen.getByRole("navigation");
 const aside = () => document.querySelector("aside") as HTMLElement;
 
 describe("PLATFORM_NAV (Admin da plataforma)", () => {
-  it("quatro grupos, na ordem pedida, com os destinos de cada página", () => {
+  it("cinco grupos, na ordem pedida, com os destinos de cada página", () => {
     expect(PLATFORM_NAV.map((g) => [g.label, g.items.map((i) => [i.label, i.href])])).toEqual([
       ["Visão geral", [["Dashboard", "/admin/dashboard"]]],
       [
@@ -92,6 +92,14 @@ describe("PLATFORM_NAV (Admin da plataforma)", () => {
           ["Notificações", "/admin/notifications"],
           ["Pop-ups", "/admin/popups"],
           ["Monitoramento", "/admin/activity"],
+        ],
+      ],
+      [
+        "Hype Points",
+        [
+          ["Desafios", "/admin/desafios"],
+          ["Marketplace", "/admin/marketplace"],
+          ["Pedidos", "/admin/pedidos"],
         ],
       ],
       ["Administração", [["Planos", "/admin/plans"], ["Segurança", "/admin/security"]]],
@@ -298,11 +306,11 @@ describe("Sidebar (escopo da plataforma, no layout do Admin)", () => {
     expect(ctx.selectWorkspace).not.toHaveBeenCalled();
   });
 
-  it("não mostra os itens do workspace (Início…), só o Admin em quatro grupos", () => {
+  it("não mostra os itens do workspace (Início…), só o Admin em cinco grupos", () => {
     render(<Sidebar scope="platform" />);
     const items = within(screen.getByRole("navigation", { name: "Navegação do Admin" }));
     for (const label of ["Início", "Backoffice"]) expect(items.queryByRole("button", { name: label })).not.toBeInTheDocument();
-    expect(items.getAllByRole("button")).toHaveLength(11);
+    expect(items.getAllByRole("button")).toHaveLength(14);
     for (const group of ["Visão geral", "Gestão da plataforma", "Operação", "Administração"]) {
       expect(items.getByRole("group", { name: group })).toBeInTheDocument();
     }
@@ -459,9 +467,9 @@ describe("Sidebar (volta ao app: o menu do Admin sai e o do app entra)", () => {
 
   it("a saída conta para trás a partir do 'Voltar ao app': `--n` é a vez dele na cascata", () => {
     render(<Sidebar scope="platform" />);
-    // 14 itens (Planos e Segurança incluída, só o administrador; Equipe é aba de Pessoas) + 4 títulos de grupo + o "Voltar ao app"
-    expect(aside().style.getPropertyValue("--n")).toBe("15");
-    expect(back().style.getPropertyValue("--i")).toBe("15");
+    // 14 itens (Planos e Segurança incluídos, só o administrador; Equipe é aba de Pessoas) + 5 títulos de grupo + o "Voltar ao app"
+    expect(aside().style.getPropertyValue("--n")).toBe("19");
+    expect(back().style.getPropertyValue("--i")).toBe("19");
   });
 
   it("enquanto o menu sai, outros cliques não navegam e um segundo clique não agenda outra volta", () => {

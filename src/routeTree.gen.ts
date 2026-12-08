@@ -41,10 +41,13 @@ import { Route as privateadminAdminActivityRouteImport } from './screens/(privat
 import { Route as privateadminAdminCampaignsRouteImport } from './screens/(private)/(admin)/admin.campaigns'
 import { Route as privateadminAdminCreatorsRouteImport } from './screens/(private)/(admin)/admin.creators'
 import { Route as privateadminAdminDashboardRouteImport } from './screens/(private)/(admin)/admin.dashboard'
+import { Route as privateadminAdminDesafiosRouteImport } from './screens/(private)/(admin)/admin.desafios'
 import { Route as privateadminAdminFinancialRouteImport } from './screens/(private)/(admin)/admin.financial'
 import { Route as privateadminAdminGroupsRouteImport } from './screens/(private)/(admin)/admin.groups'
 import { Route as privateadminAdminHealthRouteImport } from './screens/(private)/(admin)/admin.health'
+import { Route as privateadminAdminMarketplaceRouteImport } from './screens/(private)/(admin)/admin.marketplace'
 import { Route as privateadminAdminNotificationsRouteImport } from './screens/(private)/(admin)/admin.notifications'
+import { Route as privateadminAdminPedidosRouteImport } from './screens/(private)/(admin)/admin.pedidos'
 import { Route as privateadminAdminPlansRouteImport } from './screens/(private)/(admin)/admin.plans'
 import { Route as privateadminAdminPopupsRouteImport } from './screens/(private)/(admin)/admin.popups'
 import { Route as privateadminAdminSecurityRouteImport } from './screens/(private)/(admin)/admin.security'
@@ -236,6 +239,12 @@ const privateadminAdminDashboardRoute =
     path: '/admin/dashboard',
     getParentRoute: () => privateadminLayoutRoute,
   } as any)
+const privateadminAdminDesafiosRoute =
+  privateadminAdminDesafiosRouteImport.update({
+    id: '/admin/desafios',
+    path: '/admin/desafios',
+    getParentRoute: () => privateadminLayoutRoute,
+  } as any)
 const privateadminAdminFinancialRoute =
   privateadminAdminFinancialRouteImport.update({
     id: '/admin/financial',
@@ -252,10 +261,22 @@ const privateadminAdminHealthRoute = privateadminAdminHealthRouteImport.update({
   path: '/admin/health',
   getParentRoute: () => privateadminLayoutRoute,
 } as any)
+const privateadminAdminMarketplaceRoute =
+  privateadminAdminMarketplaceRouteImport.update({
+    id: '/admin/marketplace',
+    path: '/admin/marketplace',
+    getParentRoute: () => privateadminLayoutRoute,
+  } as any)
 const privateadminAdminNotificationsRoute =
   privateadminAdminNotificationsRouteImport.update({
     id: '/admin/notifications',
     path: '/admin/notifications',
+    getParentRoute: () => privateadminLayoutRoute,
+  } as any)
+const privateadminAdminPedidosRoute =
+  privateadminAdminPedidosRouteImport.update({
+    id: '/admin/pedidos',
+    path: '/admin/pedidos',
     getParentRoute: () => privateadminLayoutRoute,
   } as any)
 const privateadminAdminPlansRoute = privateadminAdminPlansRouteImport.update({
@@ -431,10 +452,13 @@ export interface FileRoutesByFullPath {
   '/admin/campaigns': typeof privateadminAdminCampaignsRouteWithChildren
   '/admin/creators': typeof privateadminAdminCreatorsRoute
   '/admin/dashboard': typeof privateadminAdminDashboardRoute
+  '/admin/desafios': typeof privateadminAdminDesafiosRoute
   '/admin/financial': typeof privateadminAdminFinancialRoute
   '/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
   '/admin/health': typeof privateadminAdminHealthRoute
+  '/admin/marketplace': typeof privateadminAdminMarketplaceRoute
   '/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/admin/pedidos': typeof privateadminAdminPedidosRoute
   '/admin/plans': typeof privateadminAdminPlansRoute
   '/admin/popups': typeof privateadminAdminPopupsRoute
   '/admin/security': typeof privateadminAdminSecurityRoute
@@ -488,10 +512,13 @@ export interface FileRoutesByTo {
   '/admin/activity': typeof privateadminAdminActivityRoute
   '/admin/creators': typeof privateadminAdminCreatorsRoute
   '/admin/dashboard': typeof privateadminAdminDashboardRoute
+  '/admin/desafios': typeof privateadminAdminDesafiosRoute
   '/admin/financial': typeof privateadminAdminFinancialRoute
   '/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
   '/admin/health': typeof privateadminAdminHealthRoute
+  '/admin/marketplace': typeof privateadminAdminMarketplaceRoute
   '/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/admin/pedidos': typeof privateadminAdminPedidosRoute
   '/admin/plans': typeof privateadminAdminPlansRoute
   '/admin/popups': typeof privateadminAdminPopupsRoute
   '/admin/security': typeof privateadminAdminSecurityRoute
@@ -550,10 +577,13 @@ export interface FileRoutesById {
   '/(private)/(admin)/admin/campaigns': typeof privateadminAdminCampaignsRouteWithChildren
   '/(private)/(admin)/admin/creators': typeof privateadminAdminCreatorsRoute
   '/(private)/(admin)/admin/dashboard': typeof privateadminAdminDashboardRoute
+  '/(private)/(admin)/admin/desafios': typeof privateadminAdminDesafiosRoute
   '/(private)/(admin)/admin/financial': typeof privateadminAdminFinancialRoute
   '/(private)/(admin)/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
   '/(private)/(admin)/admin/health': typeof privateadminAdminHealthRoute
+  '/(private)/(admin)/admin/marketplace': typeof privateadminAdminMarketplaceRoute
   '/(private)/(admin)/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/(private)/(admin)/admin/pedidos': typeof privateadminAdminPedidosRoute
   '/(private)/(admin)/admin/plans': typeof privateadminAdminPlansRoute
   '/(private)/(admin)/admin/popups': typeof privateadminAdminPopupsRoute
   '/(private)/(admin)/admin/security': typeof privateadminAdminSecurityRoute
@@ -611,10 +641,13 @@ export interface FileRouteTypes {
     | '/admin/campaigns'
     | '/admin/creators'
     | '/admin/dashboard'
+    | '/admin/desafios'
     | '/admin/financial'
     | '/admin/groups'
     | '/admin/health'
+    | '/admin/marketplace'
     | '/admin/notifications'
+    | '/admin/pedidos'
     | '/admin/plans'
     | '/admin/popups'
     | '/admin/security'
@@ -668,10 +701,13 @@ export interface FileRouteTypes {
     | '/admin/activity'
     | '/admin/creators'
     | '/admin/dashboard'
+    | '/admin/desafios'
     | '/admin/financial'
     | '/admin/groups'
     | '/admin/health'
+    | '/admin/marketplace'
     | '/admin/notifications'
+    | '/admin/pedidos'
     | '/admin/plans'
     | '/admin/popups'
     | '/admin/security'
@@ -729,10 +765,13 @@ export interface FileRouteTypes {
     | '/(private)/(admin)/admin/campaigns'
     | '/(private)/(admin)/admin/creators'
     | '/(private)/(admin)/admin/dashboard'
+    | '/(private)/(admin)/admin/desafios'
     | '/(private)/(admin)/admin/financial'
     | '/(private)/(admin)/admin/groups'
     | '/(private)/(admin)/admin/health'
+    | '/(private)/(admin)/admin/marketplace'
     | '/(private)/(admin)/admin/notifications'
+    | '/(private)/(admin)/admin/pedidos'
     | '/(private)/(admin)/admin/plans'
     | '/(private)/(admin)/admin/popups'
     | '/(private)/(admin)/admin/security'
@@ -991,6 +1030,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof privateadminAdminDashboardRouteImport
       parentRoute: typeof privateadminLayoutRoute
     }
+    '/(private)/(admin)/admin/desafios': {
+      id: '/(private)/(admin)/admin/desafios'
+      path: '/admin/desafios'
+      fullPath: '/admin/desafios'
+      preLoaderRoute: typeof privateadminAdminDesafiosRouteImport
+      parentRoute: typeof privateadminLayoutRoute
+    }
     '/(private)/(admin)/admin/financial': {
       id: '/(private)/(admin)/admin/financial'
       path: '/admin/financial'
@@ -1012,11 +1058,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof privateadminAdminHealthRouteImport
       parentRoute: typeof privateadminLayoutRoute
     }
+    '/(private)/(admin)/admin/marketplace': {
+      id: '/(private)/(admin)/admin/marketplace'
+      path: '/admin/marketplace'
+      fullPath: '/admin/marketplace'
+      preLoaderRoute: typeof privateadminAdminMarketplaceRouteImport
+      parentRoute: typeof privateadminLayoutRoute
+    }
     '/(private)/(admin)/admin/notifications': {
       id: '/(private)/(admin)/admin/notifications'
       path: '/admin/notifications'
       fullPath: '/admin/notifications'
       preLoaderRoute: typeof privateadminAdminNotificationsRouteImport
+      parentRoute: typeof privateadminLayoutRoute
+    }
+    '/(private)/(admin)/admin/pedidos': {
+      id: '/(private)/(admin)/admin/pedidos'
+      path: '/admin/pedidos'
+      fullPath: '/admin/pedidos'
+      preLoaderRoute: typeof privateadminAdminPedidosRouteImport
       parentRoute: typeof privateadminLayoutRoute
     }
     '/(private)/(admin)/admin/plans': {
@@ -1270,10 +1330,13 @@ interface privateadminLayoutRouteChildren {
   privateadminAdminCampaignsRoute: typeof privateadminAdminCampaignsRouteWithChildren
   privateadminAdminCreatorsRoute: typeof privateadminAdminCreatorsRoute
   privateadminAdminDashboardRoute: typeof privateadminAdminDashboardRoute
+  privateadminAdminDesafiosRoute: typeof privateadminAdminDesafiosRoute
   privateadminAdminFinancialRoute: typeof privateadminAdminFinancialRoute
   privateadminAdminGroupsRoute: typeof privateadminAdminGroupsRouteWithChildren
   privateadminAdminHealthRoute: typeof privateadminAdminHealthRoute
+  privateadminAdminMarketplaceRoute: typeof privateadminAdminMarketplaceRoute
   privateadminAdminNotificationsRoute: typeof privateadminAdminNotificationsRoute
+  privateadminAdminPedidosRoute: typeof privateadminAdminPedidosRoute
   privateadminAdminPlansRoute: typeof privateadminAdminPlansRoute
   privateadminAdminPopupsRoute: typeof privateadminAdminPopupsRoute
   privateadminAdminSecurityRoute: typeof privateadminAdminSecurityRoute
@@ -1289,10 +1352,13 @@ const privateadminLayoutRouteChildren: privateadminLayoutRouteChildren = {
   privateadminAdminCampaignsRoute: privateadminAdminCampaignsRouteWithChildren,
   privateadminAdminCreatorsRoute: privateadminAdminCreatorsRoute,
   privateadminAdminDashboardRoute: privateadminAdminDashboardRoute,
+  privateadminAdminDesafiosRoute: privateadminAdminDesafiosRoute,
   privateadminAdminFinancialRoute: privateadminAdminFinancialRoute,
   privateadminAdminGroupsRoute: privateadminAdminGroupsRouteWithChildren,
   privateadminAdminHealthRoute: privateadminAdminHealthRoute,
+  privateadminAdminMarketplaceRoute: privateadminAdminMarketplaceRoute,
   privateadminAdminNotificationsRoute: privateadminAdminNotificationsRoute,
+  privateadminAdminPedidosRoute: privateadminAdminPedidosRoute,
   privateadminAdminPlansRoute: privateadminAdminPlansRoute,
   privateadminAdminPopupsRoute: privateadminAdminPopupsRoute,
   privateadminAdminSecurityRoute: privateadminAdminSecurityRoute,

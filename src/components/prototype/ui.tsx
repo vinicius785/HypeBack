@@ -89,6 +89,10 @@ const MAP: Record<string, keyof typeof icons> = {
   navmonitor: "Activity",
   navsec: "ShieldCheck",
   navplan: "Layers",
+  navtrophy: "Trophy",
+  trophy: "Trophy",
+  navstore: "Store",
+  navorders: "Truck",
 };
 
 /** Ícone no padrão do protótipo (`<svg class="ico sm rot">`). */

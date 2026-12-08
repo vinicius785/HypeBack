@@ -237,7 +237,7 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
       return (
         <>
           <Section title="Botão" hint="Opcional. Texto e página andam juntos; sem botão, o pop-up só informa e fecha.">
-            <div className="adm-pop-2">
+            <div className="adm-2col">
               <div className={`n4c ${shown("buttonLabel") ? "bad" : ""}`}>
                 <FieldLabel htmlFor={ids.button} count={{ value: draft.buttonLabel.length, max: POPUP_BUTTON_MAX }}>
                   Texto do botão
@@ -250,7 +250,7 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
           </Section>
 
           <Section title="Prêmio em Hype Points" hint="Opcional. Dá pontos a quem tocar no botão.">
-            <div className="adm-pop-2">
+            <div className="adm-2col">
               <div className={`n4c ${shown("rewardPoints") ? "bad" : ""}`}>
                 <label className="n4l adm-pop-l" htmlFor={ids.reward}>
                   <span>Hype Points ao tocar no botão</span>
