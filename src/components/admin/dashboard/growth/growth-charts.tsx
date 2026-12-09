@@ -314,7 +314,17 @@ export function LineChart({
         ))}
         {xLabels.map((text, i) =>
           i % step === 0 ? (
-            <text key={i} x={x(i)} y={LINE_H - 8} textAnchor="middle" className="adm-gr-tick">
+            /* A primeira data ancora pelo começo e a última pelo fim, em vez de centradas no
+               ponto. Centrada, a primeira se espalhava para a esquerda e batia no "0" do eixo Y —
+               na tela estreita os dois viravam um borrão no canto. A última, pelo mesmo motivo,
+               passava da borda direita. */
+            <text
+              key={i}
+              x={x(i)}
+              y={LINE_H - 8}
+              textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}
+              className="adm-gr-tick"
+            >
               {text}
             </text>
           ) : null,

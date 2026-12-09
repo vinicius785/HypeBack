@@ -248,10 +248,10 @@ describe("Base ativa", () => {
     // propósito: ela já está no "i" de cada número desta seção, e na nota era a terceira vez que a
     // mesma frase aparecia na tela. Se alguém a trouxer de volta para cá, esta linha cai.
     expect(section.querySelector(".adm-gr-note")).not.toHaveTextContent("acesso ao Backoffice");
-    // nenhum cartão mostra o selo "Posição atual": aqui quem o desliga é o `showKind={false}` de
-    // cada cartão (antes era o `quiet` da grade, que deixou de existir com os cartões).
+    // Nenhum selo "Posição atual" na seção. Ele vinha do AdminFigureCard, que saiu daqui junto com
+    // os cartões; a faixa de KPI não tem selo nenhum. Se alguém devolver um cartão, isto cai.
     expect(section.querySelector(".adm-kind")).toBeNull();
-    // "Deixaram de usar" NÃO é uma janela: fica em cartão próprio. Já foi o sexto número da mesma
+    // "Deixaram de usar" NÃO é uma janela: fica em faixa própria. Já foi o sexto número da mesma
     // fila, lido como mais uma janela. Sem esta linha, devolvê-lo para lá passaria despercebido.
     const faixaDasJanelas = within(section).getByText("24 horas").closest(".adm-gr-kpi");
     const faixaDoAbandono = within(section).getByText("Deixaram de usar").closest(".adm-gr-kpi");

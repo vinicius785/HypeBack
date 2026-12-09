@@ -20,11 +20,10 @@ export function ActiveSection() {
 
   return (
     <AdminSection
-      className="adm-gr-active"
       title="Base ativa"
       description="Quantos criadores usaram o app em cada janela de tempo."
     >
-      <GrowthBlock query={query} skeletonHeight={260}>
+      <GrowthBlock query={query} skeletonHeight={360}>
         {(active) => {
           return (
           <>
