@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { CommunityLabelChip } from "./community-label-chip";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -156,7 +157,7 @@ function FeedItem({ post, onRemove }: { post: CommunityPostModeration; onRemove:
           {author.is_persona ? <span className="adm-com-chip">Personagem</span> : null}
           {/* A etiqueta vem depois de "Personagem": aquela diz o que a conta é, esta diz qual
               delas. Mesmo chip do "Moderador", que foi o que o Vinicius pediu. */}
-          {author.label ? <span className="adm-com-chip">{author.label.name}</span> : null}
+          {author.label ? <CommunityLabelChip label={author.label} /> : null}
           <time dateTime={post.created_at} title={formatDateTime(post.created_at)}>
             {formatRelativeTime(post.created_at)}
           </time>

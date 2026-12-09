@@ -1252,7 +1252,7 @@ export interface GroupPostAuthor {
    * `is_persona`: o que o app mostra ao usuário comum é decisão de produto, não consequência de
    * um campo de moderação.
    */
-  label?: { id: string; name: string } | null;
+  label?: { id: string; name: string; color?: string | null } | null;
   community_role?: "moderator" | null;
 }
 

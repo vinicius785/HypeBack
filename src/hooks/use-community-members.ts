@@ -6,7 +6,7 @@ import {
   createCommunityLabel,
   createPersona,
   deleteCommunityLabel,
-  renameCommunityLabel,
+  updateCommunityLabel,
   listCommunityLabels,
   listCommunityMembers,
   updateCommunityMember,
@@ -91,7 +91,7 @@ export function useCommunityLabels(options: { enabled?: boolean } = {}) {
 export function useCreateCommunityLabel() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => createCommunityLabel(name),
+    mutationFn: ({ name, color }: { name: string; color?: string | null }) => createCommunityLabel(name, color),
     onSuccess: (created) => {
       queryClient.setQueryData<CommunityLabel[]>(communityLabelKeys.all, (old) =>
         old?.some((l) => l.id === created.id) ? old : byName([...(old ?? []), created]),
@@ -104,10 +104,10 @@ export function useCreateCommunityLabel() {
 }
 
 /** Renomear: troca a etiqueta no lugar, pela mesma razão da criação — a resposta já é a nova. */
-export function useRenameCommunityLabel() {
+export function useUpdateCommunityLabel() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) => renameCommunityLabel(id, name),
+    mutationFn: ({ id, ...patch }: { id: string; name: string; color?: string | null }) => updateCommunityLabel(id, patch),
     onSuccess: (saved) => {
       queryClient.setQueryData<CommunityLabel[]>(communityLabelKeys.all, (old) =>
         old && byName(old.map((l) => (l.id === saved.id ? saved : l))),

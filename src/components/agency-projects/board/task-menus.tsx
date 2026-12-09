@@ -329,7 +329,9 @@ export function DueDateMenu({ value, late, readOnly, onChange }: { value: string
 // Etiquetas coloridas
 // ---------------------------------------------------------------------------
 
-const TAG_COLORS = [
+/** Exportada só para o teste que prende esta paleta à de `lib/admin/label-colors.ts`: as duas
+ *  listas são iguais de propósito, e sem isso elas poderiam divergir em silêncio. */
+export const TAG_COLORS = [
   ["#e0f2fe", "#075985"],
   ["#fde2e8", "#9f1239"],
   ["#d1fae5", "#065f46"],

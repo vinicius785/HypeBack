@@ -1,8 +1,11 @@
 import { ROUTE_MISSING } from "@/lib/admin/labels";
+import { CommunityLabelChip } from "./community-label-chip";
 import { CommunityLabelField } from "./community-label-field";
 import { useId, useState } from "react";
 
-import { AdminDialog, adminErrorMessage, adminToast } from "@/components/admin/platform";
+import { AdminAvatar, adminErrorMessage, adminToast } from "@/components/admin/platform";
+import { PvOverlay } from "@/components/groups/pv-group";
+import { I } from "@/components/prototype/ui";
 import { useCreatePersona } from "@/hooks/use-community-members";
 import {
   PERSONA_NAME_MAX,
@@ -61,6 +64,7 @@ export function PersonaDialog({
   const nameId = `${ids}-name`;
   const userId = `${ids}-user`;
   const descId = `${ids}-desc`;
+  const titleId = `${ids}-title`;
 
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
@@ -99,107 +103,141 @@ export function PersonaDialog({
   const busy = create.isPending;
 
   return (
-    <AdminDialog
-      open
-      size="md"
-      title="Novo personagem"
-      description="Uma conta da plataforma para publicar na comunidade. Nasce com selo de conta oficial."
-      busy={busy}
-      dirty={dirty}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn out" disabled={busy} onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="button" className="btn" disabled={busy || uploading} onClick={() => void submit()}>
-            {busy ? "Criando…" : "Criar personagem"}
-          </button>
-        </>
-      }
-    >
-      <div className="adm-persona">
-        {/* Foto à esquerda, nome e @ à direita: é a forma do "Criar grupo" e da "Nova inspiração"
-            (`.adm-insp`), onde a imagem fica ao lado do que ela identifica, não espremida entre
-            campos de texto. O rosto e o nome são a mesma informação, então ficam juntos. */}
-        <div className="adm-persona-top">
-          <MediaUploadField
-            label="Foto"
-            kind="image"
-            ratio="1 / 1"
-            value={photoUrl}
-            onChange={setPhotoUrl}
-            hint="Sem foto, aparece a inicial do nome."
-            disabled={busy}
-            onBusyChange={setUploading}
-          />
+    /* Mesma casca dos outros diálogos de criação que mostram prévia (grupo, pop-up, notificação,
+       item, desafio): `ntw` dá o corpo em duas colunas, formulário e painel de 320px. Usa o mesmo
+       `useModalBehavior` da AdminDialog, então o `[data-adm-layer]` que protege o Esc do popover
+       de etiqueta continua valendo. */
+    <PvOverlay onClose={onClose} busy={busy} dirty={dirty} className="wide lvfm ntw adm-persona-dlg" labelledBy={titleId}>
+      <div className="sh-h cm-h">
+        <div>
+          <small>Comunidade</small>
+          <h2 id={titleId}>Novo personagem</h2>
+        </div>
+        <button type="button" className="round" onClick={onClose} disabled={busy} aria-label="Fechar">
+          <I n="x" cls="sm" />
+        </button>
+      </div>
 
-          <div className="adm-persona-id">
-            {/* Nome e etiqueta lado a lado: a etiqueta é parte de quem a conta é, e o Vinicius
-                pediu ela exatamente aqui. O nome fica com o espaço que sobra porque é o que
-                cresce; a etiqueta é sempre uma palavra curta. */}
-            <div className="adm-persona-nm">
-              <div className="adm-field">
-                <label htmlFor={nameId}>Nome</label>
-                <input
-                  id={nameId}
-                  className="adm-input"
-                  value={name}
-                  maxLength={PERSONA_NAME_MAX}
-                  /* Um exemplo, não uma explicação: o campo divide a linha com a Etiqueta e só cabem
-                     ~13 caracteres — "Como aparece nas publicações" aparecia cortado em "Como aparece na".
-                     Combina com o exemplo do @usuário logo abaixo. */
-                  placeholder="Equipe Hype"
-                  aria-invalid={touched && nameBad ? true : undefined}
-                  data-adm-autofocus
-                  readOnly={busy}
-                  onChange={(event) => setName(event.target.value)}
-                />
-                {touched && nameBad ? <small className="adm-media-err">Informe o nome.</small> : null}
+      <div className="ntw-w">
+        <div className="ntw-m">
+          <div className="lvf-bd">
+            {/* Foto à esquerda; nome, etiqueta e @ ao lado dela. Empilhar tudo deixava o diálogo
+                alto à toa: a foto é quadrada e baixa, e sozinha numa linha desperdiçava a altura
+                que os campos precisavam. */}
+            <div className="adm-persona-top">
+              <MediaUploadField
+                label="Foto"
+                kind="image"
+                ratio="1 / 1"
+                pickOnClick
+                value={photoUrl}
+                onChange={setPhotoUrl}
+                hint={photoUrl ? "Clique para trocar." : "Clique para escolher."}
+                disabled={busy}
+                onBusyChange={setUploading}
+              />
+
+              <div className="adm-persona-id">
+                {/* Nome e etiqueta lado a lado, como ele pediu. */}
+                <div className="adm-persona-nm">
+                  <div className="adm-field">
+                    <label htmlFor={nameId}>Nome</label>
+                    <input
+                      id={nameId}
+                      className="adm-input"
+                      value={name}
+                      maxLength={PERSONA_NAME_MAX}
+                      placeholder="Como aparece nas publicações"
+                      aria-invalid={touched && nameBad ? true : undefined}
+                      data-adm-autofocus
+                      readOnly={busy}
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                    {touched && nameBad ? <small className="adm-media-err">Informe o nome.</small> : null}
+                  </div>
+
+                  <CommunityLabelField value={label} onChange={setLabel} disabled={busy} />
+                </div>
+
+                <div className="adm-field">
+                  <label htmlFor={userId}>@usuário</label>
+                  <input
+                    id={userId}
+                    className="adm-input"
+                    value={username}
+                    inputMode="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="equipe.hype"
+                    aria-invalid={touched && userBad ? true : undefined}
+                    aria-describedby={`${userId}-hint`}
+                    readOnly={busy}
+                    onChange={(event) => setUsername(cleanUsername(event.target.value))}
+                  />
+                  {touched && userBad ? (
+                    <small className="adm-media-err">Informe o @usuário.</small>
+                  ) : (
+                    <small id={`${userId}-hint`}>Minúsculas, números, ponto, traço e sublinhado. Precisa ser único.</small>
+                  )}
+                </div>
               </div>
-
-              <CommunityLabelField value={label} onChange={setLabel} disabled={busy} />
             </div>
 
             <div className="adm-field">
-              <label htmlFor={userId}>@usuário</label>
-              <input
-                id={userId}
+              <label htmlFor={descId}>
+                Descrição <span>opcional</span>
+              </label>
+              <textarea
+                id={descId}
                 className="adm-input"
-                value={username}
-                inputMode="text"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="equipe.hype"
-                aria-invalid={touched && userBad ? true : undefined}
-                aria-describedby={`${userId}-hint`}
+                value={description}
+                rows={3}
+                placeholder="Uma linha sobre quem é este personagem."
                 readOnly={busy}
-                onChange={(event) => setUsername(cleanUsername(event.target.value))}
+                onChange={(event) => setDescription(event.target.value)}
               />
-              {touched && userBad ? (
-                <small className="adm-media-err">Informe o @usuário.</small>
-              ) : (
-                <small id={`${userId}-hint`}>Minúsculas, números, ponto, traço e sublinhado. Precisa ser único.</small>
-              )}
             </div>
           </div>
-        </div>
 
-        <div className="adm-field">
-          <label htmlFor={descId}>
-            Descrição <span>opcional</span>
-          </label>
-          <textarea
-            id={descId}
-            className="adm-input"
-            value={description}
-            rows={3}
-            placeholder="Uma linha sobre quem é este personagem."
-            readOnly={busy}
-            onChange={(event) => setDescription(event.target.value)}
-          />
+          {/* A prévia desenha o autor com as MESMAS classes do feed (`adm-com-meta`, `adm-com-chip`),
+              não uma maquete parecida: se o chip mudar lá, muda aqui. É o que o "Criar grupo" faz ao
+              passar o próprio cartão do app.
+              Nada é inventado: sem nome, mostra o mesmo que a tela mostraria; a inicial da foto é a
+              que o AdminAvatar já desenha; e não há publicação de mentira embaixo, porque o
+              personagem ainda não publicou nada. */}
+          <aside className="ntw-pv" aria-label="Prévia do personagem">
+            <small className="ntw-pl">Como aparece no app</small>
+            <div className="adm-persona-pv">
+              <AdminAvatar name={name.trim() || "?"} photo={photoUrl} size={44} />
+              <div className="adm-com-body">
+                <p className="adm-com-meta">
+                  <b>{name.trim() || <span className="adm-persona-pv-wait">Nome do personagem</span>}</b>
+                  <span className="adm-com-chip">Personagem</span>
+                  {label ? <CommunityLabelChip label={label} /> : null}
+                </p>
+                <p className="adm-persona-pv-at">
+                  {username ? `@${username}` : <span className="adm-persona-pv-wait">@usuário</span>}
+                </p>
+                {description.trim() ? <p className="adm-persona-pv-d">{description.trim()}</p> : null}
+              </div>
+            </div>
+            <small className="adm-persona-pv-note">
+              Conta da plataforma: nasce com selo de conta oficial, que aparece depois de criada.
+            </small>
+          </aside>
         </div>
       </div>
-    </AdminDialog>
+
+      <div className="cm-f">
+        <button type="button" className="btn out" disabled={busy} onClick={onClose}>
+          Cancelar
+        </button>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="btn" disabled={busy || uploading} onClick={() => void submit()}>
+          <I n="check" cls="sm" />
+          {busy ? "Criando…" : "Criar personagem"}
+        </button>
+      </div>
+    </PvOverlay>
   );
 }

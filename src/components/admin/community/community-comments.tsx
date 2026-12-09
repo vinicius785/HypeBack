@@ -8,6 +8,7 @@
  * fio pelo mesmo motivo.
  */
 import { useState } from "react";
+import { CommunityLabelChip } from "./community-label-chip";
 
 import {
   AdminAvatar,
@@ -84,7 +85,7 @@ function CommentRow({
           {comment.author.is_verified ? <VerifiedBadge /> : null}
           {/* O personagem também comenta: a mesma etiqueta da publicação, pelo mesmo motivo. */}
           {comment.author.is_persona ? <span className="adm-com-chip">Personagem</span> : null}
-          {comment.author.label ? <span className="adm-com-chip">{comment.author.label.name}</span> : null}
+          {comment.author.label ? <CommunityLabelChip label={comment.author.label} /> : null}
           <time dateTime={comment.created_at} title={formatDateTime(comment.created_at)}>
             {formatRelativeTime(comment.created_at)}
           </time>

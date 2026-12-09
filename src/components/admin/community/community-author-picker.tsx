@@ -69,6 +69,23 @@ export function CommunityAuthorPicker({
     [members.data, limit],
   );
 
+  /**
+   * Duas seções, a pedido do Vinicius: quem é gente de verdade e quem é personagem. A lista é
+   * curta, mas são duas decisões diferentes — falar como a plataforma ou falar como um papel que a
+   * plataforma criou — e misturadas elas só se distinguiam por um "· Personagem" no fim da linha.
+   *
+   * Uma seção vazia não aparece: título sem nada embaixo é pior que título nenhum. Com só uma
+   * delas preenchida, o título dela ainda aparece, porque é ele que diz o que aquilo é.
+   */
+  const secoes = useMemo(
+    () =>
+      [
+        { chave: "oficiais", titulo: "Contas oficiais", itens: options.filter((o) => !o.isPersona) },
+        { chave: "personagens", titulo: "Personagens", itens: options.filter((o) => o.isPersona) },
+      ].filter((s) => s.itens.length > 0),
+    [options],
+  );
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -130,29 +147,35 @@ export function CommunityAuthorPicker({
               Nenhuma conta oficial ainda. Crie um personagem, ou dê o selo a alguém na aba Equipe.
             </p>
           ) : (
-            <ul className="adm-com-who-list" role="listbox" aria-label="Contas oficiais">
-              {options.map((option) => (
-                <li key={option.id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={value?.id === option.id}
-                    className="adm-com-who-opt"
-                    onClick={() => choose(option)}
-                  >
-                    <AdminAvatar name={option.name} photo={option.avatarUrl} size={36} />
-                    <span className="adm-com-who-txt">
-                      <b>{option.name}</b>
-                      <small>
-                        {option.username ? `@${option.username}` : "sem @"}
-                        {option.isPersona ? " · Personagem" : ""}
-                      </small>
-                    </span>
-                    {value?.id === option.id ? <I n="check" cls="sm" /> : null}
-                  </button>
-                </li>
+            /* `listbox` → `group` → `option` é o encadeamento que o ARIA pede para lista com
+             * seções: o leitor de tela anuncia "Personagens, 2 itens" ao entrar em cada uma.
+             * Um `<ul>` aninhado dentro de outro brigaria com a semântica de lista. */
+            <div className="adm-com-who-list" role="listbox" aria-label="Enviando como">
+              {secoes.map((secao) => (
+                <div key={secao.chave} className="adm-com-who-sec" role="group" aria-label={secao.titulo}>
+                  <p className="adm-com-who-sh">{secao.titulo}</p>
+                  {secao.itens.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="option"
+                      aria-selected={value?.id === option.id}
+                      className="adm-com-who-opt"
+                      onClick={() => choose(option)}
+                    >
+                      <AdminAvatar name={option.name} photo={option.avatarUrl} size={36} />
+                      <span className="adm-com-who-txt">
+                        <b>{option.name}</b>
+                        {/* Sem "· Personagem" no fim: a seção acima já diz isso, e repetir em cada
+                            linha era o que fazia a lista parecer um amontoado. */}
+                        <small>{option.username ? `@${option.username}` : "sem @"}</small>
+                      </span>
+                      {value?.id === option.id ? <I n="check" cls="sm" /> : null}
+                    </button>
+                  ))}
+                </div>
               ))}
-            </ul>
+            </div>
           )}
 
           {onCreate ? (

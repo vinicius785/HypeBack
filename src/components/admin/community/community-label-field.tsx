@@ -1,39 +1,47 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-import { adminErrorMessage } from "@/components/admin/platform";
+import {
+  AdminEmptyState,
+  AdminErrorState,
+  AdminSkeleton,
+  adminErrorMessage,
+  computeEntityPickerPosition,
+  type EntityPickerPosition,
+} from "@/components/admin/platform";
 import { I } from "@/components/prototype/ui";
-import { ROUTE_MISSING } from "@/lib/admin/labels";
 import {
   useCommunityLabels,
   useCreateCommunityLabel,
   useDeleteCommunityLabel,
-  useRenameCommunityLabel,
+  useUpdateCommunityLabel,
 } from "@/hooks/use-community-members";
+import { COLOR_MISSING, ROUTE_MISSING } from "@/lib/admin/labels";
+import { LABEL_COLORS, LABEL_COLOR_NAMES, labelColorStyle, type LabelColor } from "@/lib/admin/label-colors";
 import { LABEL_NAME_MAX, type CommunityLabel } from "@/shared/services/community-members";
-
-function labelError(err: unknown, fallback: string): string {
-  const e = err as { code?: string; status?: number } | null;
-  // O código vem ANTES do 404 de propósito: 404 sem código é "o servidor não tem a rota", mas a
-  // API também responde 404 com `label_not_found` quando a etiqueta sumiu — e mandar esperar um
-  // deploy por causa de uma etiqueta que outra pessoa excluiu seria mentir.
-  if (e?.code === "label_name_taken") return "Já existe uma etiqueta com esse nome.";
-  if (e?.code === "label_not_found") return "Esta etiqueta não existe mais. Alguém pode tê-la excluído.";
-  if (e?.code === "label_only_persona") return "Só personagem pode ter etiqueta.";
-  if (e?.status === 404) return ROUTE_MISSING;
-  return adminErrorMessage(err, fallback);
-}
+import { CommunityLabelChip } from "./community-label-chip";
 
 /**
- * Quantos personagens perdem o chip ao excluir. Sem o número (API antiga), diz a consequência sem
- * inventar quantidade — e nunca promete exatidão, porque alguém pode usar a etiqueta entre a lista
- * chegar e o clique.
+ * O campo de etiqueta do personagem: escolher, criar, renomear, recolorir e excluir — tudo dentro
+ * do próprio seletor, por decisão do Vinicius.
+ *
+ * A versão anterior fazia o mesmo e ficou feia por um motivo que vale escrito: ela tinha SEIS
+ * modos na mesma caixa de 300px (lista, criar, renomear, confirmar exclusão, cor, erro) e cada
+ * linha carregava dois links de texto, "Renomear" e "Excluir". Escolher uma etiqueta é tarefa de
+ * todo dia; administrar a lista é tarefa rara. A rara estava poluindo a comum.
+ *
+ * Esta versão tem DOIS modos, e só um deles é o normal:
+ *
+ * - **Escolher** (o que se abre): as etiquetas aparecem como os chips de verdade, coloridos, do
+ *   jeito que vão sair no feed. Clicou, escolheu. Nenhum botão de texto à vista.
+ * - **Editar** (um botão, no canto): os chips ganham um lápis; clicar num abre o editor dele ali
+ *   embaixo — nome, cor e excluir, um de cada vez.
+ *
+ * Chip em vez de linha porque uma etiqueta É um chip: escolher deve mostrar o que se vai ter, não
+ * o nome dela numa lista.
  */
-function deleteWarning(count: number | undefined): string {
-  if (count === undefined) return "Os personagens que usam esta etiqueta deixam de mostrar o chip.";
-  if (count === 0) return "Nenhum personagem usa esta etiqueta.";
-  if (count === 1) return "1 personagem usa esta etiqueta. O chip dele some.";
-  return `${count} personagens usam esta etiqueta. O chip deles some.`;
-}
+
+type Edit = { kind: "none" } | { kind: "new" } | { kind: "one"; id: string };
 
 interface Props {
   value: CommunityLabel | null;
@@ -41,39 +49,139 @@ interface Props {
   disabled?: boolean;
 }
 
-type Mode = { kind: "idle" } | { kind: "new" } | { kind: "rename"; id: string } | { kind: "delete"; id: string };
+/**
+ * Quantos personagens deixam de exibi-la. O número informa; nunca promete exatidão.
+ *
+ * "Chip" é palavra de quem constrói a tela: quem administra vê uma etiqueta, e é essa a palavra.
+ */
+function deleteWarning(count?: number): string {
+  if (count === undefined) return "Os personagens com esta etiqueta deixam de exibi-la.";
+  if (count === 0) return "Nenhum personagem usa esta etiqueta.";
+  if (count === 1) return "1 personagem usa esta etiqueta e deixa de exibi-la.";
+  return `${count} personagens usam esta etiqueta e deixam de exibi-la.`;
+}
+
+function labelError(err: unknown, fallback: string): string {
+  const e = err as { code?: string; status?: number; message?: unknown } | null;
+  const texto = typeof e?.message === "string" ? e.message : "";
+  // O 400 de campo recusado vem primeiro: diz exatamente o que não funciona, e o administrador
+  // precisa saber que a etiqueta em si funciona — só a cor é que ainda não.
+  //
+  // A frase do `forbidNonWhitelisted` ("property color should not exist"), não a palavra `color`
+  // solta: a API também devolve 400 com "Cor inválida." NOMEANDO o campo, e aquele é outro caso —
+  // ali a rota existe e só o valor é que não serve. Procurar `color` pegaria os dois e mandaria o
+  // administrador esperar um deploy que já aconteceu.
+  if (e?.status === 400 && /\bcolor\b/.test(texto) && /should not exist/i.test(texto)) return COLOR_MISSING;
+  if (e?.code === "label_name_taken") return "Já existe uma etiqueta com esse nome.";
+  // 404 com código é etiqueta que sumiu; 404 sem código é a rota que ainda não existe. Mandar
+  // esperar um deploy por causa de uma etiqueta que um colega excluiu seria mentir.
+  if (e?.code === "label_not_found") return "Esta etiqueta não existe mais. Alguém pode tê-la excluído.";
+  if (e?.code === "label_only_persona") return "Só personagem pode ter etiqueta.";
+  if (e?.status === 404) return ROUTE_MISSING;
+  return adminErrorMessage(err, fallback);
+}
 
 /**
- * A etiqueta do personagem, ao lado do nome: é parte de quem a conta é, não um ajuste de depois.
- *
- * Tudo acontece aqui dentro — escolher, criar, renomear e excluir — porque foi onde o Vinicius
- * quis as etiquetas, e não existe outra tela que as gerencie. Por isso não é um `<select>`: um
- * seletor nativo escolhe um valor e nada mais.
- *
- * Nada abre um segundo diálogo por cima do cadastro: renomear e confirmar a exclusão acontecem na
- * própria linha da etiqueta. Diálogo sobre diálogo esconderia o cadastro que está sendo
- * preenchido e deixaria dois Esc disputando o mesmo teclado.
- *
- * A lista só é buscada com o cadastro aberto.
+ * As seis cores como rádios de verdade: as setas do teclado andam entre elas e o leitor de tela
+ * anuncia "Azul, 2 de 7". Só as amostras, sem o nome escrito ao lado — para escolher cor, a cor é
+ * o rótulo; o nome vai no `aria-label`, para quem ouve a tela.
  */
+function ColorChoice({
+  value,
+  onChange,
+  disabled,
+  name,
+}: {
+  value: LabelColor | null;
+  onChange: (c: LabelColor | null) => void;
+  disabled: boolean;
+  name: string;
+}) {
+  return (
+    <fieldset className="adm-com-lab-cores" disabled={disabled}>
+      <legend>Cor</legend>
+      <label className="adm-com-lab-cor" title="Sem cor">
+        <input type="radio" name={name} checked={value === null} onChange={() => onChange(null)} aria-label="Sem cor" />
+        <span className="adm-com-lab-amostra" data-sem-cor aria-hidden="true" />
+      </label>
+      {LABEL_COLORS.map((cor) => (
+        <label key={cor} className="adm-com-lab-cor" title={LABEL_COLOR_NAMES[cor]}>
+          <input
+            type="radio"
+            name={name}
+            checked={value === cor}
+            onChange={() => onChange(cor)}
+            aria-label={LABEL_COLOR_NAMES[cor]}
+          />
+          <span className="adm-com-lab-amostra" style={labelColorStyle(cor)} aria-hidden="true" />
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function CommunityLabelField({ value, onChange, disabled }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>({ kind: "idle" });
+  const [editing, setEditing] = useState(false);
+  const [edit, setEdit] = useState<Edit>({ kind: "none" });
   const [draft, setDraft] = useState("");
+  const [draftColor, setDraftColor] = useState<LabelColor | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const [pos, setPos] = useState<EntityPickerPosition | null>(null);
+  /* Para ONDE o portal vai: o `.pv` que embrulha o backoffice, nunca o `body`. Todas as regras
+     desta tela são escritas `.pv .adm-com-lab-…`, então um popover pendurado no `body` sai do
+     alcance delas e aparece sem estilo nenhum — foi o que aconteceu na primeira tentativa. */
+  const [casa, setCasa] = useState<HTMLElement | null>(null);
+
+  /* O corpo do diálogo rola, e um popover `absolute` dentro de um container que rola é CORTADO por
+     ele — foi o que apareceu na tela: a lista sumia por baixo do formulário. A saída é a mesma do
+     seletor do kit: sair para um portal e posicionar com `fixed`, usando o cálculo que ele já
+     exporta (alinha pela esquerda do gatilho, segura dentro da janela e vira para cima quando
+     falta espaço embaixo). Escrever esse cálculo de novo aqui seria uma terceira versão do mesmo. */
+  const place = useCallback(() => {
+    const r = trigger.current?.getBoundingClientRect();
+    if (!r) return;
+    setPos(
+      computeEntityPickerPosition(
+        { left: r.left, top: r.top, bottom: r.bottom, width: r.width },
+        { width: window.innerWidth, height: window.innerHeight },
+      ),
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    setCasa(trigger.current?.closest<HTMLElement>(".pv") ?? document.body);
+    place();
+    // `true` na captura: o que rola é o corpo do diálogo, não a janela, e sem captura o evento dele
+    // não chega aqui.
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, place]);
 
   const labels = useCommunityLabels({ enabled: open });
   const create = useCreateCommunityLabel();
-  const rename = useRenameCommunityLabel();
+  const update = useUpdateCommunityLabel();
   const remove = useDeleteCommunityLabel();
-  const busy = create.isPending || rename.isPending || remove.isPending;
+  const busy = create.isPending || update.isPending || remove.isPending;
 
   const close = () => {
     setOpen(false);
-    setMode({ kind: "idle" });
+    setEditing(false);
+    setEdit({ kind: "none" });
+    setConfirmDelete(false);
     setError(null);
     trigger.current?.focus();
   };
@@ -82,21 +190,23 @@ export function CommunityLabelField({ value, onChange, disabled }: Props) {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      // Esc fecha o que está aberto por último: primeiro o que se está escrevendo, depois a lista.
+      event.preventDefault();
       event.stopPropagation();
-      if (mode.kind !== "idle") {
-        setMode({ kind: "idle" });
+      // Uma coisa de cada vez: primeiro fecha o editor aberto, depois a lista.
+      if (edit.kind !== "none") {
+        const id = edit.kind === "one" ? edit.id : undefined;
+        setEdit({ kind: "none" });
+        setConfirmDelete(false);
         setError(null);
-      } else {
-        close();
+        voltarFoco(id);
+        return;
       }
+      close();
     };
     const onDown = (event: MouseEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) {
-        setOpen(false);
-        setMode({ kind: "idle" });
-        setError(null);
-      }
+      const alvo = event.target as Node;
+      // O popover já não é filho do campo (está num portal), então os dois contam como "dentro".
+      if (!root.current?.contains(alvo) && !pop.current?.contains(alvo)) close();
     };
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("mousedown", onDown);
@@ -104,20 +214,56 @@ export function CommunityLabelField({ value, onChange, disabled }: Props) {
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("mousedown", onDown);
     };
-  }, [open, mode.kind]);
+  }, [open, edit.kind]);
 
-  const start = (next: Mode, text = "") => {
-    setMode(next);
-    setDraft(text);
+  /* Fechar o editor desmonta o que estava com o foco, e ele cairia no `body`: a partir dali o Tab
+     recomeça do topo da página, fora do diálogo. Devolvo o foco ao chip de onde o editor saiu. */
+  const voltarFoco = (id?: string) => {
+    requestAnimationFrame(() => {
+      const alvo = id
+        ? pop.current?.querySelector<HTMLElement>(`[data-etiqueta="${CSS.escape(id)}"]`)
+        : pop.current?.querySelector<HTMLElement>(".adm-com-lab-nova, .adm-com-lab-escolha");
+      (alvo ?? trigger.current)?.focus();
+    });
+  };
+
+  const startNew = () => {
+    setEdit({ kind: "new" });
+    setDraft("");
+    setDraftColor(null);
+    setConfirmDelete(false);
     setError(null);
   };
+
+  const startOne = (label: CommunityLabel) => {
+    setEdit({ kind: "one", id: label.id });
+    setDraft(label.name);
+    setDraftColor((label.color ?? null) as LabelColor | null);
+    setConfirmDelete(false);
+    setError(null);
+  };
+
+  /**
+   * O nome exato já está na lista que eu tenho em mãos. Não mando a requisição: ela seria recusada,
+   * e hoje é recusada com 500 em vez de 409 — o administrador leria "Tente novamente" e tentaria
+   * para sempre, porque o nome continua repetido.
+   *
+   * Comparação EXATA, só aparando espaço: nada de ignorar maiúscula ou acento. Eu não sei se o
+   * servidor trata "Segurança" e "seguranca" como o mesmo nome, e barrar aqui um nome que ele
+   * aceitaria seria eu inventar uma regra que não é minha. Igual é igual; o resto vai e ele decide.
+   *
+   * Isto não cobre a corrida entre dois administradores — para essa, só o servidor pode responder.
+   */
+  const nomeRepetido = (name: string, exceto?: string) =>
+    (labels.data ?? []).some((l) => l.id !== exceto && l.name.trim() === name);
 
   const submitNew = async () => {
     const name = draft.trim();
     if (!name) return setError("Informe o nome da etiqueta.");
+    if (nomeRepetido(name)) return setError("Já existe uma etiqueta com esse nome.");
     setError(null);
     try {
-      const created = await create.mutateAsync(name);
+      const created = await create.mutateAsync({ name, color: draftColor });
       onChange(created);
       close();
     } catch (failure) {
@@ -125,17 +271,24 @@ export function CommunityLabelField({ value, onChange, disabled }: Props) {
     }
   };
 
-  const submitRename = async (label: CommunityLabel) => {
+  const submitOne = async (label: CommunityLabel) => {
     const name = draft.trim();
     if (!name) return setError("Informe o nome da etiqueta.");
-    if (name === label.name) return setMode({ kind: "idle" });
+    if (nomeRepetido(name, label.id)) return setError("Já existe uma etiqueta com esse nome.");
+    const corAtual = (label.color ?? null) as LabelColor | null;
+    // Nada mudou: não vale uma chamada ao servidor nem um estado de "salvando".
+    if (name === label.name && draftColor === corAtual) {
+      setEdit({ kind: "none" });
+      return voltarFoco(label.id);
+    }
     setError(null);
     try {
-      const saved = await rename.mutateAsync({ id: label.id, name });
+      const saved = await update.mutateAsync({ id: label.id, name, color: draftColor });
       if (value?.id === saved.id) onChange(saved);
-      setMode({ kind: "idle" });
+      setEdit({ kind: "none" });
+      voltarFoco(label.id);
     } catch (failure) {
-      setError(labelError(failure, "Não foi possível renomear a etiqueta. Tente novamente."));
+      setError(labelError(failure, "Não foi possível salvar a etiqueta. Tente novamente."));
     }
   };
 
@@ -144,14 +297,17 @@ export function CommunityLabelField({ value, onChange, disabled }: Props) {
     try {
       await remove.mutateAsync(label.id);
       if (value?.id === label.id) onChange(null);
-      setMode({ kind: "idle" });
+      setEdit({ kind: "none" });
+      setConfirmDelete(false);
+      // A etiqueta que tinha o foco deixou de existir: o foco vai para o primeiro chip que sobrou.
+      voltarFoco();
     } catch (failure) {
-      // Se duas pessoas excluem a mesma etiqueta, a segunda recebe 404: ela já não existe, que
-      // era o que se queria. Some da lista em vez de ficar oferecendo um Excluir que não tem o
-      // que excluir — e, se era a escolhida, o campo volta a "Sem etiqueta".
+      // Se duas pessoas excluem a mesma etiqueta, a segunda recebe 404: ela já não existe, que era
+      // o que se queria. Some da lista em vez de insistir num Excluir sem o que excluir.
       if ((failure as { code?: string } | null)?.code === "label_not_found") {
         if (value?.id === label.id) onChange(null);
-        setMode({ kind: "idle" });
+        setEdit({ kind: "none" });
+        setConfirmDelete(false);
         void labels.refetch();
         return;
       }
@@ -159,133 +315,217 @@ export function CommunityLabelField({ value, onChange, disabled }: Props) {
     }
   };
 
-  const field = (
+  const campo = (
     <input
-      className="adm-input"
+      className="adm-input adm-com-lab-nome"
       value={draft}
       maxLength={LABEL_NAME_MAX}
       placeholder="Equipe"
       autoFocus
       readOnly={busy}
-      aria-invalid={error ? true : undefined}
       onChange={(event) => setDraft(event.target.value)}
+      aria-label="Nome da etiqueta"
     />
   );
+
+  const emEdicao = edit.kind === "one" ? labels.data?.find((l) => l.id === edit.id) : undefined;
 
   return (
     <div className="adm-field adm-com-lab" ref={root}>
       <label htmlFor={id}>
         Etiqueta <span>opcional</span>
       </label>
+
       <button
         id={id}
         ref={trigger}
         type="button"
         className="adm-input adm-com-lab-btn"
         disabled={disabled}
-        aria-expanded={open}
         aria-haspopup="true"
+        aria-expanded={open}
         data-empty={value ? undefined : true}
         onClick={() => (open ? close() : setOpen(true))}
       >
+        {value ? <span className="adm-com-lab-amostra" style={labelColorStyle(value.color)} aria-hidden="true" /> : null}
         <span>{value ? value.name : "Sem etiqueta"}</span>
         <I n="chev" cls="sm" />
       </button>
 
-      {open ? (
-        /* `data-adm-layer` é o que faz o diálogo NÃO tratar o Esc como "fechar tudo": ele escuta
-           na window com captura e `stopImmediatePropagation`, e sai cedo quando existe uma camada
-           aberta (use-modal-behavior.ts). Sem este atributo, Esc aqui dentro fecharia o cadastro
-           inteiro e perderia nome, @, foto e descrição. */
-        <div className="adm-com-lab-pop" data-adm-layer>
-          {labels.isLoading ? (
-            <p className="adm-com-lab-msg">Carregando…</p>
-          ) : labels.error ? (
-            <div className="adm-com-lab-msg" role="alert">
-              <p>{labelError(labels.error, "Não foi possível carregar as etiquetas.")}</p>
-              <button type="button" className="btn out adm-btn-sm" disabled={labels.isFetching} onClick={() => void labels.refetch()}>
-                {labels.isFetching ? "Tentando…" : "Tentar de novo"}
+      {open && pos && casa
+        ? createPortal(
+        /* `data-adm-layer` é o que faz o diálogo NÃO tratar o Esc como "fechar tudo": ele escuta na
+           window com captura e `stopImmediatePropagation`, e sai cedo quando existe uma camada
+           aberta (use-modal-behavior.ts). Sem isto, Esc aqui dentro fecharia o cadastro inteiro e
+           levaria junto nome, @, foto e descrição. */
+        <div
+          ref={pop}
+          className="adm-com-lab-pop"
+          data-adm-layer
+          style={{
+            left: pos.left,
+            width: pos.width,
+            maxHeight: pos.maxHeight,
+            ...(pos.placement === "top" ? { bottom: pos.bottom } : { top: pos.top }),
+          }}
+        >
+          {/* Sem repetir "Etiqueta": o rótulo do campo está logo acima, a um centímetro daqui.
+              A linha existe pelo interruptor de modo, que precisa de um canto só dele. */}
+          <div className="adm-com-lab-topo">
+            {labels.data?.length ? (
+              <button
+                type="button"
+                className="adm-com-lab-modo"
+                aria-pressed={editing}
+                onClick={() => {
+                  setEditing((v) => !v);
+                  setEdit({ kind: "none" });
+                  setError(null);
+                }}
+              >
+                {editing ? "Concluir" : "Editar"}
               </button>
+            ) : null}
+          </div>
+
+          {/* As três peças do kit, não versões minhas: o seletor do kit (`admin-entity-picker`) usa
+              exatamente estas no mesmo lugar. A do erro ainda esconde o "tentar de novo" em 403 e
+              404, onde repetir não resolve — é a rota que não existe ou o acesso que falta. */}
+          {labels.isLoading ? (
+            <div className="adm-com-lab-load" aria-hidden="true">
+              <AdminSkeleton height={28} width="42%" />
+              <AdminSkeleton height={28} width="30%" />
             </div>
+          ) : labels.error ? (
+            <AdminErrorState
+              compact
+              error={labels.error}
+              message={labelError(labels.error, "Não foi possível carregar as etiquetas.")}
+              onRetry={() => void labels.refetch()}
+              retrying={labels.isFetching}
+            />
           ) : (
-            <ul className="adm-com-lab-list">
-              <li>
-                <button
-                  type="button"
-                  className="adm-com-lab-pick"
-                  onClick={() => {
-                    onChange(null);
-                    close();
-                  }}
-                >
-                  <span>Sem etiqueta</span>
-                  {value ? null : <I n="check" cls="sm" />}
-                </button>
-              </li>
+            <>
+              <div className="adm-com-lab-chips">
+                {/* "Sem etiqueta" é uma escolha como as outras, então é um chip como os outros. */}
+                {editing ? null : (
+                  <button
+                    type="button"
+                    className="adm-com-lab-escolha"
+                    aria-pressed={!value}
+                    onClick={() => {
+                      onChange(null);
+                      close();
+                    }}
+                  >
+                    <span className="adm-com-chip">Sem etiqueta</span>
+                  </button>
+                )}
 
-              {labels.data?.map((label) => (
-                <li key={label.id}>
-                  {mode.kind === "rename" && mode.id === label.id ? (
-                    <div className="adm-com-lab-edit">
-                      {field}
-                      <button type="button" className="btn out adm-btn-sm" disabled={busy} onClick={() => void submitRename(label)}>
-                        {rename.isPending ? "Salvando…" : "Salvar"}
-                      </button>
-                    </div>
-                  ) : mode.kind === "delete" && mode.id === label.id ? (
-                    <div className="adm-com-lab-del">
-                      <p>{deleteWarning(label.personas_count)}</p>
-                      <div className="adm-com-lab-row">
-                        <button type="button" className="btn adm-btn-sm adm-btn-danger-out" disabled={busy} onClick={() => void submitDelete(label)}>
-                          {remove.isPending ? "Excluindo…" : "Excluir"}
-                        </button>
-                        <button type="button" className="btn out adm-btn-sm" disabled={busy} onClick={() => setMode({ kind: "idle" })}>
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="adm-com-lab-row">
-                      <button
-                        type="button"
-                        className="adm-com-lab-pick"
-                        onClick={() => {
-                          onChange(label);
-                          close();
-                        }}
-                      >
-                        <span>{label.name}</span>
-                        {value?.id === label.id ? <I n="check" cls="sm" /> : null}
-                      </button>
-                      <button type="button" className="adm-com-lab-act" onClick={() => start({ kind: "rename", id: label.id }, label.name)}>
-                        Renomear
-                      </button>
-                      <button type="button" className="adm-com-lab-act" onClick={() => start({ kind: "delete", id: label.id })}>
-                        Excluir
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
+                {labels.data?.map((label) => (
+                  <button
+                    key={label.id}
+                    type="button"
+                    className="adm-com-lab-escolha"
+                    data-etiqueta={label.id}
+                    aria-pressed={editing ? edit.kind === "one" && edit.id === label.id : value?.id === label.id}
+                    aria-label={editing ? `Editar ${label.name}` : undefined}
+                    onClick={() => (editing ? startOne(label) : (onChange(label), close()))}
+                  >
+                    <CommunityLabelChip label={label} />
+                    {editing ? <I n="chev" cls="sm" /> : null}
+                  </button>
+                ))}
 
-              {labels.data?.length === 0 ? <li className="adm-com-lab-msg">Nenhuma etiqueta ainda.</li> : null}
+                {editing || edit.kind === "new" ? null : (
+                  <button type="button" className="adm-com-lab-escolha adm-com-lab-nova" onClick={startNew}>
+                    <span className="adm-com-chip">
+                      <I n="plus" cls="sm" />
+                      Nova
+                    </span>
+                  </button>
+                )}
+              </div>
 
-              <li>
-                {mode.kind === "new" ? (
-                  <div className="adm-com-lab-edit">
-                    {field}
+              {labels.data?.length === 0 && edit.kind !== "new" ? (
+                <AdminEmptyState
+                  compact
+                  title="Nenhuma etiqueta ainda"
+                  description="Crie a primeira em “Nova”."
+                />
+              ) : null}
+
+              {edit.kind === "new" ? (
+                <div className="adm-com-lab-form">
+                  {campo}
+                  <ColorChoice value={draftColor} onChange={setDraftColor} disabled={busy} name={`${id}-cor-nova`} />
+                  <div className="adm-com-lab-acoes">
+                    <button
+                      type="button"
+                      className="btn out adm-btn-sm"
+                      disabled={busy}
+                      onClick={() => {
+                        setEdit({ kind: "none" });
+                        voltarFoco();
+                      }}
+                    >
+                      Cancelar
+                    </button>
                     <button type="button" className="btn out adm-btn-sm" disabled={busy} onClick={() => void submitNew()}>
                       {create.isPending ? "Criando…" : "Criar"}
                     </button>
                   </div>
-                ) : (
-                  <button type="button" className="adm-com-lab-new" onClick={() => start({ kind: "new" })}>
-                    <I n="plus" cls="sm" />
-                    Nova etiqueta
-                  </button>
-                )}
-              </li>
-            </ul>
+                </div>
+              ) : null}
+
+              {emEdicao ? (
+                <div className="adm-com-lab-form">
+                  {campo}
+                  <ColorChoice
+                    value={draftColor}
+                    onChange={setDraftColor}
+                    disabled={busy}
+                    name={`${id}-cor-${emEdicao.id}`}
+                  />
+                  {confirmDelete ? (
+                    <div className="adm-com-lab-del">
+                      <p>{deleteWarning(emEdicao.personas_count)}</p>
+                      <div className="adm-com-lab-acoes">
+                        <button type="button" className="btn out adm-btn-sm" disabled={busy} onClick={() => setConfirmDelete(false)}>
+                          Cancelar
+                        </button>
+                        {/* `dng`, não `out`: é o botão que apaga. Com os dois iguais, o irreversível
+                            ficava com a mesma cara do seguro — o kit usa este tom no `tone="danger"`. */}
+                        <button type="button" className="btn dng adm-btn-sm" disabled={busy} onClick={() => void submitDelete(emEdicao)}>
+                          {remove.isPending ? "Excluindo…" : "Excluir"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="adm-com-lab-acoes">
+                      <button type="button" className="adm-com-lab-excluir" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                        Excluir
+                      </button>
+                      <span style={{ flex: 1 }} />
+                      <button
+                        type="button"
+                        className="btn out adm-btn-sm"
+                        disabled={busy}
+                        onClick={() => {
+                          setEdit({ kind: "none" });
+                          voltarFoco(emEdicao.id);
+                        }}
+                      >
+                        Cancelar
+                      </button>
+                      <button type="button" className="btn out adm-btn-sm" disabled={busy} onClick={() => void submitOne(emEdicao)}>
+                        {update.isPending ? "Salvando…" : "Salvar"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </>
           )}
 
           {error ? (
@@ -293,8 +533,10 @@ export function CommunityLabelField({ value, onChange, disabled }: Props) {
               {error}
             </p>
           ) : null}
-        </div>
-      ) : null}
+        </div>,
+            casa,
+          )
+        : null}
     </div>
   );
 }

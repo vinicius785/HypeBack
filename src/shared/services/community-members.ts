@@ -19,6 +19,8 @@ const BASE = "/admin/community/members";
 export interface CommunityLabel {
   id: string;
   name: string;
+  /** Um dos seis nomes de `label-colors.ts`, ou nulo: nulo é o chip cinza de sempre. */
+  color?: string | null;
   /**
    * Quantos personagens usam esta etiqueta, para avisar antes de excluir. Conta só personagem NÃO
    * excluído — os excluídos não mostram chip em lugar nenhum, então contá-los faria o aviso mentir
@@ -188,11 +190,11 @@ export const LABEL_NAME_MAX = 40;
  * sem diferenciar maiúscula de minúscula), que devolve `label_name_taken` — dois chips com o mesmo
  * texto no feed ninguém distingue olhando.
  */
-export async function createCommunityLabel(name: string): Promise<CommunityLabel> {
+export async function createCommunityLabel(name: string, color?: string | null): Promise<CommunityLabel> {
   const res = await shieldFetch(getApiUrl(LABELS), {
     method: "POST",
     headers: headers(true),
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, ...(color ? { color } : {}) }),
   });
   if (!res.ok) return failWith(res, "Não foi possível criar a etiqueta.");
   const body = await res.json();
@@ -200,13 +202,26 @@ export async function createCommunityLabel(name: string): Promise<CommunityLabel
 }
 
 /** Renomear. Vale a mesma regra de nome repetido da criação. */
-export async function renameCommunityLabel(id: string, name: string): Promise<CommunityLabel> {
+/**
+ * Um PATCH para o que mudou. Nome e cor juntos de propósito: quem renomeia e recolore na mesma
+ * edição não deve gerar duas chamadas, que podem falhar pela metade e deixar a etiqueta com o
+ * nome novo e a cor velha.
+ *
+ * `color: null` tira a cor e volta ao chip cinza — por isso o campo é testado por presença da
+ * chave, não por valor verdadeiro.
+ */
+export async function updateCommunityLabel(
+  id: string,
+  // `name` é obrigatório na API, mesmo quando só a cor muda: mandar só a cor dá 400. Quem chama já
+  // tem o nome carregado na listagem, então o custo é zero — e o tipo evita a descoberta por erro.
+  patch: { name: string; color?: string | null },
+): Promise<CommunityLabel> {
   const res = await shieldFetch(getApiUrl(`${LABELS}/${encodeURIComponent(id)}`), {
     method: "PATCH",
     headers: headers(true),
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(patch),
   });
-  if (!res.ok) return failWith(res, "Não foi possível renomear a etiqueta.");
+  if (!res.ok) return failWith(res, "Não foi possível salvar a etiqueta.");
   const body = await res.json();
   return body.data as CommunityLabel;
 }
