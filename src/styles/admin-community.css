@@ -239,6 +239,21 @@
 @media (max-width: 560px) {
   .pv .adm-com-item { padding: 16px 20px; gap: 6px 12px; }
   .pv .adm-com-c-replies { padding-left: 20px; }
+  /* Numa tela estreita o corpo de um comentário sobrava com 152px: o painel vive na coluna de
+     conteúdo da publicação e recua DUAS vezes, uma pelo avatar do post e outra pelo de cada
+     comentário. Estreito para ler, e inviável para escrever. Aqui o painel larga essa coluna e
+     usa a largura do cartão. Os 56px não são chute: são o avatar da publicação (44px, regra
+     .adm-com-item) mais o vão desta mesma consulta (12px).
+
+     Do outro lado a coluna da lixeira era `auto`, e cravar a largura de um botão quebraria no dia
+     em que ele mudasse. Então ela deixa de ser `auto` e passa a valer --adm-hit, que nesta mesma
+     faixa já é 44px: o alvo de toque que o projeto pede no celular, e que a lixeira da publicação
+     não tinha. Agora os dois lados são conhecidos, e a margem sai do mesmo token em vez de um
+     número medido na tela. */
+  .pv .adm-com-item { grid-template-columns: 44px minmax(0, 1fr) var(--adm-hit); }
+  .pv .adm-com-cs { margin-left: -56px; margin-right: calc((var(--adm-hit) + 12px) * -1); }
+  .pv .adm-com-c { gap: 4px 8px; }
+
   /* Numa tela estreita o corpo do comentário tem ~152px (o grid já reserva avatar e lixeira), e a
      caixa de resposta ainda perdia 32px para a cara de quem assina. Empilhada, ela recupera esses
      32px — é o mesmo que a caixa do feed faz, e pelo mesmo motivo. */
