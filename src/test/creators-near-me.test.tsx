@@ -67,12 +67,16 @@ vi.mock("@/components/creators/near-me-map", async () => {
 vi.mock("@/components/creators/city-picker", async () => {
   const React = await import("react");
   return {
-    CityPicker: ({ onPick }: { onPick: (c: unknown) => void }) =>
-      React.createElement(
-        "button",
-        { type: "button", onClick: () => onPick({ label: "Ribeirão Preto, São Paulo", name: "Ribeirão Preto", state: "São Paulo", lat: -21.17, lng: -47.81, radiusKm: 25 }) },
-        "Escolher Ribeirão Preto",
-      ),
+    // O placeholder é desenhado porque é por ele que a tela diz qual lugar está valendo e com que raio.
+    CityPicker: ({ onPick, placeholder }: { onPick: (c: unknown) => void; placeholder?: string }) =>
+      React.createElement(React.Fragment, null, [
+        React.createElement(
+          "button",
+          { key: "b", type: "button", onClick: () => onPick({ label: "Ribeirão Preto, São Paulo", name: "Ribeirão Preto", state: "São Paulo", lat: -21.17, lng: -47.81, radiusKm: 25 }) },
+          "Escolher Ribeirão Preto",
+        ),
+        placeholder ? React.createElement("span", { key: "p" }, placeholder) : null,
+      ]),
   };
 });
 vi.mock("@/components/influencer-profile/profile-drawer", () => ({ InfluencerProfileDrawer: () => null }));
@@ -135,15 +139,29 @@ function expectBackToCards() {
 }
 
 describe("Criadores · tirar 'Perto de mim' estando no mapa", () => {
-  it("clicar no filtro ativo volta para os cartões, sem pedir a localização de novo", async () => {
+  /**
+   * Dentro do mapa não há chip de "Perto de mim": o commit 80c65a4 (#100) escondeu de propósito
+   * (`nearOn && view !== "map"`), porque o mapa JÁ é a visão desse filtro. Quem está no mapa tira o
+   * lugar pelo × da busca, que limpa e CONTINUA no mapa, mostrando o convite de novo — é o que o
+   * `clearMapPlace` faz. Sair do mapa é outro caminho, e está nos dois testes abaixo.
+   *
+   * Até aqui este teste clicava num chip que a tela não desenha mais, e morria sem checar nada.
+   */
+  it("no mapa não há chip do filtro; o × limpa o lugar sem sair do mapa", async () => {
     await openMapWithLocation();
-    fireEvent.click(nearChip());
-    expectBackToCards();
+    expect(screen.queryByRole("button", { name: "Remover filtro Perto de mim" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remover localização" }));
+    expect(screen.queryByTestId("near-me-map")).toBeNull();
+    expect(screen.getByText("Descubra criadores por região")).toBeInTheDocument();
+    expect(mapButton()).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("'Limpar filtros' também sai do mapa", async () => {
+  /** O "Limpar filtros" vive no painel de filtros — na fileira de chips ele só aparece com chips, e no mapa não há. */
+  it("'Limpar filtros' no painel também sai do mapa", async () => {
     await openMapWithLocation();
-    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Limpar filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     expectBackToCards();
   });
 
@@ -246,12 +264,16 @@ describe("Criadores · elenco da agência", () => {
     expect(screen.queryByRole("button", { name: /para o elenco/ })).toBeNull();
   });
 
+  /**
+   * O commit 14b297c (#99) trocou o botão "Buscar outra cidade ou região" por um campo de busca
+   * sempre presente na barra do mapa, então não há mais um passo antes de escolher o lugar. E o
+   * lugar escolhido aparece no próprio campo, não num chip — que no mapa não existe (ver acima).
+   */
   it("também oferece escolher outra região, sem passar pelo painel de filtros", async () => {
     render(<Page />);
     fireEvent.click(mapButton());
-    fireEvent.click(screen.getByRole("button", { name: /Buscar outra cidade ou região/ }));
     fireEvent.click(screen.getByRole("button", { name: "Escolher Ribeirão Preto" }));
     await screen.findByTestId("near-me-map");
-    expect(screen.getByRole("button", { name: "Remover filtro de cidade" }).closest("[role=listitem]")).toHaveTextContent("Ribeirão Preto · 25 km");
+    expect(screen.getByText("Ribeirão Preto, São Paulo · 25 km")).toBeInTheDocument();
   });
 });
