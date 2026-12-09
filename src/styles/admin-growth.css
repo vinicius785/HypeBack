@@ -11,7 +11,6 @@
    bloco encostaria no que vem antes. 32 é o respiro que o `.adm-prof` dá entre blocos, e é a margem inteira do
    vão — margens de irmãos colapsam pela maior, não somam, e a nota acima tem `margin-bottom: 0`. Por classe, e
    não por parentesco, para que nenhuma seção futura ganhe (ou perca) o respiro sem pedir. */
-.pv .adm-gr-loose { margin-top: 32px; }
 .pv .adm-gr-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .pv .adm-gr-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .pv .adm-gr-sub { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
@@ -47,11 +46,31 @@
 .pv .adm-gr-col { fill: var(--ink); }
 .pv .adm-gr-col-partial { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .pv .adm-gr-val { font-size: 11px; font-weight: 600; fill: var(--ink); }
-.pv .adm-gr-tick { font-size: 11px; fill: var(--adm-text-muted); }
+/* ATENÇÃO ao mexer nestes dois tamanhos: eles NÃO são pixels de tela. O texto do SVG está em
+   unidades do viewBox (640 de largura), então encolhe junto com o desenho. Com o gráfico saindo a
+   686px de largura a escala é 1,07 e o 11 vira 11,8px reais — certo. Mas numa janela de 1105 o
+   gráfico sai a 471 (escala 0,74) e o mesmo 11 vira 8,1px; empilhado a 400px, sai a 314 (escala
+   0,49) e vira 5,4px, que é tamanho proibido pelo §4 do design system e, pior, ilegível.
+   Como os números sobre as curvas saíram e o valor passou a se ler NO EIXO, isso deixou de ser
+   detalhe. Os degraus abaixo compensam a escala: o valor cresce em unidades de viewBox para que o
+   tamanho na tela fique perto de 11px em qualquer largura. */
+.pv .adm-gr-tick, .pv .adm-gr-ytick { font-size: 11px; fill: var(--adm-text-muted); }
+@media (max-width: 1200px) {
+  .pv .adm-gr-tick, .pv .adm-gr-ytick { font-size: 15px; }
+}
+@media (max-width: 640px) {
+  .pv .adm-gr-tick, .pv .adm-gr-ytick { font-size: 22px; }
+}
 .pv .adm-gr-swatch { display: inline-block; width: 16px; height: 10px; border-radius: 3px; }
 .pv .adm-gr-swatch-partial { border: 1.5px dashed var(--ink); }
 .pv .adm-gr-line polyline, .pv .adm-gr-line line { stroke: var(--ink); stroke-width: 2; fill: none; }
-.pv .adm-gr-line circle { fill: var(--adm-surface); stroke: var(--ink); stroke-width: 2; }
+/* O ponto é alvo de mouse, não desenho: transparente e sem traço. É `stroke-width: 0` e não
+   `stroke: none` de propósito — as regras por série abaixo são mais específicas e repintariam a
+   cor do traço, devolvendo o anel. A largura zero elas não tocam. */
+.pv .adm-gr-line circle { fill: transparent; stroke-width: 0; }
+/* Um ou dois pontos: a linha não desenha nada, então o ponto aparece. A cor do traço continua vindo
+   da regra da série. */
+.pv .adm-gr-line circle[data-solo] { fill: var(--adm-surface); stroke: var(--ink); stroke-width: 2; }
 .pv .adm-gr-line[data-series="1"] polyline, .pv .adm-gr-line[data-series="1"] line { stroke: var(--adm-brand-text); stroke-dasharray: 6 4; }
 .pv .adm-gr-line[data-series="1"] circle { stroke: var(--adm-brand-text); }
 .pv .adm-gr-line[data-series="2"] polyline, .pv .adm-gr-line[data-series="2"] line { stroke: var(--adm-text-muted); stroke-dasharray: 2 4; }
@@ -108,7 +127,14 @@
 .pv .adm-gr-pie-legend b { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* gráfico de linha em tela larga: a altura é limitada para o texto não crescer junto com a largura */
-.pv .adm-dash .adm-gr-chart > svg { width: 100%; max-height: 260px; }
+/* 300 e não 260: com três janelas as curvas ficavam espremidas uma sobre a outra, e o que se vê
+   num gráfico de linha é a distância entre elas. */
+/* 360 e não 300: a curva passou a 640×290 (2,2:1), e em dois terços de uma SEÇÃO de 1105px ela sai
+   a 686 de largura por 311 de altura — um teto de 300 a cortaria, e o SVG preserva proporção, então
+   cortar vira tarja vazia dos lados, não gráfico menor. Em janelas menores a seção é mais estreita
+   e o teto nem entra: a 1105px de JANELA o gráfico sai a 471×214. São duas medidas diferentes
+   porque a seção não é a janela. */
+.pv .adm-dash .adm-gr-chart > svg { width: 100%; max-height: 360px; }
 
 /* mapa do Brasil: a cor da marca, mais forte onde há mais criadores */
 .pv .adm-gr-map { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -128,10 +154,6 @@
 @container adm-dash (max-width: 640px) { .pv .adm-dash .adm-prof { grid-template-columns: minmax(0, 1fr); } }
 .pv .adm-dash .adm-gr-legend li { white-space: nowrap; }
 
-/* número de cada ponto das linhas: na cor da própria linha */
-.pv .adm-gr-vtxt { font-size: 11px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--adm-surface); stroke-width: 3px; stroke-linejoin: round; }
-.pv .adm-gr-vtxt[data-tone="good"] { fill: #15803d; }
-.pv .adm-gr-vtxt[data-tone="bad"] { fill: #b91c1c; }
 
 /* pizza: sem trilho (o cinza do "não informado" não pode parecer um pedaço vazio), número no centro e três colunas na legenda */
 .pv .adm-gr-pie-bg { stroke: transparent; }
@@ -139,3 +161,74 @@
 .pv .adm-gr-pie-total { font-size: 15px; font-weight: 700; fill: var(--ink); }
 .pv .adm-gr-pie-sub { font-size: 7px; fill: var(--adm-text-muted); }
 .pv .adm-gr-pie-legend em { color: var(--adm-text-muted); font-style: normal; font-variant-numeric: tabular-nums; }
+
+/* Base ativa: KPI strip do design system (§8.3) — células iguais numa faixa só, separadas por
+   divisor, rótulo em caixa-alta e valor moderado. Medido contra a captura de produção
+   docs/design-system/exemplos/claro/12-time.png, que tem duas faixas assim.
+
+   Raio 16 e não o --adm-radius de 28: o documento (§7) proíbe valor arbitrário e manda `rounded-lg`
+   em tile interno. O 28 do resto da página é conflito do projeto com o próprio documento, grande
+   demais para resolver numa seção — fica registrado, não copiado para dentro da faixa. */
+.pv .adm-gr-kpi-lab { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; color: var(--adm-text-muted); }
+.pv .adm-gr-kpi-sec { margin-top: 24px; }
+/* Faixa de uma célula só: esticada na largura toda vira uma banda com o texto encolhido num canto.
+   320px é largura de ladrilho, no ritmo das células da faixa de cima (210 cada). */
+.pv .adm-gr-kpi-sec .adm-gr-kpi-strip { max-width: 320px; }
+
+/* O divisor é um vão de 1px deixando ver o fundo da faixa, não uma borda por célula. Com borda,
+   a faixa que quebra em duas linhas ficava sem divisor ENTRE as linhas — numa tela de 768px as
+   cinco janelas viravam 4 + 1 e o "90 dias" ficava solto, sem fio nenhum acima dele. O vão não
+   precisa saber onde quebrou: ele separa nos dois sentidos. */
+.pv .adm-gr-kpi-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border: 1px solid var(--adm-rule); border-radius: var(--adm-r-md); background: var(--adm-rule); overflow: hidden; }
+
+/* O divisor é borda da célula, não elemento à parte: assim ele some sozinho na primeira de cada
+   fila quando a faixa quebra em tela estreita, sem fio solto na beirada. */
+.pv .adm-gr-kpi-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 16px 20px; background: var(--adm-surface); }
+
+/* Caixa-alta de 11px com entreletra: é o "label caixa-alta" da tabela de tipografia (§4), o mesmo
+   dos cabeçalhos de coluna. */
+.pv .adm-gr-kpi-k { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .025em; color: var(--adm-text-muted); }
+/* 24px: degrau permitido do §4 para valor de KPI. Nada de 32, que é peso de "lead", e lead é para
+   UM número que responde a página — não é o caso de cinco janelas de mesmo peso. */
+.pv .adm-gr-kpi-cell b { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.pv .adm-gr-kpi-cell small { font-size: 11px; color: var(--adm-text-muted); }
+
+/* A faixa NÃO quebra em linha incompleta: ou as células cabem lado a lado, ou empilham todas.
+   Quebrando, cinco células em quatro colunas deixavam uma sobra sem célula nenhuma — e a sobra
+   mostra o fundo da faixa, que é a cor do divisor: um bloco cinza do tamanho de uma célula. São
+   cinco janelas, número primo: qualquer contagem de colunas entre 1 e 5 deixa sobra. */
+@media (max-width: 900px) {
+  .pv .adm-gr-kpi-cell { padding: 12px 16px; }
+}
+/* §8.3 e §4 mandam o valor de KPI em 20px abaixo de `md` e 24 acima. Era 24 fixo, e a 400px isso
+   deixava "2.706" com folga zero na célula. */
+@media (max-width: 768px) {
+  .pv .adm-gr-kpi-cell b { font-size: 20px; }
+}
+@media (max-width: 640px) {
+  .pv .adm-gr-kpi-strip { grid-auto-flow: row; grid-auto-columns: auto; }
+}
+
+
+/* "Ao longo do tempo": a curva em dois terços e os números no terço da direita — o §6 do design
+   system ("Grid de cards: lg: 2/3 + 1/3"). A curva sozinha na largura inteira ficava 3,5 para 1. */
+.pv .adm-gr-tl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+
+/* As mesmas células da faixa da Base ativa (§1.7: mesma função, mesmo componente), empilhadas: por
+   isso o divisor vira borda de cima, e a borda da esquerda que a faixa usa some. */
+.pv .adm-gr-tl-nums { display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--adm-rule); border-radius: var(--adm-r-md); background: var(--adm-rule); overflow: hidden; }
+
+/* Empilha antes de a curva ficar estreita demais para ter forma. */
+@media (max-width: 900px) {
+  .pv .adm-gr-tl { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  /* Deitados, os três números ficam lado a lado. O divisor é o mesmo vão: não há borda para virar. */
+  .pv .adm-gr-tl-nums { flex-direction: row; }
+  .pv .adm-gr-tl-nums .adm-gr-kpi-cell { flex: 1; }
+}
+/* Mas só até aqui. A 400px os três lado a lado davam 103px por célula, e "CRESCIMENTO LÍQUIDO"
+   mede 85px: a palavra estourava o respiro de 16px e encostava na borda, salva de vazar só pelo
+   `overflow: hidden`. E "2.706" ficava com folga ZERO — um dígito a mais e cortava. Em pé, cada um
+   tem a largura inteira. */
+@media (max-width: 640px) {
+  .pv .adm-gr-tl-nums { flex-direction: column; }
+}

@@ -33,13 +33,6 @@ export const ACTIVE: GrowthActive = {
   history: [],
 };
 
-export const ACTIVE_WITH_HISTORY: GrowthActive = {
-  ...ACTIVE,
-  history: [
-    { date: "2026-11-23", active_1d: 400, active_7d: 1400, active_15d: 2200, active_30d: 3000, active_90d: 4700 },
-    { date: "2026-11-24", active_1d: 410, active_7d: 1500, active_15d: 2300, active_30d: 3100, active_90d: 4800 },
-  ],
-};
 
 export const TIMELINE_MONTH: GrowthTimeline = {
   granularity: "month",

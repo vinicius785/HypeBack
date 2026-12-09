@@ -143,7 +143,7 @@ describe("crescimento sob demanda", () => {
     await waitFor(() => expect(calledNames()).toEqual(expect.arrayContaining([...GROWTH_CALLS, ...CREATORS_CALLS])));
     expect(observers[0].disconnect).toHaveBeenCalled();
     const growth = screen.getByRole("heading", { name: "Ao longo do tempo" }).closest("section")!;
-    await waitFor(() => expect(within(growth).getByRole("table", { name: "Contas novas e excluídas por período" })).toBeInTheDocument());
+    await waitFor(() => expect(within(growth).getByRole("table", { name: "Contas novas por período" })).toBeInTheDocument());
   });
 
   it("um disparo sem cruzar a tela (isIntersecting falso) não monta nada", () => {

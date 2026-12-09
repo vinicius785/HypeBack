@@ -1,20 +1,10 @@
 /**
  * Textos e formatos do dashboard de crescimento: rótulos em português para as chaves da API (uma chave nova aparece como
- * veio), datas de período em dia de São Paulo e a montagem de um `AdminFigure` para o `AdminFigureCard`.
+ * veio) e datas de período em dia de São Paulo.
  */
 import { formatCivilDate, formatInt, formatPercent } from "@/lib/admin/format";
-import type { AdminFigure, AdminFigureKind, AdminFigureUnit } from "@/shared/admin-platform.types";
 import type { GrowthGranularity, GrowthVerdict } from "@/shared/admin-growth.types";
 
-/** Um número do crescimento com a regra que o explica (o "i" do cartão). */
-export function growthFigure(
-  value: number | null | undefined,
-  unit: AdminFigureUnit,
-  definition: string,
-  kind: AdminFigureKind = "stock",
-): AdminFigure {
-  return { value: typeof value === "number" && Number.isFinite(value) ? value : null, unit, kind, definition };
-}
 
 export const ENGAGEMENT_LABEL: Record<string, string> = {
   app_open: "Abriu o app",

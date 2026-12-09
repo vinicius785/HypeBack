@@ -3,6 +3,7 @@ import {
   GROWTH_PERIODS_MAX,
   useGrowthTimeline,
 } from "@/hooks/admin/use-admin-growth";
+import { formatInt } from "@/lib/admin/format";
 import type { AdminDateRange } from "@/shared/admin-platform.types";
 import type { GrowthGranularity } from "@/shared/admin-growth.types";
 
@@ -48,19 +49,53 @@ export function TimelineSection({ period }: { period: AdminDateRange }) {
         {(timeline) => {
           const g = timeline.granularity ?? granularity;
           if (timeline.periods.length === 0) return <AdminEmptyState compact title="Sem períodos para mostrar" />;
+
+          /* Os totais somam TODOS os períodos do gráfico, o que está em andamento inclusive — por
+             isso a observação embaixo. Somar só os fechados daria um número que não corresponde à
+             curva ao lado, que é o defeito pior: dois números diferentes para a mesma coisa na
+             mesma tela. */
+          const novas = timeline.periods.reduce((t, p) => t + p.accounts_new, 0);
+          const temExcluidas = !timeline.periods.every((p) => p.accounts_deleted === undefined);
+          const excluidas = timeline.periods.reduce((t, p) => t + (p.accounts_deleted ?? 0), 0);
+
           return (
-            <LineChart
-              label="Contas novas e excluídas por período"
-              xLabels={timeline.periods.map((p) => periodLabel(p.start, g))}
-              xTitles={timeline.periods.map((p) => periodTitle(p.start, g))}
-              series={[
-                { key: "new", label: "Contas novas", tone: "good", values: timeline.periods.map((p) => p.accounts_new) },
-                // Servidor sem o campo novo: só a linha verde.
-                ...(timeline.periods.every((p) => p.accounts_deleted === undefined)
-                  ? []
-                  : [{ key: "deleted", label: "Contas excluídas", tone: "bad" as const, values: timeline.periods.map((p) => p.accounts_deleted ?? 0) }]),
-              ]}
-            />
+            <div className="adm-gr-tl">
+              {/* Dois terços para a curva, um terço para os números: é o que o design system manda
+                  em tela larga (§6, "lg: 2/3 + 1/3"). A curva ocupando a largura inteira ficava
+                  3,5 para 1 — e levá-la a 2 para 1 em 1105px pediria 500px de altura. */}
+              <LineChart
+                label="Contas novas por período"
+                xLabels={timeline.periods.map((p) => periodLabel(p.start, g))}
+                xTitles={timeline.periods.map((p) => periodTitle(p.start, g))}
+                series={[
+                  /* Uma linha só, na cor do painel. Eram duas: a vermelha das excluídas ia no
+                     máximo a 54 contra 417 da outra, então vivia colada no eixo, onde não se lê.
+                     Ela não sumiu — virou número aqui do lado, que é onde 54 se lê. */
+                  { key: "new", label: "Contas novas", values: timeline.periods.map((p) => p.accounts_new) },
+                ]}
+              />
+
+              <div className="adm-gr-tl-nums">
+                <div className="adm-gr-kpi-cell">
+                  <span className="adm-gr-kpi-k">Contas novas</span>
+                  <b>{formatInt(novas)}</b>
+                  <small>No período inteiro do gráfico</small>
+                </div>
+                {temExcluidas ? (
+                  <>
+                    <div className="adm-gr-kpi-cell">
+                      <span className="adm-gr-kpi-k">Contas excluídas</span>
+                      <b>{formatInt(excluidas)}</b>
+                    </div>
+                    <div className="adm-gr-kpi-cell">
+                      <span className="adm-gr-kpi-k">Crescimento líquido</span>
+                      <b>{formatInt(novas - excluidas)}</b>
+                      <small>Novas menos excluídas</small>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            </div>
           );
         }}
       </GrowthBlock>
