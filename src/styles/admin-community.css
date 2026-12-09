@@ -196,6 +196,16 @@
 .pv .adm-com-c-more { padding: 4px 0; font-size: 12.5px; }
 .pv .adm-com-c-load { margin: 0; padding: 4px 0; color: var(--adm-text-muted); font-size: 13px; }
 
+/* Comentar e responder. A caixa de cima reusa o cartão do feed (`.adm-com-send`): é a mesma
+   coisa — escrever como alguém —, então não ganha um segundo desenho. */
+.pv .adm-com-cs-send { margin: 0 0 12px; }
+.pv .adm-com-c-acoes { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pv .adm-com-c-caixa { margin: 8px 0 0; display: flex; align-items: flex-start; gap: 8px; }
+.pv .adm-com-c-caixa > .tc-f { flex: 1 1 auto; min-width: 0; }
+/* `.tc-f` traz 18px + área segura, pensado para o composer colado no pé de uma conversa; embutido
+   numa linha isso vira um buraco. O `.adm-com-send` zera pelo mesmo motivo. */
+.pv .adm-com-c-caixa .tc-f { padding: 0; border-top: none; background: transparent; }
+
 .pv .adm-com-media { display: block; margin-top: 10px; max-width: min(100%, 420px); max-height: 320px; border-radius: var(--adm-r-md); background: #000; }
 .pv .adm-com-stats { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--adm-text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pv .adm-com-stats > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -229,6 +239,10 @@
 @media (max-width: 560px) {
   .pv .adm-com-item { padding: 16px 20px; gap: 6px 12px; }
   .pv .adm-com-c-replies { padding-left: 20px; }
+  /* Numa tela estreita o corpo do comentário tem ~152px (o grid já reserva avatar e lixeira), e a
+     caixa de resposta ainda perdia 32px para a cara de quem assina. Empilhada, ela recupera esses
+     32px — é o mesmo que a caixa do feed faz, e pelo mesmo motivo. */
+  .pv .adm-com-c-caixa { flex-direction: column; align-items: stretch; gap: 6px; }
   .pv .adm-com-skel { padding: 8px 20px 12px; }
   .pv .adm-com-more { padding: 0 20px 18px; }
 }

@@ -208,6 +208,51 @@ export async function listPostCommentReplies(
 }
 
 /**
+ * Limite do texto de um comentário no servidor: `@Length(1, 500)`.
+ *
+ * A rota do admin APARA antes de validar, então os 500 valem sobre o texto já sem as pontas. O
+ * composer conta `text.length`, o cru, e corta no `maxLength`: aparado nunca é maior que o cru,
+ * então cortar em 500 aqui nunca deixa passar o que o servidor recusaria.
+ */
+export const COMMENT_CONTENT_MAX = 500;
+
+export interface CreatePostCommentInput {
+  postId: string;
+  content: string;
+  /** Conta oficial ou personagem de quem o comentário sai, como no `createCommunityPost`. */
+  authorId: number;
+  /**
+   * O comentário respondido, quando é resposta.
+   *
+   * Vai o id do item em que se clicou "Responder", INCLUSIVE quando ele já é uma resposta: a
+   * conversa tem dois níveis, e a API sobe sozinha até a raiz. Subir aqui no cliente pareceria
+   * igual e notificaria a pessoa errada, sem erro nenhum.
+   */
+  parentId?: string | null;
+}
+
+/**
+ * Comenta numa publicação pelo Backoffice, como conta oficial ou personagem.
+ *
+ * Devolve o comentário criado no mesmo formato da listagem (`buildPostComment`), então ele entra
+ * na lista sem recarregar.
+ */
+export async function createPostComment(input: CreatePostCommentInput): Promise<PostComment> {
+  const res = await shieldFetch(getApiUrl(`${BASE}/${input.postId}/comments`), {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      content: input.content,
+      authorId: input.authorId,
+      ...(input.parentId ? { parentId: input.parentId } : {}),
+    }),
+  });
+  if (!res.ok) return failWith(res, "Não foi possível comentar.");
+  const json = await res.json();
+  return (json.data ?? json) as PostComment;
+}
+
+/**
  * Remove um comentário. 204.
  *
  * Numa raiz leva as respostas junto, e o `comments_count` da publicação desconta todas —

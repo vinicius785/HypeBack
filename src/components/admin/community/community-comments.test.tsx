@@ -13,8 +13,10 @@ const posts = vi.hoisted(() => ({
   replies: vi.fn(),
   removeComment: vi.fn(),
   create: vi.fn(),
+  createComment: vi.fn(),
 }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const members = vi.hoisted(() => ({ list: vi.fn() }));
 
 vi.mock("@/shared/services/community-posts", () => ({
   listCommunityPosts: posts.list,
@@ -25,6 +27,13 @@ vi.mock("@/shared/services/community-posts", () => ({
   // O composer vive dentro do feed agora, então o mock precisa do que ele importa.
   createCommunityPost: posts.create,
   POST_CONTENT_MAX: 2000,
+  // Comentar e responder pelo painel.
+  createPostComment: posts.createComment,
+  COMMENT_CONTENT_MAX: 500,
+}));
+vi.mock("@/shared/services/community-members", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  listCommunityMembers: members.list,
 }));
 vi.mock("sonner", () => ({ toast: toasts }));
 
@@ -59,6 +68,14 @@ beforeEach(() => {
   posts.comments.mockResolvedValue(commentPage([makeComment()]));
   posts.replies.mockResolvedValue(commentPage([]));
   posts.removeComment.mockResolvedValue(undefined);
+  members.list.mockReset();
+  members.list.mockResolvedValue({
+    items: [
+      { id: "10", name: "Equipe Hype", username: "equipe", avatar_url: null, is_persona: false, is_official: true },
+    ],
+    meta: { page: 1, per_page: 20, total: 1, total_pages: 1 },
+  });
+  posts.createComment.mockResolvedValue(makeComment({ id: "novo", content: "Obrigado!" }));
 });
 
 afterEach(() => {
@@ -218,5 +235,131 @@ describe("Comentários: quem comentou", () => {
 
     const dePessoa = screen.getByText("Resposta de alguém").closest("li") as HTMLElement;
     expect(within(dePessoa).queryByText("Personagem")).toBeNull();
+  });
+});
+
+describe("comentar pelo Backoffice", () => {
+  /**
+   * A caixa de comentar do painel. Mirar por aqui e não pelo papel solto é obrigatório: o feed
+   * tem a própria caixa de publicar, com seletor e campo de nomes idênticos.
+   */
+  const areaDeComentar = () => screen.getByRole("region", { name: "Comentar nesta publicação" });
+
+  /** Abre o menu de quem assina do PAINEL e escolhe. A escolha vale para toda resposta também. */
+  async function escolheAutor(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(within(areaDeComentar()).getByRole("button", { name: /Escolher de qual conta oficial/ }));
+    await user.click(await screen.findByRole("option", { name: /Equipe Hype/ }));
+  }
+
+  it("sem escolher de quem sai, não envia e diz o que falta — mas deixa escrever", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderFeed();
+    await openComments(user);
+
+    // O campo fica vivo de propósito, como na caixa de publicar: bloquear trocaria o texto de
+    // ajuda por "Envio indisponível" e impediria até rascunhar antes de escolher a conta.
+    const area = within(areaDeComentar());
+    await user.type(area.getByRole("textbox", { name: "Mensagem" }), "Rascunho antes de escolher");
+    await user.click(area.getByRole("button", { name: "Enviar mensagem" }));
+
+    expect(await area.findByText("Escolha de qual conta o comentário sai.")).toBeInTheDocument();
+    expect(posts.createComment).not.toHaveBeenCalled();
+  });
+
+  it("comenta na publicação, sem comentário-pai", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderFeed();
+    await openComments(user);
+    await escolheAutor(user);
+
+    const area = within(areaDeComentar());
+    await user.type(area.getByRole("textbox", { name: "Mensagem" }), "Obrigado pelo retorno!");
+    await user.click(area.getByRole("button", { name: "Enviar mensagem" }));
+
+    await waitFor(() =>
+      expect(posts.createComment).toHaveBeenCalledWith({
+        postId: "p1",
+        content: "Obrigado pelo retorno!",
+        authorId: 10,
+        parentId: null,
+      }),
+    );
+    expect(toasts.success).toHaveBeenCalledWith("Comentário publicado", expect.anything());
+  });
+
+  it("responder um comentário manda o id dele", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderFeed();
+    await openComments(user);
+    await escolheAutor(user);
+
+    await user.click(await screen.findByRole("button", { name: "Responder" }));
+    const resposta = within(screen.getByRole("region", { name: "Responder a Bruno Lima" }));
+    await user.type(resposta.getByRole("textbox", { name: "Mensagem" }), "Já estamos vendo isso.");
+    await user.click(resposta.getByRole("button", { name: "Enviar mensagem" }));
+
+    await waitFor(() => expect(posts.createComment).toHaveBeenCalledWith(expect.objectContaining({ parentId: "c1" })));
+    expect(toasts.success).toHaveBeenCalledWith("Resposta publicada", expect.anything());
+  });
+
+  it("responder uma RESPOSTA manda o id da resposta, não o da raiz", async () => {
+    // O ponto mais sutil do desenho: a API sobe sozinha até a raiz e notifica quem foi de fato
+    // respondido. Subir aqui no cliente pareceria igual e avisaria a pessoa errada, sem erro nenhum.
+    posts.comments.mockResolvedValue(commentPage([makeComment({ id: "raiz", replies_count: 1 })]));
+    posts.replies.mockResolvedValue(
+      commentPage([makeComment({ id: "resp7", parent_id: "raiz", content: "Concordo", author: { id: "u9", name: "Caio Souza", avatar_url: null } })]),
+    );
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderFeed();
+    await openComments(user);
+    await escolheAutor(user);
+
+    await user.click(await screen.findByRole("button", { name: /Ver 1 resposta/ }));
+    const responderes = await screen.findAllByRole("button", { name: "Responder" });
+    // O último "Responder" é o da resposta, aninhada sob a raiz.
+    await user.click(responderes[responderes.length - 1]);
+
+    // A região leva o nome de quem escreveu a RESPOSTA, não o da raiz: já diz em quem se está mirando.
+    const resposta = within(screen.getByRole("region", { name: "Responder a Caio Souza" }));
+    await user.type(resposta.getByRole("textbox", { name: "Mensagem" }), "Obrigado, Caio.");
+    await user.click(resposta.getByRole("button", { name: "Enviar mensagem" }));
+
+    await waitFor(() => expect(posts.createComment).toHaveBeenCalledWith(expect.objectContaining({ parentId: "resp7" })));
+  });
+
+  it("abrir outra resposta fecha a anterior: uma caixa por vez", async () => {
+    posts.comments.mockResolvedValue(
+      commentPage([makeComment({ id: "c1" }), makeComment({ id: "c2", content: "Outro", author: { id: "u3", name: "Dani Reis", avatar_url: null } })]),
+    );
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderFeed();
+    await openComments(user);
+
+    const abrir = await screen.findAllByRole("button", { name: "Responder" });
+    await user.click(abrir[0]);
+    expect(screen.getByRole("region", { name: "Responder a Bruno Lima" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Responder" }));
+    // A de Bruno fechou e só a de Dani ficou: uma caixa de resposta por vez no painel.
+    expect(screen.queryByRole("region", { name: "Responder a Bruno Lima" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Responder a Dani Reis" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Fechar resposta" })).toHaveLength(1);
+  });
+
+  it("depois de responder, as respostas abrem — quem escreveu vê o que escreveu", async () => {
+    posts.comments.mockResolvedValue(commentPage([makeComment({ id: "raiz", replies_count: 0 })]));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderFeed();
+    await openComments(user);
+    await escolheAutor(user);
+
+    await user.click(await screen.findByRole("button", { name: "Responder" }));
+    // A resposta entra na lista da RAIZ, porque é lá que a API a pendura.
+    posts.replies.mockResolvedValue(commentPage([makeComment({ id: "nova", parent_id: "raiz", content: "Já estamos vendo" })]));
+    const resposta = within(screen.getByRole("region", { name: "Responder a Bruno Lima" }));
+    await user.type(resposta.getByRole("textbox", { name: "Mensagem" }), "Já estamos vendo");
+    await user.click(resposta.getByRole("button", { name: "Enviar mensagem" }));
+
+    expect(await screen.findByText("Já estamos vendo")).toBeInTheDocument();
   });
 });

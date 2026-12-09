@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, useId } from "react";
 import { toast } from "sonner";
 
 import { I } from "@/components/prototype/ui";
@@ -70,6 +70,13 @@ export function ChatComposer({
   blockedReason,
   onSend,
 }: ChatComposerProps) {
+  /**
+   * O id tem que ser único por instância: a Comunidade desenha vários composers ao mesmo tempo
+   * (a caixa de publicar, a de comentar e a de responder, e um painel por publicação aberta).
+   * Com um id fixo, do segundo em diante o `aria-describedby` apontava para a dica do primeiro —
+   * HTML inválido e a dica errada para todos menos um.
+   */
+  const hintId = useId();
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState<DraftAttachment[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -262,7 +269,7 @@ export function ChatComposer({
               : (placeholder ?? "Escreva uma mensagem")
           }
           aria-label="Mensagem"
-          aria-describedby="chat-composer-hint"
+          aria-describedby={hintId}
           disabled={disabled}
           onChange={(e) => {
             setText(e.target.value);
@@ -284,7 +291,7 @@ export function ChatComposer({
           />
         </button>
       </div>
-      <small id="chat-composer-hint" className="cx-hint">
+      <small id={hintId} className="cx-hint">
         Enter envia · Shift + Enter quebra a linha
       </small>
       {nearLimit && (
