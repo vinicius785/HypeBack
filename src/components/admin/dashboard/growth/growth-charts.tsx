@@ -140,6 +140,12 @@ const COL_W = 640;
 const COL_H = 190;
 const PAD = { top: 22, right: 8, bottom: 26, left: 8 };
 
+/* A linha tem altura própria, maior que a das barras: 640×290 é 2,2 para 1, perto da proporção do
+   gráfico de produção da plataforma. Com a altura das barras (190) dava 3,4 para 1 — uma fita, em
+   que qualquer curva fica esticada e sem relevo. O gráfico de barras não muda: barra baixa e larga
+   se lê bem, curva não. */
+const LINE_H = 290;
+
 /**
  * Barras verticais por período. O período em andamento sai tracejado e sem preenchimento (e a legenda diz isso), para
  * não parecer uma queda. Passa de 12 barras: o valor sobre a barra some e o eixo mostra um rótulo sim, um não.
@@ -259,59 +265,64 @@ export function LineChart({
 }) {
   const id = useId();
   const n = xLabels.length;
-  const max = Math.max(1, ...series.flatMap((s) => s.values));
-  const innerW = COL_W - PAD.left - PAD.right;
-  const innerH = COL_H - PAD.top - PAD.bottom;
-  const x = (i: number) => PAD.left + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
-  const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
-  const step = n > 8 ? Math.ceil(n / 8) : 1;
-  // Os números em cima de cada ponto: todos quando cabem; com muitos pontos, de tantos em tantos, mais o maior e o último.
-  const valueStep = n > 16 ? Math.ceil(n / 12) : 1;
-  const showValue = (s: LineSeries, i: number) => {
-    const v = s.values[i] ?? 0;
-    if (s.tone === "bad" && v === 0) return false; // zeros da linha vermelha só poluem o eixo
-    return valueStep === 1 || i % valueStep === 0 || i === n - 1 || v === Math.max(...s.values);
-  };
+  /* O topo do eixo sobe até um número redondo, senão os rótulos saem "3.664" e "1.832" — números
+     que ninguém escolheria ler num eixo. */
+  const bruto = Math.max(1, ...series.flatMap((s) => s.values));
+  const grandeza = 10 ** Math.floor(Math.log10(bruto));
+  const max = [1, 2, 2.5, 5, 10].map((f) => f * grandeza).find((v) => v >= bruto) ?? bruto;
 
+  /* Espaço à esquerda para os rótulos do eixo. A largura é daqui e não do PAD porque o PAD é
+     compartilhado com o gráfico de barras, que não tem eixo Y. */
+  const padLeft = 44;
+  const innerW = COL_W - padLeft - PAD.right;
+  const innerH = LINE_H - PAD.top - PAD.bottom;
+  const x = (i: number) => padLeft + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
+  const yTicks = [0, max / 2, max];
+  const pontoVisivel = n <= 2;
+  const step = n > 8 ? Math.ceil(n / 8) : 1;
   return (
     <figure className="adm-gr-chart">
-      <svg viewBox={`0 0 ${COL_W} ${COL_H}`} role="img" aria-labelledby={id} focusable="false">
+      <svg viewBox={`0 0 ${COL_W} ${LINE_H}`} role="img" aria-labelledby={id} focusable="false">
         <title id={id}>{label}</title>
-        <line x1={PAD.left} x2={COL_W - PAD.right} y1={PAD.top + innerH} y2={PAD.top + innerH} className="adm-gr-axis" />
+        <line x1={padLeft} x2={COL_W - PAD.right} y1={PAD.top + innerH} y2={PAD.top + innerH} className="adm-gr-axis" />
+        {/* Os valores se leem AQUI. Era o contrário: 23 números escritos em cima das curvas, que é
+            o que escondia as curvas. O gráfico de produção da plataforma (Financeiro → Projeção)
+            não tem um número sequer sobre a linha — tem eixo. O valor exato de um dia sai passando
+            o mouse no ponto, e o leitor de tela tem a tabela no fim deste mesmo figure. */}
+        {yTicks.map((v) => (
+          <text key={v} x={padLeft - 8} y={y(v) + 4} textAnchor="end" className="adm-gr-ytick" aria-hidden="true">
+            {format(v)}
+          </text>
+        ))}
         {series.map((s, si) => (
           <g key={s.key} className="adm-gr-line" data-series={si} data-tone={s.tone}>
             <polyline points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" />
             {s.values.map((v, i) => (
-              <circle key={i} cx={x(i)} cy={y(v)} r={3}>
+              /* O ponto não se vê: quem desenha o dado é a linha, e 39 anéis sobre três curvas
+                 eram o que sobrava de poluição depois que os números saíram. Ele continua aqui
+                 porque é o alvo do `title` — é assim que se lê o valor de um dia — e por isso é
+                 maior do que era: 5 de raio se acerta com o mouse sem mira.
+
+                 Com um ou dois pontos ele VOLTA a aparecer: aí a linha não tem o que desenhar (uma
+                 polilinha de um ponto só não pinta nada), e sem a bolinha o gráfico ficaria vazio. */
+              <circle key={i} cx={x(i)} cy={y(v)} r={pontoVisivel ? 3.5 : 5} data-solo={pontoVisivel ? "true" : undefined}>
                 <title>{`${s.label}, ${xTitles?.[i] ?? xLabels[i]}: ${format(v)}`}</title>
               </circle>
             ))}
-            {s.values.map((v, i) =>
-              showValue(s, i) ? (
-                <text
-                  key={`v${i}`}
-                  x={x(i)}
-                  y={y(v) - 9}
-                  textAnchor="middle"
-                  className="adm-gr-vtxt"
-                  data-tone={s.tone}
-                  aria-hidden="true"
-                >
-                  {format(v)}
-                </text>
-              ) : null,
-            )}
           </g>
         ))}
         {xLabels.map((text, i) =>
           i % step === 0 ? (
-            <text key={i} x={x(i)} y={COL_H - 8} textAnchor="middle" className="adm-gr-tick">
+            <text key={i} x={x(i)} y={LINE_H - 8} textAnchor="middle" className="adm-gr-tick">
               {text}
             </text>
           ) : null,
         )}
       </svg>
-      {series.length > 1 || series[0] ? (
+      {/* Com UMA linha a legenda dizia o nome dela embaixo de um gráfico que já tem esse nome no
+          título da seção. Duas ou mais, ela é necessária: é o que diz qual traço é qual. */}
+      {series.length > 1 ? (
         <ul className="adm-gr-legend">
           {series.map((s, si) => (
             <li key={s.key}>

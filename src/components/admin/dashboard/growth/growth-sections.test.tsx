@@ -13,7 +13,7 @@ import { toAdminApiError } from "@/lib/admin/admin-client";
 
 import { ActiveSection } from "./active-tab";
 import { ProfileSection } from "./creators-tab";
-import { ACTIVE, ACTIVE_WITH_HISTORY, PROFILE, TIMELINE_MONTH, TIMELINE_WEEK } from "./growth-fixtures";
+import { ACTIVE, PROFILE, TIMELINE_MONTH, TIMELINE_WEEK } from "./growth-fixtures";
 import { TimelineSection, timelineWindow } from "./growth-tab";
 
 /** Um ano quase inteiro (330 dias): o gráfico agrupa por mês, 12 meses. */
@@ -57,43 +57,44 @@ beforeEach(() => {
 });
 
 describe("Ao longo do tempo", () => {
-  it("uma linha verde de contas novas; sem o campo de excluídas, não há linha vermelha", async () => {
+  it("uma linha só de contas novas, e o total ao lado", async () => {
     renderTab(<TimelineSection period={YEAR} />);
     const section = (await screen.findByRole("heading", { name: "Ao longo do tempo" })).closest("section")!;
-    const table = await within(section).findByRole("table", { name: "Contas novas e excluídas por período" });
+    const table = await within(section).findByRole("table", { name: "Contas novas por período" });
     expect(within(table).getByRole("columnheader", { name: "Contas novas" })).toBeInTheDocument();
-    expect(within(table).queryByRole("columnheader", { name: "Contas excluídas" })).toBeNull();
     expect(within(table).getByText("300")).toBeInTheDocument();
     expect(section.querySelectorAll("g.adm-gr-line")).toHaveLength(1);
-    expect(section.querySelector('g.adm-gr-line[data-tone="good"]')).not.toBeNull();
-    expect(section.querySelector('g.adm-gr-line[data-tone="bad"]')).toBeNull();
+    // 300 + 420 + 150, os três períodos do gráfico
+    const nums = section.querySelector(".adm-gr-tl-nums")!;
+    expect(within(nums as HTMLElement).getByText("870")).toBeInTheDocument();
+    // sem o campo de excluídas, não há o que somar nem do que subtrair
+    expect(within(nums as HTMLElement).queryByText("Contas excluídas")).toBeNull();
+    expect(within(nums as HTMLElement).queryByText("Crescimento líquido")).toBeNull();
     expect(calls("timeline")[0][0]).toBe("/admin/dashboard/growth/timeline");
     expect(calls("timeline")[0][1]).toEqual({ granularity: "month", periods: 12 });
-    // só a linha de contas novas: os outros gráficos antigos não existem mais
-    expect(screen.queryByRole("table", { name: "Contas novas por período" })).toBeNull();
   });
 
-  it("com contas excluídas, entra a linha vermelha ao lado da verde (período sem valor conta 0)", async () => {
+  it("com contas excluídas, elas são NÚMERO e não uma segunda linha (período sem valor conta 0)", async () => {
     serve({ timeline: () => withDeleted(TIMELINE_MONTH, [5, 8, undefined as unknown as number]) });
     renderTab(<TimelineSection period={YEAR} />);
     const section = (await screen.findByRole("heading", { name: "Ao longo do tempo" })).closest("section")!;
-    const table = await within(section).findByRole("table", { name: "Contas novas e excluídas por período" });
-    expect(within(table).getByRole("columnheader", { name: "Contas excluídas" })).toBeInTheDocument();
-    expect(section.querySelectorAll("g.adm-gr-line")).toHaveLength(2);
-    expect(section.querySelector('g.adm-gr-line[data-tone="good"]')).not.toBeNull();
-    expect(section.querySelector('g.adm-gr-line[data-tone="bad"]')).not.toBeNull();
-    const rows = within(table).getAllByRole("row");
-    expect(within(rows[1]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["300", "5"]);
-    expect(within(rows[3]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["150", "0"]);
-    const legend = section.querySelector(".adm-gr-legend")!;
-    expect(within(legend as HTMLElement).getByText("Contas novas")).toBeInTheDocument();
-    expect(within(legend as HTMLElement).getByText("Contas excluídas")).toBeInTheDocument();
+    await within(section).findByRole("table", { name: "Contas novas por período" });
+    /* O gráfico continua com UMA linha. Já teve duas: a vermelha das excluídas ia no máximo a 54
+       contra 417 da outra na produção, então vivia colada no eixo, onde não se lê. Virou número.
+       Se alguém devolver a segunda linha, isto cai. */
+    expect(section.querySelectorAll("g.adm-gr-line")).toHaveLength(1);
+    expect(section.querySelector(".adm-gr-legend")).toBeNull();
+    const nums = within(section.querySelector(".adm-gr-tl-nums") as HTMLElement);
+    expect(nums.getByText("870")).toBeInTheDocument();
+    expect(nums.getByText("13")).toBeInTheDocument(); // 5 + 8 + o período sem valor, que conta 0
+    expect(nums.getByText("857")).toBeInTheDocument(); // 870 − 13
+    expect(nums.getByText("Crescimento líquido")).toBeInTheDocument();
   });
 
   it("a tabela lista os períodos e a nota diz que o último está em andamento", async () => {
     renderTab(<TimelineSection period={YEAR} />);
     const section = (await screen.findByRole("heading", { name: "Ao longo do tempo" })).closest("section")!;
-    const table = await within(section).findByRole("table", { name: "Contas novas e excluídas por período" });
+    const table = await within(section).findByRole("table", { name: "Contas novas por período" });
     expect(within(table).getByText("nov/2026")).toBeInTheDocument();
     expect(within(table).getByText("out/2026")).toBeInTheDocument();
     expect(within(section).getByText("Últimos 12 meses. O último período está em andamento.")).toBeInTheDocument();
@@ -105,7 +106,7 @@ describe("Ao longo do tempo", () => {
   it("um período curto do topo (o mês) mostra as últimas 12 semanas", async () => {
     renderTab(<TimelineSection period={MONTH} />);
     const section = (await screen.findByRole("heading", { name: "Ao longo do tempo" })).closest("section")!;
-    const weekTable = await within(section).findByRole("table", { name: "Contas novas e excluídas por período" });
+    const weekTable = await within(section).findByRole("table", { name: "Contas novas por período" });
     await within(weekTable).findByText("Semana de 23/11/2026");
     expect(calls("timeline").at(-1)![1]).toEqual({ granularity: "week", periods: 12 });
     expect(within(section).getByText("Últimas 12 semanas. O último período está em andamento.")).toBeInTheDocument();
@@ -227,9 +228,14 @@ describe("Base ativa", () => {
     await within(section).findByText("24 horas");
     // o rótulo de 1 dia é "24 horas", não "1 dia"
     expect(within(section).queryByText("1 dia")).toBeNull();
+    // As cinco janelas têm o MESMO peso numa faixa de KPI (§8.3 do design system: 2 a 5 células
+    // iguais). Já houve aqui um número grande com as outras em lista; o documento reserva esse
+    // destaque para UM número que responde a página, que não é o caso de cinco janelas.
     for (const label of ["24 horas", "7 dias", "15 dias", "30 dias", "90 dias"]) {
       expect(within(section).getByText(label)).toBeInTheDocument();
     }
+    expect(within(section).getByText("3.100")).toBeInTheDocument();
+    expect(within(section).getByText("31,6% da base")).toBeInTheDocument();
     expect(within(section).getByText("410")).toBeInTheDocument();
     expect(within(section).getByText("4,2% da base")).toBeInTheDocument();
     expect(within(section).getByText("49% da base")).toBeInTheDocument();
@@ -238,42 +244,28 @@ describe("Base ativa", () => {
     expect(within(section).getByText("Usaram em 90 dias, não nos últimos 30")).toBeInTheDocument();
     expect(within(section).getByText("1.700")).toBeInTheDocument();
     expect(section.querySelector(".adm-gr-note")).toHaveTextContent("Base de 9.800 contas de criador.");
-    expect(section.querySelector(".adm-gr-note")).toHaveTextContent("acesso ao Backoffice ou ao site não entra");
-    // a grade é `quiet`, como as outras 5 do app: sem isso cada um dos 6 cartões ganha um selo "Posição atual"
+    // A regra "vale só o uso do app — acesso ao Backoffice ou ao site não entra" SAIU da nota de
+    // propósito: ela já está no "i" de cada número desta seção, e na nota era a terceira vez que a
+    // mesma frase aparecia na tela. Se alguém a trouxer de volta para cá, esta linha cai.
+    expect(section.querySelector(".adm-gr-note")).not.toHaveTextContent("acesso ao Backoffice");
+    // nenhum cartão mostra o selo "Posição atual": aqui quem o desliga é o `showKind={false}` de
+    // cada cartão (antes era o `quiet` da grade, que deixou de existir com os cartões).
     expect(section.querySelector(".adm-kind")).toBeNull();
+    // "Deixaram de usar" NÃO é uma janela: fica em cartão próprio. Já foi o sexto número da mesma
+    // fila, lido como mais uma janela. Sem esta linha, devolvê-lo para lá passaria despercebido.
+    const faixaDasJanelas = within(section).getByText("24 horas").closest(".adm-gr-kpi");
+    const faixaDoAbandono = within(section).getByText("Deixaram de usar").closest(".adm-gr-kpi");
+    expect(faixaDasJanelas).not.toBeNull();
+    expect(faixaDoAbandono).not.toBe(faixaDasJanelas);
+    // e a faixa das janelas continua com CINCO células: a sexta é o teto do §8.3 estourando
+    expect(faixaDasJanelas!.querySelectorAll(".adm-gr-kpi-cell")).toHaveLength(5);
     expect(calls("active")[0][0]).toBe("/admin/dashboard/growth/active");
   });
 
-  it("histórico vazio não é falha: avisa que o registro diário ainda não começou, e os números ficam", async () => {
-    renderTab(<ActiveSection />);
-    const section = (await screen.findByRole("heading", { name: "Base ativa" })).closest("section")!;
-    expect(await within(section).findByText("O histórico diário ainda não começou")).toBeInTheDocument();
-    expect(within(section).getByText(/Os números acima não dependem dele/)).toBeInTheDocument();
-    expect(section.querySelector("g.adm-gr-line")).toBeNull();
-    // os números das janelas continuam lá
-    expect(within(section).getByText("410")).toBeInTheDocument();
-  });
-
-  it("com histórico, o gráfico traz TRÊS das cinco janelas e a nota diz desde quando a série existe", async () => {
-    serve({ active: ACTIVE_WITH_HISTORY });
-    renderTab(<ActiveSection />);
-    const section = (await screen.findByRole("heading", { name: "Base ativa" })).closest("section")!;
-    const table = await within(section).findByRole("table", { name: "Criadores ativos por dia, em três janelas" });
-    expect(within(table).getByRole("columnheader", { name: "24 horas" })).toBeInTheDocument();
-    expect(within(table).getByRole("columnheader", { name: "7 dias" })).toBeInTheDocument();
-    expect(within(table).getByRole("columnheader", { name: "30 dias" })).toBeInTheDocument();
-    // 15 e 90 dias ficam de fora do gráfico: o desenho do projeto só distingue três linhas
-    expect(within(table).queryByRole("columnheader", { name: "15 dias" })).toBeNull();
-    expect(within(table).queryByRole("columnheader", { name: "90 dias" })).toBeNull();
-    expect(section.querySelectorAll("g.adm-gr-line")).toHaveLength(3);
-    expect(within(table).getByText("23/11/2026")).toBeInTheDocument();
-    // o subtítulo é h3: a seção já abre com o h2 do AdminSection, e pular nível quebra a leitura por cabeçalhos
-    expect(within(section).getByRole("heading", { level: 3, name: "Dia a dia" })).toBeInTheDocument();
-
-    const notes = [...section.querySelectorAll(".adm-gr-note")].map((n) => n.textContent ?? "");
-    expect(notes.some((t) => t.includes("A série começa em 23/11/2026"))).toBe(true);
-    expect(notes.some((t) => t.includes("a foto de cada dia"))).toBe(true);
-  });
+  /* Havia aqui dois testes do gráfico "Dia a dia" — o aviso de histórico vazio e as três séries.
+     Saíram com ele, a pedido do Vinicius: o gráfico foi removido da seção, e teste que defende
+     tela que não existe mais só quebra na próxima mudança sem proteger nada. O histórico diário
+     continua sendo desenhado em "Ao longo do tempo", que tem os seus próprios testes. */
 
   it("uma consulta que falha mostra o próprio erro", async () => {
     serve({
