@@ -17,12 +17,16 @@ import {
   AdminSection,
   adminToast,
 } from "@/components/admin/platform";
+import { linkify } from "@/components/chat/linkify";
 import { I } from "@/components/prototype/ui";
+import { userDetailLink } from "@/components/admin/users/admin-users-links";
 import { communityPostKeys, useCommunityPosts, useDeleteCommunityPost } from "@/hooks/use-community-posts";
 import { formatDateTime, formatInt, formatRelativeTime } from "@/lib/admin/format";
 import { getUploadUrl } from "@/lib/utils/api";
 import type { CommunityPostModeration } from "@/shared/services/community-posts";
 
+import { CommunityComments } from "./community-comments";
+import { CommunityComposer } from "./community-composer";
 import { VerifiedBadge } from "./verified-badge";
 
 import "@/styles/admin-community.css";
@@ -78,15 +82,81 @@ function FeedStat({ icon, text }: { icon: string; text: string }) {
   );
 }
 
+/**
+ * O mesmo número, mas clicável: abre os comentários embaixo da publicação.
+ *
+ * Vira botão só quando há o que abrir. Com zero comentário continua sendo o `FeedStat`
+ * inerte — um botão que abre o vazio promete uma coisa que não existe.
+ */
+function FeedCommentsToggle({
+  text,
+  open,
+  author,
+  onToggle,
+}: {
+  text: string;
+  open: boolean;
+  author: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="adm-com-stat-btn"
+      aria-expanded={open}
+      // o botão se repete a cada publicação; o rótulo diz de quem é, como o Remover ao lado.
+      aria-label={`${open ? "Ocultar" : "Ver"} os comentários da publicação de ${author}`}
+      onClick={onToggle}
+    >
+      <I n="msg" cls="sm" />
+      {text}
+    </button>
+  );
+}
+
+/**
+ * Acima disto o post abre cortado, com "Ver tudo" embaixo. O corte é por caracteres, e não pela altura medida,
+ * porque é assim que o projeto decide o que é texto longo (`project-detail-header.tsx`).
+ *
+ * Contar caracteres não sabe a largura da coluna: 300 é generoso nos 625px do desktop e apertado no celular,
+ * onde a coluna fica perto de 245px e 4 linhas comportam umas 140 letras. Por isso o CORTE anda junto do
+ * CONTROLE, os dois presos a este mesmo `long`: onde não há "Ver tudo", não há corte, e o post comprido num
+ * celular aparece inteiro em vez de truncado sem saída. Numa tela de moderação, texto escondido sem botão é o
+ * erro que não pode acontecer; texto comprido demais é só incômodo.
+ */
+const LONG_POST = 300;
+
+/**
+ * Só vira link o id que a ficha aceita. Ela valida com `/^[1-9]\d{0,17}$/` e, fora disso, responde
+ * "Usuário não encontrado" — e nome que leva a um beco é pior do que nome sem link. A mesma decisão já é
+ * tomada assim no histórico da conta (`admin-user-audit-entry.tsx`), e é dele este `/^\d+$/`.
+ *
+ * As duas guardas do projeto não são idênticas (esta aceita "0" e "007", a da ficha não). Unificá-las mexeria
+ * num arquivo que outras telas usam, o que não cabe nesta mudança.
+ */
+const USER_ID = /^\d+$/;
+
 function FeedItem({ post, onRemove }: { post: CommunityPostModeration; onRemove: (post: CommunityPostModeration) => void }) {
   const { author, group } = post;
+  const [expanded, setExpanded] = useState(false);
+  const [showComments, setShowComments] = useState(false);
+  const long = post.content.length > LONG_POST || post.content.split("\n").length > 4;
   return (
     <li className="adm-com-item">
       <AdminAvatar name={author.name} photo={author.avatar_url} size={44} />
       <div className="adm-com-body">
         <p className="adm-com-meta">
-          <b>{author.name}</b>
+          {/* O nome leva à ficha: de uma publicação ruim o moderador chega em quem publicou, no histórico e
+              na conta — hoje a única saída era apagar o post. O link entra POR DENTRO do `<b>` para o nome
+              não mudar de peso. O selo do grupo ao lado já é link, então não é novidade nesta linha. */}
+          <b>{USER_ID.test(String(author.id)) ? <AdminLink to={userDetailLink(author.id)} className="adm-com-author">{author.name}</AdminLink> : author.name}</b>
           {author.is_verified ? <VerifiedBadge /> : null}
+          {/* A plataforma publicando não pode parecer criador. O selo não separa: gente de verdade
+              também o tem. É a mesma etiqueta da aba Equipe, o mesmo desenho na área inteira. */}
+          {author.is_persona ? <span className="adm-com-chip">Personagem</span> : null}
+          {/* A etiqueta vem depois de "Personagem": aquela diz o que a conta é, esta diz qual
+              delas. Mesmo chip do "Moderador", que foi o que o Vinicius pediu. */}
+          {author.label ? <span className="adm-com-chip">{author.label.name}</span> : null}
           <time dateTime={post.created_at} title={formatDateTime(post.created_at)}>
             {formatRelativeTime(post.created_at)}
           </time>
@@ -101,12 +171,43 @@ function FeedItem({ post, onRemove }: { post: CommunityPostModeration; onRemove:
             </AdminLink>
           ) : null}
         </p>
-        {post.content ? <p className="adm-com-text">{post.content}</p> : null}
+        {post.content ? (
+          <>
+            {/* Boa parte do feed é divulgação com endereço no meio, e quem modera precisa abrir para decidir.
+                O `linkify` é a peça do projeto para isso (a mesma do texto das mensagens do chat): só http(s)
+                vira link, `www.` ganha https, qualquer outro esquema continua texto, e abre em outra aba sem
+                `opener`. O corte conta linhas renderizadas, então ter âncora dentro não o atrapalha. */}
+            <p className={`adm-com-text${long ? " cut" : ""}${expanded ? " open" : ""}`}>{linkify(post.content)}</p>
+            {long ? (
+              <button
+                type="button"
+                className="adm-textlink adm-com-text-more"
+                // o botão se repete a cada post; o rótulo acessível diz de quem é, como o Remover ao lado faz.
+                // Começa pelo texto visível, para quem comanda por voz dizer "Ver tudo" e acertar.
+                aria-label={`${expanded ? "Ver menos" : "Ver tudo"} da publicação de ${author.name}`}
+                aria-expanded={expanded}
+                onClick={() => setExpanded((v) => !v)}
+              >
+                {expanded ? "Ver menos" : "Ver tudo"}
+              </button>
+            ) : null}
+          </>
+        ) : null}
         <FeedMedia post={post} />
         <p className="adm-com-stats">
           <FeedStat icon="heart" text={countText(post.likes_count, "curtida", "curtidas")} />
-          <FeedStat icon="msg" text={countText(post.comments_count, "comentário", "comentários")} />
+          {post.comments_count > 0 ? (
+            <FeedCommentsToggle
+              text={countText(post.comments_count, "comentário", "comentários")}
+              open={showComments}
+              author={author.name}
+              onToggle={() => setShowComments((v) => !v)}
+            />
+          ) : (
+            <FeedStat icon="msg" text={countText(post.comments_count, "comentário", "comentários")} />
+          )}
         </p>
+        {showComments ? <CommunityComments postId={post.id} count={post.comments_count} /> : null}
       </div>
       <AdminIconButton
         icon="trash"
@@ -251,6 +352,11 @@ export function CommunityFeed({ tools }: { tools?: HTMLElement | null } = {}) {
         }
       />
       ))}
+
+      {/* Escrever vem ANTES de ler: a caixa fica no topo, à vista, e o feed continua abaixo na ordem
+          de sempre — a mais nova primeiro. Não é uma conversa de mão dupla, é a plataforma falando
+          para a comunidade, então nada de rolo invertido nem de campo colado no rodapé. */}
+      <CommunityComposer />
 
       <AdminSection flush>{body}</AdminSection>
 

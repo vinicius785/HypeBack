@@ -7,6 +7,7 @@ import { I } from "@/components/prototype/ui";
 import { useAdminSearchParam } from "@/hooks/admin/use-admin-search-param";
 
 import { CommunityFeed } from "./community-feed";
+import { PersonaDialog } from "./persona-dialog";
 import { CommunityGroups } from "./community-groups";
 import { CommunityLessons } from "./content/lessons-tab";
 import { CommunityInspirations } from "./content/inspirations-tab";
@@ -30,7 +31,8 @@ const SUBTITLE = "O que os criadores publicam no app e os grupos deles: acompanh
 /**
  * Comunidade (`/admin/groups`): abre no Feed, a comunidade padrão do app (o "Para você": tudo o que os criadores
  * publicam, dentro e fora de grupos), e a aba Grupos guarda a gestão dos grupos. A aba mora na URL (`?tab=groups`).
- * O subtítulo é fixo; o cabeçalho só tem a ação primária da aba (Criar grupo, nos Grupos).
+ * O subtítulo é fixo; o cabeçalho só tem a ação primária da aba: nenhuma no Feed, Criar grupo nos
+ * Grupos, Novo personagem na Equipe. As outras abas não têm ação primária e a fatia fica vazia.
  */
 export function CommunityPage() {
   const { pathname } = useLocation();
@@ -39,6 +41,10 @@ export function CommunityPage() {
   const tab = resolveCommunityTab(pathname, tabFromUrl);
   // Onde cada aba pendura a sua barra (busca, filtros, atualizar): dentro da ilha.
   const [tools, setTools] = useState<HTMLElement | null>(null);
+  // Diálogos da aba aberta. Os de grupo moram em rota (`/admin/groups/new`), porque têm endereço
+  // próprio e prévia; estes dois não levam a lugar nenhum depois de salvar — quem publica continua
+  // olhando o feed —, então ficam em estado, como os diálogos das abas Aulas e Inspirações.
+  const [creatingPersona, setCreatingPersona] = useState(false);
 
   return (
     <AdminPage>
@@ -60,10 +66,17 @@ export function CommunityPage() {
           </div>
         }
         end={
+          // O Feed não tem ação no cabeçalho: escrever é no campo embaixo, sempre à vista. Um botão
+          // "Publicar" aqui em cima abriria um caminho paralelo para a mesma coisa.
           tab === "groups" ? (
             <button type="button" className="isl-cta" onClick={() => navigate({ to: "/admin/groups/new" })}>
               <I n="plus" cls="sm" />
               Criar grupo
+            </button>
+          ) : tab === "team" ? (
+            <button type="button" className="isl-cta" onClick={() => setCreatingPersona(true)}>
+              <I n="plus" cls="sm" />
+              Novo personagem
             </button>
           ) : null
         }
@@ -74,6 +87,8 @@ export function CommunityPage() {
       {tab === "lessons" ? <CommunityLessons /> : null}
       {tab === "inspirations" ? <CommunityInspirations /> : null}
       {tab === "team" ? <CommunityTeam tools={tools} /> : null}
+
+      {creatingPersona ? <PersonaDialog onClose={() => setCreatingPersona(false)} /> : null}
 
       {/* Rotas filhas (/admin/groups/new, /admin/groups/$groupId): diálogo sobre a lista de grupos. */}
       <Outlet />

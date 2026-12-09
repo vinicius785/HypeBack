@@ -11,8 +11,11 @@ interface Props {
   /** Endereço já guardado (https ou /uploads/…). Vazio: nada enviado. */
   value: string;
   onChange: (url: string) => void;
-  /** Formato do quadro de prévia: capa da aula (16:9) ou reel e poster da inspiração (9:16). */
-  ratio: "16 / 9" | "9 / 16";
+  /**
+   * Formato do quadro de prévia: capa da aula (16:9), reel e poster da inspiração (9:16), ou
+   * quadrado (1:1) para foto de perfil, onde uma moldura deitada mostraria a foto errada.
+   */
+  ratio: "16 / 9" | "9 / 16" | "1 / 1";
   hint?: string;
   required?: boolean;
   /** Mostra o "campo obrigatório" depois de tentar salvar. */
@@ -62,7 +65,7 @@ export function MediaUploadField({ label, kind, value, onChange, ratio, hint, re
         {label} {required ? null : <span>opcional</span>}
       </label>
       <div className="adm-media-row">
-        <div className="adm-media-pv" style={{ aspectRatio: ratio }} data-ratio={ratio === "9 / 16" ? "tall" : "wide"} aria-busy={busy || undefined}>
+        <div className="adm-media-pv" style={{ aspectRatio: ratio }} data-ratio={ratio === "9 / 16" ? "tall" : ratio === "1 / 1" ? "square" : "wide"} aria-busy={busy || undefined}>
           {src && kind === "video" ? (
             <video src={src} muted playsInline controls preload="metadata" aria-label={`Prévia: ${label}`} />
           ) : src ? (

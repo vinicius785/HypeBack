@@ -139,6 +139,20 @@ describe("detalhe do usuário: cabeçalho e dados", () => {
     expect(within(header).getByText("Administrador da plataforma")).toBeInTheDocument();
   });
 
+  it("personagem leva a etiqueta na ficha também, não só na lista", async () => {
+    // Etiqueta que aparece na lista e some ao abrir a conta faria quem foi conferir achar que se
+    // enganou. O campo é o mesmo nos dois lugares.
+    server.detail = makeUserDetail({ kind: "creator", is_persona: true });
+    await renderDetail();
+    expect(within(pageHeader()).getByText("Personagem")).toBeInTheDocument();
+  });
+
+  it("conta de uma pessoa não leva a etiqueta de personagem", async () => {
+    server.detail = makeUserDetail({ kind: "creator" });
+    await renderDetail();
+    expect(within(pageHeader()).queryByText("Personagem")).toBeNull();
+  });
+
   it("dados da conta (aba Resumo, a padrão): telefone, e-mail verificado, documento mascarado, cadastro e identificador; o e-mail só no cabeçalho", async () => {
     await renderDetail();
     const block = dataBlock();

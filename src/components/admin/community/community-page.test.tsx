@@ -2,12 +2,15 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const posts = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn() }));
+const posts = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn(), create: vi.fn() }));
 const groups = vi.hoisted(() => ({ list: vi.fn() }));
 
 vi.mock("@/shared/services/community-posts", () => ({
   listCommunityPosts: posts.list,
   deleteCommunityPost: posts.remove,
+  // O composer vive dentro do feed agora, então o mock precisa do que ele importa.
+  createCommunityPost: posts.create,
+  POST_CONTENT_MAX: 2000,
 }));
 vi.mock("@/shared/services/groups", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/services/groups")>()),

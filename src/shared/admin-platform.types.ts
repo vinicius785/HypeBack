@@ -718,6 +718,16 @@ export interface AdminUserListItem {
   /** Sistemas do celular, o usado por último primeiro. Vazio = não se sabe. */
   platforms?: AdminUserPlatform[];
   is_platform_admin: boolean;
+  /**
+   * Conta criada no Backoffice para a plataforma publicar na comunidade (um "personagem"), não a
+   * conta de uma pessoa. A API manda sempre, e sempre `false` em marca, agência e administrador.
+   *
+   * Opcional AQUI, e não no contrato: durante a subida, o Backoffice pode estar no ar antes da API
+   * que passou a mandar o campo. Faltando, a etiqueta simplesmente não aparece — que é o jeito
+   * certo de falhar. Nunca inferir "personagem" de outro campo: o selo de conta oficial NÃO
+   * separa, porque gente de verdade também o tem.
+   */
+  is_persona?: boolean;
   created_at: string;
   /** Aproximação (±5 min): maior last_used_at das sessões. null após sair/sem sessão. */
   last_session_at: string | null;
@@ -749,6 +759,16 @@ export interface AdminUserDetail {
   /** Sistemas do celular, o usado por último primeiro. Vazio = não se sabe. */
   platforms?: AdminUserPlatform[];
   is_platform_admin: boolean;
+  /**
+   * Conta criada no Backoffice para a plataforma publicar na comunidade (um "personagem"), não a
+   * conta de uma pessoa. A API manda sempre, e sempre `false` em marca, agência e administrador.
+   *
+   * Opcional AQUI, e não no contrato: durante a subida, o Backoffice pode estar no ar antes da API
+   * que passou a mandar o campo. Faltando, a etiqueta simplesmente não aparece — que é o jeito
+   * certo de falhar. Nunca inferir "personagem" de outro campo: o selo de conta oficial NÃO
+   * separa, porque gente de verdade também o tem.
+   */
+  is_persona?: boolean;
   created_at: string;
   suspension: {
     suspended_at: string;
