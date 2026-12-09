@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { CommunityLabelChip } from "./community-label-chip";
 import { toast } from "sonner";
 
 import {
@@ -72,7 +73,7 @@ function Row({ m, busyField, onToggle }: { m: CommunityMember; busyField: Field 
               verdade também o têm. Só esta palavra separa a conta da plataforma de uma pessoa. */}
           {m.is_persona ? <span className="adm-com-chip">Personagem</span> : null}
           {m.is_moderator ? <span className="adm-com-chip">Moderador</span> : null}
-          {m.label ? <span className="adm-com-chip">{m.label.name}</span> : null}
+          {m.label ? <CommunityLabelChip label={m.label} /> : null}
         </p>
         <small>{[m.username ? `@${m.username}` : null, m.email].filter(Boolean).join(" · ")}</small>
       </div>

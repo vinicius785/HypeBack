@@ -27,7 +27,7 @@ vi.mock("@/shared/services/community-members", async (original) => ({
   updateCommunityMember: members.update,
   listCommunityLabels: members.labels,
   createCommunityLabel: members.createLabel,
-  renameCommunityLabel: members.renameLabel,
+  updateCommunityLabel: members.renameLabel,
   deleteCommunityLabel: members.deleteLabel,
 }));
 vi.mock("sonner", () => ({ toast: toasts }));
@@ -122,14 +122,34 @@ describe("Escrever no feed", () => {
     expect(await screen.findByRole("dialog", { name: /personagem/i })).toBeInTheDocument();
   });
 
-  it("marca o personagem na lista do menu, porque o selo não o separa", async () => {
+  it("separa quem é gente de quem é personagem, em duas seções", async () => {
     const user = userEvent.setup();
     renderPublish();
     await user.click(await circulo());
-    const persona = await screen.findByRole("option", { name: /Equipe Hype/ });
-    expect(within(persona).getByText(/Personagem/)).toBeInTheDocument();
-    const pessoa = await screen.findByRole("option", { name: /Marina Alves/ });
-    expect(within(pessoa).queryByText(/Personagem/)).toBeNull();
+
+    // Antes isto era um "· Personagem" no fim de cada linha. A seção diz a mesma coisa uma vez só,
+    // e a escolha fica entre dois grupos em vez de entre nove linhas parecidas.
+    const personagens = await screen.findByRole("group", { name: "Personagens" });
+    expect(within(personagens).getByRole("option", { name: /Equipe Hype/ })).toBeInTheDocument();
+
+    const oficiais = screen.getByRole("group", { name: "Contas oficiais" });
+    expect(within(oficiais).getByRole("option", { name: /Marina Alves/ })).toBeInTheDocument();
+    // E o personagem NÃO aparece também entre as contas: cada um numa seção só.
+    expect(within(oficiais).queryByRole("option", { name: /Equipe Hype/ })).toBeNull();
+  });
+
+  it("seção sem ninguém não aparece: título vazio é pior que título nenhum", async () => {
+    const user = userEvent.setup();
+    // Só gente de verdade, nenhum personagem.
+    members.list.mockResolvedValue({
+      items: [{ id: "u-1", name: "Marina Alves", username: "marina", avatar_url: null, is_persona: false }],
+      meta: { has_more: false, next_cursor: null },
+    });
+    renderPublish();
+    await user.click(await circulo());
+
+    expect(await screen.findByRole("group", { name: "Contas oficiais" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Personagens" })).toBeNull();
   });
 
   it("o campo diz de quem a mensagem vai sair, depois de escolher", async () => {
@@ -236,6 +256,17 @@ describe("Etiqueta do personagem", () => {
   const abrirCadastro = () =>
     renderAdminRoute([{ path: "/admin/groups", component: () => <PersonaDialog onClose={vi.fn()} /> }], "/admin/groups");
 
+  /** O chip "Nova" abre o formulário de criar, dentro da própria lista. */
+  const abrirNova = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("button", { name: "Nova" }));
+  };
+
+  /** "Editar" é o único interruptor de modo: só depois dele os chips viram alvo de edição. */
+  const editar = async (user: ReturnType<typeof userEvent.setup>, nome: string) => {
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    await user.click(await screen.findByRole("button", { name: `Editar ${nome}` }));
+  };
+
   const abrirLista = async (user: ReturnType<typeof userEvent.setup>) => {
     const gatilho = await screen.findByRole("button", { name: /Etiqueta/ });
     await user.click(gatilho);
@@ -273,14 +304,14 @@ describe("Etiqueta do personagem", () => {
     const user = userEvent.setup();
     abrirCadastro();
     await abrirLista(user);
-    await user.click(await screen.findByRole("button", { name: "Nova etiqueta" }));
+    await abrirNova(user);
 
     // O cadastro do personagem continua aberto e preenchível: não virou um segundo diálogo.
     expect(screen.getByLabelText("Nome")).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText("Equipe"), "Suporte");
     await user.click(screen.getByRole("button", { name: "Criar" }));
 
-    await waitFor(() => expect(members.createLabel).toHaveBeenCalledWith("Suporte"));
+    await waitFor(() => expect(members.createLabel).toHaveBeenCalledWith("Suporte", null));
     // Já volta escolhida, para ser usada no personagem que está sendo criado.
     await waitFor(() => expect(screen.getByRole("button", { name: /Etiqueta/ })).toHaveTextContent("Suporte"));
   });
@@ -290,24 +321,25 @@ describe("Etiqueta do personagem", () => {
     members.renameLabel.mockResolvedValue({ id: "lab-1", name: "Equipe VNH" });
     abrirCadastro();
     await abrirLista(user);
-    await user.click(await screen.findByRole("button", { name: "Renomear" }));
+    await editar(user, "Equipe");
     const campo = screen.getByPlaceholderText("Equipe");
     await user.clear(campo);
     await user.type(campo, "Equipe VNH");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
-    await waitFor(() => expect(members.renameLabel).toHaveBeenCalledWith("lab-1", "Equipe VNH"));
+    await waitFor(() => expect(members.renameLabel).toHaveBeenCalledWith("lab-1", { name: "Equipe VNH", color: null }));
     expect(screen.getByLabelText("Nome")).toBeInTheDocument();
   });
 
-  it("excluir avisa quantos personagens perdem o chip, e confirma na própria linha", async () => {
+  it("excluir avisa quantos personagens deixam de exibir a etiqueta, e confirma ali mesmo", async () => {
     const user = userEvent.setup();
     members.labels.mockResolvedValue([{ id: "lab-1", name: "Equipe", personas_count: 3 }]);
     members.deleteLabel.mockResolvedValue(undefined);
     abrirCadastro();
     await abrirLista(user);
+    await editar(user, "Equipe");
     await user.click(await screen.findByRole("button", { name: "Excluir" }));
     // O número informa, não promete exatidão — e a palavra é Excluir, que é o que acontece na tela.
-    expect(screen.getByText("3 personagens usam esta etiqueta. O chip deles some.")).toBeInTheDocument();
+    expect(screen.getByText("3 personagens usam esta etiqueta e deixam de exibi-la.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(members.deleteLabel).toHaveBeenCalledWith("lab-1"));
   });
@@ -328,8 +360,10 @@ describe("Etiqueta do personagem", () => {
     members.labels.mockResolvedValue([]);
     abrirCadastro();
     await abrirLista(user);
-    expect(await screen.findByText("Nenhuma etiqueta ainda.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nova etiqueta" })).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma etiqueta ainda")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nova" })).toBeInTheDocument();
+    // Sem etiqueta nenhuma não há o que editar: o interruptor de modo nem aparece.
+    expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
   });
 
   it("sem a rota, o erro de carregar diz isso e oferece tentar de novo", async () => {
@@ -347,7 +381,7 @@ describe("Etiqueta do personagem", () => {
     members.createLabel.mockRejectedValue(Object.assign(new Error("duplicate"), { code: "label_name_taken" }));
     abrirCadastro();
     await abrirLista(user);
-    await user.click(await screen.findByRole("button", { name: "Nova etiqueta" }));
+    await abrirNova(user);
     await user.type(screen.getByPlaceholderText("Equipe"), "equipe");
     await user.click(screen.getByRole("button", { name: "Criar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Já existe uma etiqueta com esse nome.");
@@ -358,7 +392,7 @@ describe("Etiqueta do personagem", () => {
     members.createLabel.mockRejectedValue(Object.assign(new Error("Not Found"), { status: 404 }));
     abrirCadastro();
     await abrirLista(user);
-    await user.click(await screen.findByRole("button", { name: "Nova etiqueta" }));
+    await abrirNova(user);
     await user.type(screen.getByPlaceholderText("Equipe"), "Suporte");
     await user.click(screen.getByRole("button", { name: "Criar" }));
     const aviso = await screen.findByRole("alert");
@@ -371,7 +405,7 @@ describe("Etiqueta do personagem", () => {
     members.renameLabel.mockRejectedValue(Object.assign(new Error("Not Found"), { status: 404, code: "label_not_found" }));
     abrirCadastro();
     await abrirLista(user);
-    await user.click(await screen.findByRole("button", { name: "Renomear" }));
+    await editar(user, "Equipe");
     const campo = screen.getByPlaceholderText("Equipe");
     await user.clear(campo);
     await user.type(campo, "Equipe VNH");
@@ -387,10 +421,134 @@ describe("Etiqueta do personagem", () => {
     members.deleteLabel.mockRejectedValue(Object.assign(new Error("Not Found"), { status: 404, code: "label_not_found" }));
     abrirCadastro();
     await abrirLista(user);
+    await editar(user, "Equipe");
     await user.click(await screen.findByRole("button", { name: "Excluir" }));
     await user.click(screen.getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(members.deleteLabel).toHaveBeenCalled());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("a cor escolhida vai junto, e o chip sai pintado", async () => {
+    const user = userEvent.setup();
+    members.createLabel.mockResolvedValue({ id: "lab-2", name: "Suporte", color: "green" });
+    abrirCadastro();
+    await abrirLista(user);
+    await abrirNova(user);
+    await user.type(screen.getByPlaceholderText("Equipe"), "Suporte");
+    await user.click(screen.getByRole("radio", { name: "Verde" }));
+    await user.click(screen.getByRole("button", { name: "Criar" }));
+
+    await waitFor(() => expect(members.createLabel).toHaveBeenCalledWith("Suporte", "green"));
+    // O par de cor entra por variável CSS; o cinza de antes continua sendo a reserva.
+    const chip = await screen.findByText("Suporte", { selector: ".adm-com-chip" });
+    expect(chip.getAttribute("style")).toContain("--chip-bg");
+  });
+
+  it("etiqueta sem cor continua com o chip cinza, sem estilo nenhum", async () => {
+    const user = userEvent.setup();
+    abrirCadastro();
+    await abrirLista(user);
+    await user.click(await screen.findByRole("button", { name: /Equipe/ }));
+    const chip = await screen.findByText("Equipe", { selector: ".adm-com-chip" });
+    // Nada de `--chip-bg`: as etiquetas criadas antes desta mudança não ganham cor sozinhas.
+    expect(chip.getAttribute("style") ?? "").not.toContain("--chip-bg");
+  });
+
+  it("as cores são rádios: dá para andar entre elas pelo teclado", async () => {
+    const user = userEvent.setup();
+    abrirCadastro();
+    await abrirLista(user);
+    await abrirNova(user);
+    // Seis cores mais "Sem cor", que é o padrão de quem não escolhe.
+    expect(screen.getAllByRole("radio")).toHaveLength(7);
+    expect(screen.getByRole("radio", { name: "Sem cor" })).toBeChecked();
+  });
+
+  it("API sem a cor ainda: diz que só a cor falhou, não que a etiqueta falhou", async () => {
+    const user = userEvent.setup();
+    members.createLabel.mockRejectedValue(
+      Object.assign(new Error("property color should not exist"), { status: 400, message: "property color should not exist" }),
+    );
+    abrirCadastro();
+    await abrirLista(user);
+    await abrirNova(user);
+    await user.type(screen.getByPlaceholderText("Equipe"), "Suporte");
+    await user.click(screen.getByRole("radio", { name: "Verde" }));
+    await user.click(screen.getByRole("button", { name: "Criar" }));
+
+    const aviso = await screen.findByRole("alert");
+    // O 400 recusa a requisição inteira: a etiqueta NÃO nasce em cinza, não nasce nada. Dizer
+    // "só a cor falhou" faria o administrador fechar o diálogo achando que deu certo.
+    expect(aviso).toHaveTextContent("Nada foi salvo");
+    expect(aviso).toHaveTextContent("Sem cor");
+    // E o que ele digitou continua lá, para salvar de novo sem redigitar.
+    expect(screen.getByPlaceholderText("Equipe")).toHaveValue("Suporte");
+  });
+
+  it("cor inválida não vira 'espere o deploy': a rota existe, o valor é que não serve", async () => {
+    const user = userEvent.setup();
+    // O 400 do ValidationPipe NOMEIA o campo, então a mensagem contém "color" sem ser o campo
+    // desconhecido. Procurar só a palavra confundiria os dois.
+    members.createLabel.mockRejectedValue(
+      Object.assign(new Error("Cor inválida."), { status: 400, message: "color: Cor inválida." }),
+    );
+    abrirCadastro();
+    await abrirLista(user);
+    await abrirNova(user);
+    await user.type(screen.getByPlaceholderText("Equipe"), "Suporte");
+    await user.click(screen.getByRole("button", { name: "Criar" }));
+
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).not.toHaveTextContent("Nada foi salvo");
+    expect(aviso).toHaveTextContent("Cor inválida.");
+  });
+
+  it("fechar o editor devolve o foco à etiqueta, em vez de largá-lo no vazio", async () => {
+    const user = userEvent.setup();
+    abrirCadastro();
+    await abrirLista(user);
+    await editar(user, "Equipe");
+    // O rodapé do cadastro também tem um "Cancelar": este é o do editor da etiqueta.
+    const acoes = document.querySelector(".adm-com-lab-acoes") as HTMLElement;
+    await user.click(within(acoes).getByRole("button", { name: "Cancelar" }));
+
+    // Sem isto o foco cai no <body> e o Tab seguinte recomeça do topo da página, fora do diálogo.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Editar Equipe" })).toHaveFocus());
+  });
+
+  it("em modo editar, o chip aberto fica marcado — dá para ver qual é", async () => {
+    const user = userEvent.setup();
+    abrirCadastro();
+    await abrirLista(user);
+    await editar(user, "Equipe");
+    expect(screen.getByRole("button", { name: "Editar Equipe" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("nome que já está na lista nem chega ao servidor", async () => {
+    const user = userEvent.setup();
+    abrirCadastro();
+    await abrirLista(user);
+    await abrirNova(user);
+    await user.type(screen.getByPlaceholderText("Equipe"), "Equipe");
+    await user.click(screen.getByRole("button", { name: "Criar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Já existe uma etiqueta com esse nome.");
+    // O ponto não é a mensagem: é que a requisição condenada não sai. Hoje ela volta 500, e o
+    // administrador leria "Tente novamente" e tentaria para sempre.
+    expect(members.createLabel).not.toHaveBeenCalled();
+  });
+
+  it("nome parecido mas diferente vai para o servidor: a regra de acento é dele, não minha", async () => {
+    const user = userEvent.setup();
+    members.createLabel.mockResolvedValue({ id: "lab-9", name: "equipe", color: null });
+    abrirCadastro();
+    await abrirLista(user);
+    await abrirNova(user);
+    await user.type(screen.getByPlaceholderText("Equipe"), "equipe");
+    await user.click(screen.getByRole("button", { name: "Criar" }));
+
+    // "equipe" não é "Equipe" letra por letra. Barrar aqui seria eu inventar uma regra do servidor.
+    await waitFor(() => expect(members.createLabel).toHaveBeenCalledWith("equipe", null));
   });
 });
 

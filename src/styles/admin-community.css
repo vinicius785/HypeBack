@@ -49,7 +49,14 @@
 
 .pv .adm-com-who-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--adm-surface); box-shadow: 0 18px 40px -16px rgba(5,5,5,.45); }
 .pv .adm-com-who-h { margin: 2px 6px 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--adm-text-muted); }
-.pv .adm-com-who-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; scrollbar-width: thin; }
+.pv .adm-com-who-list { margin: 0; padding: 0; max-height: 280px; overflow-y: auto; scrollbar-width: thin; }
+/* Separador entre as seções, e nenhum antes da primeira: é o que diz que são dois grupos sem
+   precisar de moldura em volta de cada um. */
+.pv .adm-com-who-sec + .adm-com-who-sec { margin-top: 10px; border-top: 1.5px solid var(--line); }
+/* Grudado no topo enquanto a seção rola: com os títulos soltos, descer a lista deixava a pessoa
+   sem saber se aquele rosto é conta oficial ou personagem — que é justamente a separação que esta
+   lista existe para fazer. O fundo é obrigatório, senão os itens passam por baixo do texto. */
+.pv .adm-com-who-sh { position: sticky; top: 0; z-index: 1; background: var(--adm-surface); padding: 4px 0 2px; margin: 0 6px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--adm-text-muted); }
 .pv .adm-com-who-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 14px; text-align: left; transition: background .2s; }
 .pv .adm-com-who-opt:hover { background: var(--adm-hover); }
 .pv .adm-com-who-opt:focus-visible { outline: none; box-shadow: var(--adm-ring); }
@@ -252,7 +259,9 @@
    comentários. Era `.adm-team-chip`, de quando só a Equipe a usava; renomeada porque uma etiqueta
    chamada "team" no meio do feed confunde quem vier depois. Uma entidade, um desenho, em toda a
    área. */
-.pv .adm-com-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 11.5px; font-weight: 600; }
+/* O par de cor entra por variável, com o cinza de sempre como reserva: etiqueta sem cor — e toda
+   etiqueta criada antes desta mudança — continua exatamente como era. */
+.pv .adm-com-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--chip-bg, var(--bg)); color: var(--chip-fg, var(--ink)); font-size: 11.5px; font-weight: 600; }
 /* Na linha do comentário a etiqueta encolhe, senão ela é que manda na altura: essa linha tem
    18,89px (13.5px × 1.4) e o chip, 22px — medido no navegador, com dado de produção. Sem isto o
    comentário do personagem fica 3px mais alto que os vizinhos, e só o dele. Na linha da
@@ -358,65 +367,113 @@
    medido —, e a foto (112px) cabe folgada. Com `max-content` quem esticava era o texto de ajuda,
    que levava a coluna a 210px para uma foto de 112 e espremia os campos em 244px. Texto se quebra;
    botão, não. O 18px é o mesmo respiro entre campos do formulário — não um ritmo novo. */
-.pv .adm-persona-top { display: grid; grid-template-columns: 144px minmax(0, 1fr); gap: 18px; align-items: start; }
-.pv .adm-persona-id { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+/* O diálogo é a casca `ntw`, que já dá o corpo em duas colunas (formulário | prévia de 320px).
+   Aqui só o que é do personagem. */
+.pv .adm-persona-dlg .lvf-bd { display: flex; flex-direction: column; }
 
-/* Nome e etiqueta na mesma linha. O nome leva o que sobra porque é o que cresce; a etiqueta tem
-   largura fixa porque é sempre uma palavra curta — e, com o seletor, o texto mais longo é
-   "Nova etiqueta…", que cabe em 150px sem cortar. */
-.pv .adm-persona-nm { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; align-items: start; }
+/* Foto à esquerda, campos ao lado: o diálogo fica baixo em vez de empilhar tudo. A coluna tem a
+   largura da imagem (112px) mais folga para a dica embaixo não quebrar em três linhas. */
+.pv .adm-persona-top { display: grid; grid-template-columns: 144px minmax(0, 1fr); gap: 20px; align-items: start; }
+.pv .adm-persona-id { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pv .adm-persona-top .adm-media-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+.pv .adm-persona-top .adm-media-act { align-items: stretch; }
+
+/* A imagem É o botão: precisa parecer clicável e mostrar o foco.
+   `outline`, não o `--adm-ring` do kit: aquele é `inset`, e aqui a foto preenche o quadro inteiro
+   com `overflow: hidden` — o anel ficaria ATRÁS da imagem, invisível justamente para quem navega
+   por teclado e tem foto escolhida. O contorno externo aparece nos dois estados. */
+.pv .adm-media-pv[data-pick] { cursor: pointer; transition: outline-color .2s; outline: 2px solid transparent; outline-offset: 2px; }
+.pv .adm-media-pv[data-pick]:hover { outline-color: var(--line); }
+.pv .adm-media-pv[data-pick]:focus-visible { outline-color: var(--adm-brand-text); }
+.pv .adm-media-pv[aria-disabled="true"] { cursor: default; outline-color: transparent; }
+
+/* Nome e etiqueta dividem a linha, como ele pediu. Na casca larga cabem os dois com folga. */
+.pv .adm-persona-nm { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: 16px; align-items: start; }
 .pv .adm-persona-nm > .adm-field { min-width: 0; }
 
-/* O campo de etiqueta é a mesma folha do seletor de autor, porque faz a mesma coisa: abre uma
-   lista logo abaixo do gatilho. Não é `<select>` porque aqui também se renomeia e se exclui, e
-   um seletor nativo só escolhe um valor. */
-.pv .adm-com-lab { position: relative; }
-.pv .adm-com-lab-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; cursor: pointer; }
-.pv .adm-com-lab-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv .adm-com-lab-btn[data-empty] > span { color: var(--adm-text-muted); }
-.pv .adm-com-lab-btn .ico { flex: none; color: var(--adm-text-muted); }
+/* A prévia usa as classes do feed de propósito (ver o comentário no componente): o que muda lá
+   muda aqui. Só a moldura é daqui. */
+.pv .adm-persona-pv { display: flex; gap: 12px; padding: 16px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--adm-surface); }
+.pv .adm-persona-pv .adm-com-body { min-width: 0; }
+.pv .adm-persona-pv .adm-com-meta { flex-wrap: wrap; }
+/* O que ainda não foi escrito fica cinza e sem peso: é lugar reservado, não um valor. Vale para o
+   nome E para o @ — sem isso, "@usuário" vazio parecia um @ digitado. */
+.pv .adm-persona-pv-wait { color: var(--adm-text-muted); font-weight: 400; opacity: .72; }
+.pv .adm-persona-pv-at { margin: 4px 0 0; color: var(--adm-text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-persona-pv-d { margin: 8px 0 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.pv .adm-persona-pv-note { color: var(--adm-text-muted); font-size: 12px; line-height: 1.45; }
 
-.pv .adm-com-lab-pop { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(300px, calc(100vw - 32px)); padding: 10px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--adm-surface); box-shadow: 0 18px 40px -16px rgba(5,5,5,.45); }
-.pv .adm-com-lab-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; scrollbar-width: thin; }
-.pv .adm-com-lab-row { display: flex; align-items: center; gap: 4px; }
-.pv .adm-com-lab-pick { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; padding: 8px; border-radius: 14px; text-align: left; font-size: 13.5px; transition: background .2s; }
-.pv .adm-com-lab-pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv .adm-com-lab-pick:hover { background: var(--adm-hover); }
-.pv .adm-com-lab-pick:focus-visible { outline: none; box-shadow: var(--adm-ring); }
-.pv .adm-com-lab-pick .ico { margin-left: auto; flex: none; color: var(--adm-brand-text); }
-
-/* Renomear e excluir ficam discretos: quem abre a lista quase sempre vem só escolher. */
-.pv .adm-com-lab-act { flex: none; padding: 6px 8px; border-radius: 10px; color: var(--adm-text-muted); font-size: 12px; transition: background .2s, color .2s; }
-.pv .adm-com-lab-act:hover { background: var(--adm-hover); color: var(--ink); }
-.pv .adm-com-lab-act:focus-visible { outline: none; box-shadow: var(--adm-ring); }
-
-.pv .adm-com-lab-edit { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
-.pv .adm-com-lab-edit .adm-input { min-width: 0; flex: 1 1 auto; }
-.pv .adm-com-lab-edit .btn { flex: none; }
-.pv .adm-com-lab-del { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 14px; background: var(--adm-hover); }
-.pv .adm-com-lab-del p { margin: 0; font-size: 12.5px; line-height: 1.45; }
-.pv .adm-com-lab-msg { margin: 4px 6px 8px; font-size: 12.5px; color: var(--adm-text-muted); }
-.pv .adm-com-lab-err { margin: 8px 6px 2px; font-size: 12.5px; color: var(--adm-bad); }
-
-/* Criar fica DEPOIS da lista, separado — mesma razão do "Novo personagem": é uma saída para quem
-   não achou o que procurava, não mais uma opção entre as etiquetas. */
-.pv .adm-com-lab-new { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 12px; border-top: 1.5px solid var(--line); color: var(--adm-brand-text); font-size: 12.5px; font-weight: 600; }
-.pv .adm-com-lab-new:focus-visible { outline: none; box-shadow: var(--adm-ring); }
-
+/* Abaixo de 960px a casca `ntw` esconde o painel da prévia (prototype.css) — igual ao Criar grupo
+   e ao pop-up. Não restauro: seria esta tela sozinha se comportando diferente das irmãs. */
 @media (max-width: 560px) {
-  /* Em pé, 150px ao lado do nome deixam os dois apertados: a etiqueta desce para a própria linha. */
+  .pv .adm-persona-top { grid-template-columns: minmax(0, 1fr); }
   .pv .adm-persona-nm { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Na coluna estreita da foto, a prévia e o botão ficam um sobre o outro: lado a lado (o padrão do
-   campo, pensado para a capa deitada de 200px) a coluna ficaria quase tão larga quanto os campos. */
-.pv .adm-persona-top .adm-media-row { flex-direction: column; align-items: flex-start; gap: 10px; }
-.pv .adm-persona-top .adm-media-act { align-items: stretch; }
+.pv .adm-com-lab { position: relative; }
+.pv .adm-com-lab-btn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; }
+.pv .adm-com-lab-btn > span:not(.adm-com-lab-amostra) { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-com-lab-btn[data-empty] > span { color: var(--adm-text-muted); }
+.pv .adm-com-lab-btn .ico { flex: none; color: var(--adm-text-muted); }
 
-@media (max-width: 560px) {
-  /* Em pé não cabem duas colunas sem espremer o nome: a foto sobe e os campos ficam inteiros. */
-  .pv .adm-persona-top { grid-template-columns: minmax(0, 1fr); }
-}
+/* `fixed` porque o corpo do diálogo rola e cortava o popover; z-index acima de 91, que é o da
+   casca do diálogo (`.ovw`, prototype.css) — com 60 ele ficava ATRÁS do formulário. O tamanho e a
+   posição vêm do cálculo do kit, em JS. */
+.pv .adm-com-lab-pop { position: fixed; z-index: 100; overflow: auto; overscroll-behavior: contain; padding: 12px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--adm-surface); box-shadow: 0 18px 40px -16px rgba(5,5,5,.45); }
+
+/* Uma linha de cabeçalho com o único interruptor de modo: escolher ou editar. Antes cada etiqueta
+   carregava "Renomear" e "Excluir" em texto, e era isso que poluía a caixa inteira. */
+.pv .adm-com-lab-topo { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.pv .adm-com-lab-topo:empty { display: none; }
+.pv .adm-com-lab-load { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
+.pv .adm-com-lab-modo { display: inline-flex; align-items: center; min-height: var(--adm-hit); padding: 3px 10px; border-radius: 999px; color: var(--adm-brand-text); font-size: 12px; font-weight: 600; transition: background .2s; }
+.pv .adm-com-lab-modo:hover { background: var(--adm-hover); }
+.pv .adm-com-lab-modo:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+
+/* As etiquetas aparecem como os chips que elas são: escolher mostra o que se vai ter, em vez do
+   nome numa lista. */
+.pv .adm-com-lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* O nome vai até 40 letras e o chip tem altura fixa: sem isto um nome longo quebra em duas linhas
+   dentro de 22px. Corto só aqui; no feed o chip fica como está. */
+.pv .adm-com-lab-escolha .adm-com-chip { max-width: 204px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* `--adm-hit` (40px) é o alvo de toque do kit. O chip continua com 22px de altura visual; quem
+   cresce é a área clicável à volta dele, como `.adm-ep-opt` faz no seletor do kit. */
+.pv .adm-com-lab-escolha { display: inline-flex; align-items: center; gap: 2px; min-height: var(--adm-hit); padding: 3px 8px; border-radius: 999px; cursor: pointer; transition: box-shadow .2s; }
+.pv .adm-com-lab-escolha:hover { box-shadow: inset 0 0 0 2px var(--line); }
+.pv .adm-com-lab-escolha:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--adm-brand-text); }
+.pv .adm-com-lab-escolha[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.pv .adm-com-lab-escolha .ico { flex: none; color: var(--adm-text-muted); }
+/* "Nova" é tracejada: é a única que ainda não existe. */
+.pv .adm-com-lab-nova .adm-com-chip { gap: 4px; background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--adm-text-muted); border-style: dashed; }
+
+.pv .adm-com-lab-form { margin-top: 12px; padding-top: 12px; border-top: 1.5px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.pv .adm-com-lab-nome { width: 100%; }
+.pv .adm-com-lab-acoes { display: flex; align-items: center; gap: 8px; }
+.pv .adm-com-lab-acoes .btn { flex: none; }
+/* Excluir fica longe de Salvar e sem peso de botão: é o que não se faz por engano. */
+.pv .adm-com-lab-excluir { padding: 6px 2px; color: var(--adm-bad); font-size: 12px; font-weight: 600; }
+.pv .adm-com-lab-excluir:hover { text-decoration: underline; }
+.pv .adm-com-lab-excluir:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.pv .adm-com-lab-del { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--adm-hover); }
+.pv .adm-com-lab-del p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+
+.pv .adm-com-lab-msg { margin: 4px 2px; font-size: 12.5px; color: var(--adm-text-muted); }
+.pv .adm-com-lab-err { margin: 10px 2px 0; font-size: 12.5px; color: var(--adm-bad); }
+
+/* A amostra da cor: o par do chip num quadradinho — fundo e anel da cor do texto, que é o chip em
+   miniatura. `aria-hidden` porque o nome da cor já vem do rádio ao lado. */
+.pv .adm-com-lab-amostra { flex: none; width: 22px; height: 22px; border-radius: 8px; background: var(--chip-bg, var(--bg)); box-shadow: inset 0 0 0 3px var(--chip-fg, var(--line)); }
+.pv .adm-com-lab-btn .adm-com-lab-amostra { width: 16px; height: 16px; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--chip-fg, var(--line)); }
+.pv .adm-com-lab-amostra[data-sem-cor] { background: var(--bg); box-shadow: inset 0 0 0 3px var(--line); }
+
+.pv .adm-com-lab-cores { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 0; border: 0; }
+.pv .adm-com-lab-cores legend { padding: 0 0 6px; color: var(--adm-text-muted); font-size: 11.5px; font-weight: 600; }
+/* Raio 11, não 999: o anel da escolhida tem de seguir a forma da amostra (quadrado arredondado),
+   senão fica um círculo em volta de um quadrado. */
+.pv .adm-com-lab-cor { display: inline-flex; align-items: center; justify-content: center; min-width: var(--adm-hit); min-height: var(--adm-hit); padding: 3px; border-radius: 11px; cursor: pointer; transition: box-shadow .2s; }
+.pv .adm-com-lab-cor input { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pv .adm-com-lab-cor:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+.pv .adm-com-lab-cor:has(input:focus-visible) { outline: 2px solid var(--adm-brand-text); outline-offset: 1px; }
 
 .pv .adm-insp { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
 @media (max-width: 640px) { .pv .adm-insp { grid-template-columns: minmax(0, 1fr); } .pv .adm-insp-stage { max-width: 220px; margin: 0 auto; } }

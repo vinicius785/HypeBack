@@ -176,3 +176,12 @@ export const PLATFORM_ADMIN_BADGE_TITLE = "Tem acesso ao Admin da plataforma";
  * não muda nada até a API ser atualizada. Por isso foge da forma dos outros erros, de propósito.
  */
 export const ROUTE_MISSING = "O servidor ainda não tem esta função. Ela funciona depois que a API for atualizada.";
+
+/**
+ * A API recusa campo que ainda não conhece (`forbidNonWhitelisted`), e recusa a REQUISIÇÃO INTEIRA:
+ * mandar `color` antes de ela subir não cria a etiqueta em cinza — não cria nada. A mensagem tem de
+ * dizer isso, senão o administrador fecha o diálogo achando que deu certo. O formulário fica aberto
+ * com o que ele digitou, então o caminho de saída é escolher "Sem cor" e salvar de novo.
+ */
+export const COLOR_MISSING =
+  'Nada foi salvo: o servidor ainda não aceita cor nas etiquetas. Escolha "Sem cor" e tente de novo.';
