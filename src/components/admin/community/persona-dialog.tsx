@@ -146,7 +146,10 @@ export function PersonaDialog({
                   className="adm-input"
                   value={name}
                   maxLength={PERSONA_NAME_MAX}
-                  placeholder="Como aparece nas publicações"
+                  /* Um exemplo, não uma explicação: o campo divide a linha com a Etiqueta e só cabem
+                     ~13 caracteres — "Como aparece nas publicações" aparecia cortado em "Como aparece na".
+                     Combina com o exemplo do @usuário logo abaixo. */
+                  placeholder="Equipe Hype"
                   aria-invalid={touched && nameBad ? true : undefined}
                   data-adm-autofocus
                   readOnly={busy}
