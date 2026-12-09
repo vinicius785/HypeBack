@@ -242,7 +242,7 @@
   /* Numa tela estreita o corpo do comentário tem ~152px (o grid já reserva avatar e lixeira), e a
      caixa de resposta ainda perdia 32px para a cara de quem assina. Empilhada, ela recupera esses
      32px — é o mesmo que a caixa do feed faz, e pelo mesmo motivo. */
-  .pv .adm-com-c-caixa { flex-direction: column; align-items: stretch; gap: 6px; }
+  .pv .adm-com-c-caixa { flex-direction: column; align-items: stretch; gap: 8px; }
   .pv .adm-com-skel { padding: 8px 20px 12px; }
   .pv .adm-com-more { padding: 0 20px 18px; }
 }
