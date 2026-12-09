@@ -3,6 +3,7 @@
  * tira o topo; arquivado ganha a faixa de somente consulta; ativo fica como sempre. Fica em `src/test` e não ao
  * lado do layout: tudo dentro de `src/screens` é lido pelo gerador de rotas.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,11 +47,27 @@ afterEach(() => {
   delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
 });
 
+/**
+ * O layout monta o `PlatformInviteCard`, que chama `useQuery` para ver se a pessoa tem convite da
+ * equipe da plataforma esperando. No app real o `QueryClientProvider` está em `src/screens/__root.tsx`,
+ * ACIMA deste layout — por isso a tela funciona. Era só este teste que montava o layout sem ele, e
+ * nove casos morriam com "No QueryClient set" antes de chegar ao que cada um checava.
+ *
+ * O cartão entrou no commit cc7ad71 (#101, convite por e-mail para a equipe) e este arquivo não foi
+ * junto. Cliente novo por render para um teste não ver o cache do outro.
+ */
+let clienteAtual: QueryClient;
+const cliente = () => clienteAtual;
+const renderLayout = () => {
+  clienteAtual = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(createElement(QueryClientProvider, { client: clienteAtual }, createElement(Layout)));
+};
+
 const main = (container: HTMLElement) => container.querySelector("main") as HTMLElement;
 
 describe("(app)/_layout e o estado do workspace", () => {
   it("ativo: menu, topo e página, sem faixa nem bloqueio", () => {
-    const { container } = render(createElement(Layout));
+    const { container } = renderLayout();
     expect(screen.getByTestId("sidebar")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-nav")).toBeInTheDocument();
     expect(screen.getByTestId("header")).toBeInTheDocument();
@@ -60,7 +77,7 @@ describe("(app)/_layout e o estado do workspace", () => {
   });
 
   it("o socket do chat da equipe fica acima do topo e das páginas (o botão de chat troca de tela, a conexão não cai)", () => {
-    const { container } = render(createElement(Layout));
+    const { container } = renderLayout();
     const provider = screen.getByTestId("team-chat-provider");
     expect(provider).toContainElement(screen.getByTestId("header"));
     expect(provider).toContainElement(main(container));
@@ -69,14 +86,14 @@ describe("(app)/_layout e o estado do workspace", () => {
 
   it("detalhe da campanha (sem Header): o provedor continua montado", () => {
     ctx.pathname = "/campaigns/abc";
-    const { container } = render(createElement(Layout));
+    const { container } = renderLayout();
     expect(screen.queryByTestId("header")).not.toBeInTheDocument();
     expect(screen.getByTestId("team-chat-provider")).toContainElement(main(container));
   });
 
   it("arquivado: a faixa 'somente consulta' fica entre o topo e a página, que segue funcionando", () => {
     ctx.status = "archived";
-    const { container } = render(createElement(Layout));
+    const { container } = renderLayout();
     const banner = screen.getByRole("status");
     expect(banner).toHaveTextContent("Workspace arquivado — somente consulta");
     expect(screen.getByTestId("header").compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -87,7 +104,7 @@ describe("(app)/_layout e o estado do workspace", () => {
 
   it("suspenso: a tela de bloqueio ocupa a área de conteúdo, sem a página nem o topo (que chama a API do workspace)", () => {
     ctx.status = "suspended";
-    const { container } = render(createElement(Layout));
+    const { container } = renderLayout();
     expect(within(main(container)).getByTestId("bloqueio")).toBeInTheDocument();
     expect(screen.queryByTestId("outlet")).not.toBeInTheDocument();
     expect(screen.queryByTestId("header")).not.toBeInTheDocument();
@@ -95,7 +112,7 @@ describe("(app)/_layout e o estado do workspace", () => {
 
   it("suspenso: o menu (e com ele o seletor de workspace) e a barra do celular continuam, para trocar de workspace", () => {
     ctx.status = "suspended";
-    render(createElement(Layout));
+    renderLayout();
     expect(screen.getByTestId("sidebar")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-nav")).toBeInTheDocument();
   });
@@ -103,7 +120,7 @@ describe("(app)/_layout e o estado do workspace", () => {
   it("suspenso, em Meu perfil: a página abre (é da conta), o topo segue de fora", () => {
     ctx.status = "suspended";
     ctx.pathname = "/settings";
-    const { container } = render(createElement(Layout));
+    const { container } = renderLayout();
     expect(within(main(container)).getByTestId("outlet")).toBeInTheDocument();
     expect(screen.queryByTestId("bloqueio")).not.toBeInTheDocument();
     expect(screen.queryByTestId("header")).not.toBeInTheDocument();
@@ -112,7 +129,7 @@ describe("(app)/_layout e o estado do workspace", () => {
   it("o detalhe da campanha traz a própria barra de topo: sem Header, mas a faixa de arquivado aparece", () => {
     ctx.pathname = "/campaigns/abc";
     ctx.status = "archived";
-    const { container } = render(createElement(Layout));
+    const { container } = renderLayout();
     expect(screen.queryByTestId("header")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(within(main(container)).getByTestId("outlet")).toBeInTheDocument();
@@ -120,11 +137,13 @@ describe("(app)/_layout e o estado do workspace", () => {
 
   it("a rolagem ao topo a cada página nova segue como antes", () => {
     ctx.pathname = "/financial";
-    const { rerender } = render(createElement(Layout));
+    const { rerender } = renderLayout();
     expect(screen.getByTestId("header")).toBeInTheDocument();
     ctx.scrollTo.mockClear();
     ctx.pathname = "/creators";
-    rerender(createElement(Layout));
+    // O `rerender` precisa do MESMO provedor da primeira montagem, senão o React remonta a árvore
+    // inteira e o que se mede deixa de ser "trocou de página": vira "montou de novo".
+    rerender(createElement(QueryClientProvider, { client: cliente() }, createElement(Layout)));
     expect(ctx.scrollTo).toHaveBeenCalledWith({ top: 0 });
   });
 });

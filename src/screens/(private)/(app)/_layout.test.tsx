@@ -1,4 +1,5 @@
 import type React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,9 +27,20 @@ vi.mock("@/components/workspace-state/workspace-state-slots", () => ({
 import { Route } from "./_layout";
 
 const Layout = (Route as unknown as { component: () => React.JSX.Element }).component;
+
+/**
+ * Mesma razão do `src/test/app-layout-workspace-state.test.tsx`: o layout monta o
+ * `PlatformInviteCard`, que chama `useQuery`. No app o `QueryClientProvider` vem de
+ * `src/screens/__root.tsx`, acima daqui; só os testes montavam o layout sem ele.
+ */
+const comProvedor = (no: React.ReactNode) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    {no}
+  </QueryClientProvider>
+);
 const topTitle = (path: string) => {
   h.pathname = path;
-  const { unmount } = render(<Layout />);
+  const { unmount } = render(comProvedor(<Layout />));
   const text = screen.getByTestId("top-title").textContent;
   unmount();
   return text;
