@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminAvatar, AdminErrorState, AdminListSkeleton } from "@/components/admin/platform";
 import { I } from "@/components/prototype/ui";
 import { useCommunityMembers } from "@/hooks/use-community-members";
-import type { CommunityMember } from "@/shared/services/community-members";
+import type { CommunityLabel, CommunityMember } from "@/shared/services/community-members";
+import { CommunityLabelChip } from "./community-label-chip";
 
 /**
  * De quem sai a publicação. Só contas com selo entram: a API recusa quem não tem
@@ -22,15 +23,23 @@ export interface AuthorOption {
   username: string | null;
   avatarUrl: string | null;
   isPersona: boolean;
+  /** A etiqueta do personagem — "Segurança", "Suporte" —, que é a FUNÇÃO dele. Nula para quem não tem. */
+  label: CommunityLabel | null;
 }
 
-function toOption(member: CommunityMember): AuthorOption {
+/**
+ * O único lugar que converte um membro em conta escolhível. Era montado à mão aqui e de novo no
+ * composer, e ao somar a etiqueta um dos dois ficou para trás — o compilador pegou, mas da próxima
+ * vez pode ser um campo opcional, que ele não pega.
+ */
+export function toAuthorOption(member: CommunityMember): AuthorOption {
   return {
     id: member.id,
     name: member.name,
     username: member.username,
     avatarUrl: member.avatar_url,
     isPersona: member.is_persona === true,
+    label: member.label ?? null,
   };
 }
 
@@ -65,7 +74,7 @@ export function CommunityAuthorPicker({
   // A consulta só existe com a lista aberta: o feed não vai buscar contas oficiais a cada carga.
   const members = useCommunityMembers({ filter: "verified" }, { enabled: open });
   const options = useMemo<AuthorOption[]>(
-    () => (members.data?.pages ?? []).flatMap((page) => page.items).slice(0, limit).map(toOption),
+    () => (members.data?.pages ?? []).flatMap((page) => page.items).slice(0, limit).map(toAuthorOption),
     [members.data, limit],
   );
 
@@ -165,9 +174,15 @@ export function CommunityAuthorPicker({
                     >
                       <AdminAvatar name={option.name} photo={option.avatarUrl} size={36} />
                       <span className="adm-com-who-txt">
-                        <b>{option.name}</b>
-                        {/* Sem "· Personagem" no fim: a seção acima já diz isso, e repetir em cada
-                            linha era o que fazia a lista parecer um amontoado. */}
+                        <span className="adm-com-who-nome">
+                          <b>{option.name}</b>
+                          {/* A etiqueta é a função do personagem, e é por ela que se escolhe de
+                              qual conta falar — "Segurança" fala de senha, "Suporte" responde
+                              dúvida. Sem ela a lista é um monte de nome e foto, e só quem já
+                              decorou sabe quem é quem. Não é o "· Personagem" que saiu daqui:
+                              aquilo repetia o título da seção; esta diz o que a seção não diz. */}
+                          {option.label ? <CommunityLabelChip label={option.label} /> : null}
+                        </span>
                         <small>{option.username ? `@${option.username}` : "sem @"}</small>
                       </span>
                       {value?.id === option.id ? <I n="check" cls="sm" /> : null}

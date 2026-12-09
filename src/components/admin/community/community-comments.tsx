@@ -20,6 +20,8 @@ import {
   adminToast,
 } from "@/components/admin/platform";
 import { ChatComposer } from "@/components/chat/composer";
+import { isAdminApiError } from "@/lib/admin/admin-client";
+import { describeAdminError } from "@/lib/admin/admin-errors";
 import { linkify } from "@/components/chat/linkify";
 import { userDetailLink } from "@/components/admin/users/admin-users-links";
 import {
@@ -168,14 +170,32 @@ function CommentRow({
 
         {openReplies ? (
           replies.isError ? (
-            <AdminErrorState
-              compact
-              title="Não foi possível carregar as respostas"
-              error={replies.error}
-              message={commentsErrorMessage(replies.error)}
-              onRetry={() => void replies.refetch()}
-              retrying={replies.isRefetching}
-            />
+            /* Na mesma lista, "Carregando…" é uma linha discreta de 13px; o erro tem que ter o
+               mesmo tamanho. O AdminErrorState, mesmo `compact`, empilha ícone, título, texto e
+               botão — é estado de PÁGINA, e dentro de um fio de respostas parecia que a tela
+               inteira tinha quebrado por causa de um fio que não carregou. O resto do painel
+               continua ali, legível, e é isso que a tela tem que dizer.
+
+               O "Tentar de novo" some quando repetir não pode dar certo (registro que não existe,
+               permissão que falta), pela mesma razão do AdminErrorState: botão que não adianta é
+               promessa falsa. */
+            <p className="adm-com-c-load" role="alert">
+              {commentsErrorMessage(replies.error) ??
+                (isAdminApiError(replies.error)
+                  ? describeAdminError(replies.error)
+                  : "Não foi possível carregar as respostas.")}{" "}
+              {!isAdminApiError(replies.error, "NOT_FOUND") &&
+              !isAdminApiError(replies.error, "FORBIDDEN") ? (
+                <button
+                  type="button"
+                  className="adm-textlink"
+                  disabled={replies.isRefetching}
+                  onClick={() => void replies.refetch()}
+                >
+                  {replies.isRefetching ? "Tentando…" : "Tentar de novo"}
+                </button>
+              ) : null}
+            </p>
           ) : (
             <ul className="adm-com-c-replies">
               {replyItems.map((reply) => (

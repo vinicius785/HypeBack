@@ -123,14 +123,21 @@ describe("comentários no feed", () => {
     expect(screen.queryByRole("link", { name: "Bruno Lima" })).toBeNull();
   });
 
-  it("sem comentário, a contagem não vira botão", async () => {
+  it("sem comentário, a contagem abre o painel — é lá que se escreve o primeiro", async () => {
     posts.list.mockResolvedValue(postPage([makePost({ comments_count: 0 })]));
+    posts.comments.mockResolvedValue(commentPage([]));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderFeed();
 
-    await screen.findByText("Gravei um vídeo novo hoje!");
+    // Este teste já afirmou o contrário, e estava certo: enquanto o painel só LIA, abrir o vazio
+    // prometia o que não existe. Virou defeito no dia em que o painel passou a ser também onde se
+    // comenta — a publicação sem nenhum comentário é justamente a que precisa receber o primeiro,
+    // e era a única em que não dava para escrever.
+    const botao = await screen.findByRole("button", { name: "Comentar na publicação de Marina Alves" });
     expect(screen.getByText("0 comentários")).toBeInTheDocument();
-    // botão que abre o vazio promete o que não existe
-    expect(screen.queryByRole("button", { name: /comentários da publicação/ })).not.toBeInTheDocument();
+    await user.click(botao);
+
+    expect(await screen.findByRole("region", { name: "Comentar nesta publicação" })).toBeInTheDocument();
   });
 
   it("as respostas só são buscadas quando o fio é aberto", async () => {

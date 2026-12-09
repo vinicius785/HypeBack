@@ -624,3 +624,11 @@
 /* Cabeçalho do grupo: nome com selo e uma linha de etiquetas (participantes, acesso, situação e criação). */
 .pv .gpx-seal { display: inline-grid; place-items: center; margin-left: 8px; vertical-align: middle; color: var(--brand); }
 .pv .gpx-seal .ico { width: 22px; height: 22px; }
+
+/* A etiqueta ao lado do nome no "Enviando como": é por ela que se vê a função de cada personagem.
+   O nome continua encolhendo com reticências e a etiqueta não encolhe — o contrário deixaria
+   "Segurança" virar "Segu…", que é justamente o que se foi ler. Chip de 18px como no comentário
+   (.adm-com-c-meta), não os 22px do feed: a linha aqui tem 36px de foto e duas linhas de texto. */
+.pv .adm-com-who-nome { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pv .adm-com-who-nome b { min-width: 0; }
+.pv .adm-com-who-nome .adm-com-chip { flex: none; height: 18px; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
