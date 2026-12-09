@@ -196,6 +196,16 @@
 .pv .adm-com-c-more { padding: 4px 0; font-size: 12.5px; }
 .pv .adm-com-c-load { margin: 0; padding: 4px 0; color: var(--adm-text-muted); font-size: 13px; }
 
+/* Comentar e responder. A caixa de cima reusa o cartão do feed (`.adm-com-send`): é a mesma
+   coisa — escrever como alguém —, então não ganha um segundo desenho. */
+.pv .adm-com-cs-send { margin: 0 0 12px; }
+.pv .adm-com-c-acoes { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pv .adm-com-c-caixa { margin: 8px 0 0; display: flex; align-items: flex-start; gap: 8px; }
+.pv .adm-com-c-caixa > .tc-f { flex: 1 1 auto; min-width: 0; }
+/* `.tc-f` traz 18px + área segura, pensado para o composer colado no pé de uma conversa; embutido
+   numa linha isso vira um buraco. O `.adm-com-send` zera pelo mesmo motivo. */
+.pv .adm-com-c-caixa .tc-f { padding: 0; border-top: none; background: transparent; }
+
 .pv .adm-com-media { display: block; margin-top: 10px; max-width: min(100%, 420px); max-height: 320px; border-radius: var(--adm-r-md); background: #000; }
 .pv .adm-com-stats { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--adm-text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pv .adm-com-stats > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -229,6 +239,30 @@
 @media (max-width: 560px) {
   .pv .adm-com-item { padding: 16px 20px; gap: 6px 12px; }
   .pv .adm-com-c-replies { padding-left: 20px; }
+  /* Numa tela estreita o corpo de um comentário sobrava com 152px: o painel vive na coluna de
+     conteúdo da publicação e recua DUAS vezes, uma pelo avatar do post e outra pelo de cada
+     comentário. Estreito para ler, e inviável para escrever. Aqui o painel larga essa coluna e
+     usa a largura do cartão.
+
+     Os dois lados saem do CSS, não de régua na tela. À esquerda, o avatar da publicação (44px,
+     regra .adm-com-item) mais o vão desta mesma consulta (12px). À direita, a coluna da lixeira:
+     ela é `auto` e vale o botão (--adm-hit) menos os 10px que o invólucro avança sobre o padding
+     para encostar no canto (regra .adm-com-item > .adm-tip-wrap), mais o mesmo vão.
+
+     A coluna continua `auto` de propósito. Fixá-la em --adm-hit daria um painel do mesmo tamanho,
+     mas o invólucro é inline-flex sem largura: esticado pela coluna, ele soltaria o botão do canto
+     e a lixeira da publicação andaria 10px para dentro, saindo do prumo com a do comentário. */
+  .pv .adm-com-cs { margin-left: -56px; margin-right: calc((var(--adm-hit) - 10px + 12px) * -1); }
+
+  /* Com o painel na largura do cartão, a lixeira do comentário passa a ficar na mesma vertical da
+     lixeira da publicação — e ali se via que uma avança 6px sobre o padding e a outra 10px. Antes
+     elas estavam a 60px de distância e ninguém comparava; agora igualam. */
+  .pv .adm-com-c > .adm-tip-wrap { margin: -4px -10px 0 0; }
+
+  /* Mesmo com o painel usando a largura do cartão, a caixa de resposta perderia 32px para a cara
+     de quem assina. Empilhada, ela recupera esses 32px — é o mesmo que a caixa do feed faz, e pelo
+     mesmo motivo. */
+  .pv .adm-com-c-caixa { flex-direction: column; align-items: stretch; gap: 8px; }
   .pv .adm-com-skel { padding: 8px 20px 12px; }
   .pv .adm-com-more { padding: 0 20px 18px; }
 }

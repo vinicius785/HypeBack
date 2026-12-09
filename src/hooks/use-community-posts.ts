@@ -12,7 +12,9 @@ import {
 import {
   createCommunityPost,
   deleteCommunityPost,
+  createPostComment,
   deletePostComment,
+  type CreatePostCommentInput,
   listCommunityPosts,
   listPostCommentReplies,
   listPostComments,
@@ -140,6 +142,23 @@ export function usePostCommentReplies(
     retry: commentsRetry,
     staleTime: 15 * 1000,
     refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Comenta numa publicação, ou responde um comentário.
+ *
+ * Invalida tudo, como o excluir ao lado e pelo mesmo motivo: o `comments_count` da publicação
+ * muda, e ele aparece no feed. Mostrar o comentário novo com o contador velho seria mentir
+ * num número que o servidor entrega certo.
+ */
+export function useCreatePostComment(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Omit<CreatePostCommentInput, "postId">) => createPostComment({ ...input, postId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: communityPostKeys.all });
+    },
   });
 }
 

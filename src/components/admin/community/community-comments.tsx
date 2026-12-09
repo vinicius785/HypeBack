@@ -7,7 +7,7 @@
  * As respostas são de 1 nível (é o que a API guarda) e vêm por outra rota, abertas fio a
  * fio pelo mesmo motivo.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CommunityLabelChip } from "./community-label-chip";
 
 import {
@@ -19,15 +19,20 @@ import {
   AdminLoadMore,
   adminToast,
 } from "@/components/admin/platform";
+import { ChatComposer } from "@/components/chat/composer";
 import { linkify } from "@/components/chat/linkify";
 import { userDetailLink } from "@/components/admin/users/admin-users-links";
 import {
+  useCreatePostComment,
   usePostCommentReplies,
   usePostComments,
   useDeletePostComment,
 } from "@/hooks/use-community-posts";
 import { formatDateTime, formatInt, formatRelativeTime } from "@/lib/admin/format";
-import type { PostComment } from "@/shared/services/community-posts";
+import { ROUTE_MISSING } from "@/lib/admin/labels";
+import { COMMENT_CONTENT_MAX, type PostComment } from "@/shared/services/community-posts";
+
+import { CommunityAuthorPicker, type AuthorOption } from "./community-author-picker";
 
 import { VerifiedBadge } from "./verified-badge";
 
@@ -51,6 +56,26 @@ function commentsErrorMessage(error: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Erro ao comentar ou responder.
+ *
+ * O 404 aqui é AMBÍGUO: ou a rota ainda não subiu, ou o alvo deixou de existir. Mandar esperar um
+ * deploy por causa de um post que alguém apagou é a mesma instrução falsa que o `label_not_found`
+ * dava — por isso o `ROUTE_MISSING` fica por ÚLTIMO, valendo só quando não veio código nenhum.
+ *
+ * Os três códigos já existem na API e já passam pelo filtro dela; nenhum foi inventado aqui.
+ */
+function sendCommentError(err: unknown): string {
+  const code = (err as { code?: string } | null)?.code;
+  const status = (err as { status?: number } | null)?.status;
+  if (code === "post_not_found") return "Esta publicação não existe mais. Alguém pode tê-la removido.";
+  if (code === "comment_not_found") return "Esse comentário não existe mais. Alguém pode tê-lo removido.";
+  // A mesma frase da caixa de publicar: é o mesmo código e o mesmo erro, então é o mesmo texto.
+  if (code === "author_not_official") return "Essa conta perdeu o selo de conta oficial. Escolha outra.";
+  if (!code && status === 404) return ROUTE_MISSING;
+  return err instanceof Error && err.message ? err.message : "Não foi possível comentar. Tente novamente.";
+}
+
 function AuthorName({ author }: { author: PostComment["author"] }) {
   if (!USER_ID.test(String(author.id))) return <>{author.name}</>;
   return (
@@ -64,12 +89,25 @@ function CommentRow({
   comment,
   postId,
   onRemove,
+  respondendo,
+  aoResponder,
+  caixaDeResposta,
+  respostasAbertas,
+  aoAlternarRespostas,
 }: {
   comment: PostComment;
   postId: string;
   onRemove: (comment: PostComment) => void;
+  /** Id do comentário cuja caixa de resposta está aberta — uma por vez no painel inteiro. */
+  respondendo: string | null;
+  aoResponder: (comment: PostComment) => void;
+  caixaDeResposta: (comment: PostComment) => ReactNode;
+  /** Sobe para o painel porque responder com sucesso precisa ABRIR as respostas de quem recebeu. */
+  respostasAbertas: ReadonlySet<string>;
+  aoAlternarRespostas: (id: string) => void;
 }) {
-  const [openReplies, setOpenReplies] = useState(false);
+  const openReplies = respostasAbertas.has(comment.id);
+  const aberta = respondendo === comment.id;
   const replies = usePostCommentReplies(postId, comment.id, openReplies);
   const replyItems = replies.data?.pages.flatMap((page) => page.items) ?? [];
   const hasReplies = comment.replies_count > 0;
@@ -92,18 +130,41 @@ function CommentRow({
         </p>
         <p className="adm-com-c-text">{linkify(comment.content)}</p>
 
-        {hasReplies ? (
+        <p className="adm-com-c-acoes">
           <button
             type="button"
             className="adm-textlink adm-com-c-more"
-            aria-expanded={openReplies}
-            onClick={() => setOpenReplies((v) => !v)}
+            data-responder={comment.id}
+            aria-expanded={aberta}
+            aria-controls={`resp-${comment.id}`}
+            onClick={() => aoResponder(comment)}
           >
-            {openReplies
-              ? "Ocultar respostas"
-              : `Ver ${formatInt(comment.replies_count)} ${comment.replies_count === 1 ? "resposta" : "respostas"}`}
+            {aberta ? "Fechar resposta" : "Responder"}
           </button>
+          {hasReplies ? (
+            <button
+              type="button"
+              className="adm-textlink adm-com-c-more"
+              aria-expanded={openReplies}
+              onClick={() => aoAlternarRespostas(comment.id)}
+            >
+              {openReplies
+                ? "Ocultar respostas"
+                : `Ver ${formatInt(comment.replies_count)} ${comment.replies_count === 1 ? "resposta" : "respostas"}`}
+            </button>
+          ) : null}
+        </p>
+
+        {aberta ? (
+          <section
+            className="adm-com-c-caixa"
+            id={`resp-${comment.id}`}
+            aria-label={`Responder a ${comment.author.name}`}
+          >
+            {caixaDeResposta(comment)}
+          </section>
         ) : null}
+
 
         {openReplies ? (
           replies.isError ? (
@@ -118,7 +179,17 @@ function CommentRow({
           ) : (
             <ul className="adm-com-c-replies">
               {replyItems.map((reply) => (
-                <CommentRow key={reply.id} comment={reply} postId={postId} onRemove={onRemove} />
+                <CommentRow
+                  key={reply.id}
+                  comment={reply}
+                  postId={postId}
+                  onRemove={onRemove}
+                  respondendo={respondendo}
+                  aoResponder={aoResponder}
+                  caixaDeResposta={caixaDeResposta}
+                  respostasAbertas={respostasAbertas}
+                  aoAlternarRespostas={aoAlternarRespostas}
+                />
               ))}
               {replies.isPending ? <li className="adm-com-c-load">Carregando…</li> : null}
               {replies.hasNextPage ? (
@@ -150,9 +221,88 @@ function CommentRow({
 export function CommunityComments({ postId, count }: { postId: string; count: number }) {
   const [removing, setRemoving] = useState<PostComment | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  /**
+   * De quem sai o comentário: UMA escolha para o painel inteiro, valendo para a caixa de cima e
+   * para toda resposta. Um seletor por linha deixaria responder como dois personagens diferentes
+   * na mesma conversa sem ninguém perceber.
+   */
+  const [author, setAuthor] = useState<AuthorOption | null>(null);
+  /** Uma caixa de resposta por vez: dois rascunhos meio escritos somem de vista numa lista que rola. */
+  const [respondendo, setRespondendo] = useState<string | null>(null);
+  /** Quais comentários estão com as respostas à mostra. Mora aqui porque o envio precisa abrir. */
+  const [respostasAbertas, setRespostasAbertas] = useState<ReadonlySet<string>>(new Set());
+  const alternarRespostas = (id: string) =>
+    setRespostasAbertas((atual) => {
+      const proximo = new Set(atual);
+      if (!proximo.delete(id)) proximo.add(id);
+      return proximo;
+    });
+  /** O erro mora na caixa que enviou — `null` é a de cima —, senão aparece debaixo da caixa errada. */
+  const [sendError, setSendError] = useState<{ id: string | null; message: string } | null>(null);
   const query = usePostComments(postId, true);
   const remove = useDeletePostComment(postId);
+  const create = useCreatePostComment(postId);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+
+  /**
+   * `parentId` é o comentário em que se clicou Responder — é o que vai para a API, que sobe
+   * sozinha até a raiz e notifica a pessoa certa. `raizId` é onde a resposta VAI APARECER, que é
+   * sempre a raiz: abrir as respostas do item clicado mostraria a lista errada (e, quando ele já
+   * é uma resposta, pediria respostas de uma resposta).
+   */
+  const enviar = (body: string, parentId: string | null, raizId?: string) => {
+    // Como na caixa de publicar: o campo fica vivo e a falta da conta se diz no envio. Bloquear o
+    // campo trocaria o texto de ajuda por "Envio indisponível" e impediria até rascunhar.
+    if (!author) {
+      setSendError({ id: parentId, message: "Escolha de qual conta o comentário sai." });
+      return;
+    }
+    setSendError(null);
+    create.mutate(
+      { content: body, authorId: Number(author.id), parentId },
+      {
+        onSuccess: () => {
+          adminToast.success(parentId ? "Resposta publicada" : "Comentário publicado");
+          if (parentId) {
+            // Sem isto quem respondeu fecha a caixa e não vê a própria resposta: a lista de
+            // respostas só recarrega quando está à mostra.
+            if (raizId) setRespostasAbertas((atual) => new Set(atual).add(raizId));
+            // O composer devolve o foco ao próprio campo num rAF, mas ele some junto com a caixa;
+            // o foco cairia no corpo da página. Volta para o botão que a abriu.
+            requestAnimationFrame(() => {
+              document.querySelector<HTMLElement>(`[data-responder="${CSS.escape(parentId)}"]`)?.focus();
+            });
+          }
+          setRespondendo(null);
+        },
+        onError: (err) => setSendError({ id: parentId, message: sendCommentError(err) }),
+      },
+    );
+  };
+
+  const caixa = (parentId: string | null, nome?: string, raizId?: string) => (
+    <>
+      {/* Na resposta o seletor não aparece, e o campo diz "Responder a Fulano" — a quem, não por
+          quem. Rolado para baixo dá para esquecer que se fala como personagem, e quem recebe o
+          aviso no celular vê o personagem. A cara de quem assina resolve sem repetir o controle. */}
+      {parentId && author ? (
+        <AdminAvatar name={author.name} photo={author.avatarUrl} size={24} />
+      ) : null}
+      <ChatComposer
+      // Muda com o autor e com o alvo: o composer devolve o foco ao campo quando isto muda.
+      // Sem o autor aqui: ele é o mesmo para as duas caixas, e trocá-lo faria as duas correrem o
+      // efeito de foco — a de baixo venceria e roubaria o cursor de quem estava na de cima.
+      conversationId={parentId ?? postId}
+      // O motivo diz ONDE escolher: numa resposta, o seletor pode estar rolado para fora da vista.
+      blockedReason={null}
+      maxBody={COMMENT_CONTENT_MAX}
+      sending={create.isPending}
+      error={sendError && sendError.id === parentId ? sendError.message : null}
+      placeholder={nome ? `Responder a ${nome}` : "Escreva um comentário"}
+      onSend={({ body }) => enviar(body, parentId, raizId)}
+      />
+    </>
+  );
 
   const closeRemove = () => {
     if (remove.isPending) return;
@@ -174,6 +324,16 @@ export function CommunityComments({ postId, count }: { postId: string; count: nu
 
   return (
     <div className="adm-com-cs">
+      {/* FORA do ramo carregando/erro/vazio logo abaixo: os três SUBSTITUEM a lista, e dentro deles
+          a caixa sumiria justo na hora de escrever o primeiro comentário, ou quando a lista falhou. */}
+      {/* Região com nome: o feed tem a própria caixa de publicar logo acima, com o mesmo seletor e
+          o mesmo campo "Mensagem". Sem nome, quem navega por leitor de tela acha dois controles
+          idênticos e não sabe qual escreve no post e qual comenta. */}
+      <section className="adm-com-send adm-com-cs-send" aria-label="Comentar nesta publicação">
+        <CommunityAuthorPicker value={author} onChange={setAuthor} />
+        {caixa(null)}
+      </section>
+
       {query.isPending ? (
         <p className="adm-com-c-load">Carregando comentários…</p>
       ) : query.isError ? (
@@ -195,7 +355,22 @@ export function CommunityComments({ postId, count }: { postId: string; count: nu
         <>
           <ul className="adm-com-c-list">
             {items.map((comment) => (
-              <CommentRow key={comment.id} comment={comment} postId={postId} onRemove={setRemoving} />
+              <CommentRow
+                key={comment.id}
+                comment={comment}
+                postId={postId}
+                onRemove={setRemoving}
+                respostasAbertas={respostasAbertas}
+                aoAlternarRespostas={alternarRespostas}
+                respondendo={respondendo}
+                aoResponder={(c) => {
+                  // Clicar no que já está aberto fecha; clicar noutro move a caixa, levando o erro junto.
+                  setSendError(null);
+                  setRespondendo((atual) => (atual === c.id ? null : c.id));
+                }}
+                // O id que vai para a API é o do item clicado; a raiz é onde a resposta aparece.
+                caixaDeResposta={(c) => caixa(c.id, c.author.name, c.parent_id ?? c.id)}
+              />
             ))}
           </ul>
           {query.hasNextPage ? (
