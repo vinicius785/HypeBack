@@ -28,6 +28,7 @@ import { AccountSituationBadge } from "./account-situation";
 import { AdminUserNetworks } from "./admin-user-networks";
 import { AdminUserTrustSection } from "./admin-user-trust";
 import { AdminUserLinksTab } from "./admin-user-links-tab";
+import { PERSONA_BADGE, PERSONA_BADGE_TITLE, PLATFORM_ADMIN_BADGE_TITLE } from "@/lib/admin/labels";
 import { AdminUserSessionsTab } from "./admin-user-sessions-tab";
 import { userKindText } from "./admin-users-format";
 import { usersListLabel, usersListLink } from "./admin-users-links";
@@ -117,8 +118,15 @@ function AdminUserDetailView({ user }: { user: AdminUserDetail }) {
               {/* conta em cadastro: o texto que a API já manda sobre a etapa em que ela parou fica à vista, ao lado */}
               {user.status === "pending" && user.pending_step?.label ? <span className="adm-muted">{user.pending_step.label}</span> : null}
               <AdminBadge>{userKindText(user.kind)}</AdminBadge>
+              {/* A mesma etiqueta da lista. Se aparecesse lá e sumisse aqui, quem abrisse a ficha
+                  para conferir acharia que se enganou. */}
+              {user.is_persona ? (
+                <AdminBadge tone="brand" title={PERSONA_BADGE_TITLE}>
+                  {PERSONA_BADGE}
+                </AdminBadge>
+              ) : null}
               {user.is_platform_admin ? (
-                <AdminBadge tone="brand" title="Tem acesso ao Admin da plataforma">
+                <AdminBadge tone="brand" title={PLATFORM_ADMIN_BADGE_TITLE}>
                   Admin da plataforma
                 </AdminBadge>
               ) : null}

@@ -2,12 +2,15 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const posts = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn() }));
+const posts = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn(), create: vi.fn() }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock("@/shared/services/community-posts", () => ({
   listCommunityPosts: posts.list,
   deleteCommunityPost: posts.remove,
+  // O composer vive dentro do feed agora, então o mock precisa do que ele importa.
+  createCommunityPost: posts.create,
+  POST_CONTENT_MAX: 2000,
 }));
 vi.mock("sonner", () => ({ toast: toasts }));
 
@@ -336,6 +339,26 @@ describe("CommunityFeed: filtros e paginação", () => {
     expect(await screen.findByText("Mais antiga")).toBeInTheDocument();
     expect(lastQuery()).toMatchObject({ cursor: "cursor-1" });
     expect(screen.queryByRole("button", { name: "Carregar mais" })).not.toBeInTheDocument();
+  });
+});
+
+describe("CommunityFeed: quem publicou", () => {
+  it("personagem leva a etiqueta; o selo sozinho não o separaria de um criador", async () => {
+    // Personagem sai com `is_verified: true` e `is_persona: true` ao mesmo tempo — é assim que a API
+    // responde. Se a etiqueta dependesse do selo, a publicação da plataforma passaria por criador.
+    posts.list.mockResolvedValue(
+      postPage([
+        makePost({ id: "p-persona", content: "Aviso da equipe", author: { id: "u9", name: "Equipe Hype", avatar_url: null, is_verified: true, is_persona: true } }),
+        makePost({ id: "p-gente", content: "Gravei hoje", author: { id: "u2", name: "Bruno Lima", avatar_url: null, is_verified: true } }),
+      ]),
+    );
+    renderFeed();
+
+    const daPlataforma = (await screen.findByText("Aviso da equipe")).closest("li") as HTMLElement;
+    expect(within(daPlataforma).getByText("Personagem")).toBeInTheDocument();
+
+    const dePessoa = screen.getByText("Gravei hoje").closest("li") as HTMLElement;
+    expect(within(dePessoa).queryByText("Personagem")).toBeNull();
   });
 });
 

@@ -799,6 +799,18 @@ describe("lista de usuários: aba Criadores (a mesma lista, só com criadores)",
     expect(screen.getByRole("combobox", { name: "Status da conta" })).toBeInTheDocument();
   });
 
+  it("o personagem fica marcado: sem a etiqueta ele se passa por criador na lista", async () => {
+    // Personagem tem conta ATIVA e selo de conta oficial, então nem o status nem o selo o separam
+    // de um criador de verdade. A etiqueta é a única coisa que separa.
+    const persona = { ...USERS[0], id: 9001, name: "Equipe Hype", kind: "creator" as const, is_persona: true };
+    serve({ rows: [persona, { ...USERS[0], id: 9002, name: "Bernardo Medeiros Moraes", kind: "creator" as const }] });
+    await renderCreators();
+    const linhaPersona = (await screen.findByText("Equipe Hype")).closest('[role="row"]') as HTMLElement;
+    expect(within(linhaPersona).getByText("Personagem")).toBeInTheDocument();
+    const linhaPessoa = screen.getByText("Bernardo Medeiros Moraes").closest('[role="row"]') as HTMLElement;
+    expect(within(linhaPessoa).queryByText("Personagem")).toBeNull();
+  });
+
   it("guarda a própria memória de volta, sem misturar com a de Usuários", async () => {
     forgetListSearch("creators");
     forgetListSearch("users");

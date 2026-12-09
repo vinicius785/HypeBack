@@ -40,6 +40,7 @@ import { CREATORS_LIST_MEMORY_KEY, rememberPeopleTab, USERS_LIST_MEMORY_KEY, use
 import { UserPlatforms } from "./admin-user-platforms";
 import { PeopleIsland } from "@/components/admin/people/people-island";
 import { NewAccountButton } from "@/components/admin/workspaces/new-account-button";
+import { PERSONA_BADGE, PERSONA_BADGE_TITLE, PLATFORM_ADMIN_BADGE_TITLE } from "@/lib/admin/labels";
 import { TrustBadge } from "./admin-user-trust";
 import { AccountSituationBadge } from "./account-situation";
 import { AdminWorkspacePicker, useAdminWorkspaceSelection } from "./admin-workspace-picker";
@@ -172,15 +173,28 @@ export function AdminUsersList({ kind }: { kind?: "creator" } = {}) {
       cell: (user) => {
         const otherKind = user.kind !== expectedKind;
         const badges =
-          otherKind || user.is_platform_admin ? (
+          otherKind || user.is_platform_admin || user.is_persona ? (
             <span className="adm-users-person-badges">
               {otherKind ? (
                 <AdminBadge tone="outline" size="sm">
                   {userKindText(user.kind)}
                 </AdminBadge>
               ) : null}
+              {/* Roxo, como "Admin da plataforma" e como o selo da Comunidade: nesta tela o roxo já
+                  quer dizer "isto é da plataforma, não de uma pessoa". Sem a etiqueta, o personagem
+                  fica no meio dos criadores sem nada que o separe — ele conta como conta ativa.
+                  Divergência registrada: na Comunidade (Equipe, feed e comentários) a mesma
+                  entidade é um chip cinza, porque lá o vizinho é o "Moderador", também cinza, e o
+                  roxo já é do selo de conta oficial. Cada área segue a vizinhança dela. */}
+              {user.is_persona ? (
+                <AdminBadge tone="brand" size="sm" title={PERSONA_BADGE_TITLE}>
+                  {PERSONA_BADGE}
+                </AdminBadge>
+              ) : null}
               {user.is_platform_admin ? (
-                <AdminBadge tone="brand" size="sm">
+                // O balão estava só na ficha. Com duas etiquetas roxas na mesma linha, uma explicada
+                // e outra não, a que fica muda parece a menos importante.
+                <AdminBadge tone="brand" size="sm" title={PLATFORM_ADMIN_BADGE_TITLE}>
                   Admin da plataforma
                 </AdminBadge>
               ) : null}

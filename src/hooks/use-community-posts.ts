@@ -10,11 +10,13 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  createCommunityPost,
   deleteCommunityPost,
   deletePostComment,
   listCommunityPosts,
   listPostCommentReplies,
   listPostComments,
+  type CreateCommunityPostInput,
 } from "@/shared/services/community-posts";
 import { groupKeys } from "@/hooks/use-groups";
 
@@ -69,6 +71,23 @@ export function useCommunityPosts(
     placeholderData: keepPreviousData,
     staleTime: 15 * 1000,
     refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Publica no feed como um dos autores oficiais.
+ *
+ * Invalida o feed inteiro em vez de encaixar o post novo no começo da lista: a ordem do feed é do
+ * servidor (cursor), e enfiar um item à mão deixaria a página e o cursor fora de passo na hora de
+ * carregar mais. O feed tem `staleTime` curto, então a volta é rápida.
+ */
+export function useCreateCommunityPost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCommunityPostInput) => createCommunityPost(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: communityPostKeys.all });
+    },
   });
 }
 

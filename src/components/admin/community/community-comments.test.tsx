@@ -12,6 +12,7 @@ const posts = vi.hoisted(() => ({
   comments: vi.fn(),
   replies: vi.fn(),
   removeComment: vi.fn(),
+  create: vi.fn(),
 }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
@@ -21,6 +22,9 @@ vi.mock("@/shared/services/community-posts", () => ({
   listPostComments: posts.comments,
   listPostCommentReplies: posts.replies,
   deletePostComment: posts.removeComment,
+  // O composer vive dentro do feed agora, então o mock precisa do que ele importa.
+  createCommunityPost: posts.create,
+  POST_CONTENT_MAX: 2000,
 }));
 vi.mock("sonner", () => ({ toast: toasts }));
 
@@ -195,5 +199,24 @@ describe("comentários no feed", () => {
 
     await screen.findByText(/Não foi possível carregar os comentários/);
     expect(posts.comments.mock.calls.length).toBeGreaterThan(1);
+  });
+});
+
+describe("Comentários: quem comentou", () => {
+  it("personagem leva a etiqueta no comentário, como na publicação", async () => {
+    posts.comments.mockResolvedValue(
+      commentPage([
+        makeComment({ id: "c-persona", content: "Resposta da equipe", author: { id: "u9", name: "Equipe Hype", avatar_url: null, is_verified: true, is_persona: true } }),
+        makeComment({ id: "c-gente", content: "Resposta de alguém", author: { id: "5350", name: "Ludmila Moriya", avatar_url: null, is_verified: true } }),
+      ]),
+    );
+    renderFeed();
+    await openComments(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+
+    const daPlataforma = (await screen.findByText("Resposta da equipe")).closest("li") as HTMLElement;
+    expect(within(daPlataforma).getByText("Personagem")).toBeInTheDocument();
+
+    const dePessoa = screen.getByText("Resposta de alguém").closest("li") as HTMLElement;
+    expect(within(dePessoa).queryByText("Personagem")).toBeNull();
   });
 });

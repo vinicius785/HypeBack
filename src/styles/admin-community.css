@@ -11,6 +11,76 @@
 .pv .adm-com-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .pv .adm-com-stack > * { min-width: 0; }
 
+/* ---- Escrever no feed -------------------------------------------------------------------------
+   A caixa fica no TOPO, antes das publicações, e o feed segue abaixo na ordem de sempre. O campo é
+   o `ChatComposer` do projeto (o mesmo do Atendimento, do team-chat, da franquia e dos criadores);
+   aqui só o que é da Comunidade: a cara de quem assina, à esquerda, na mesma linha do campo. */
+.pv .adm-com-send { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 22px; background: var(--adm-surface); }
+
+/* O composer traz o próprio respiro (`padding: 12px 20px 18px`) porque nas outras telas ele é a
+   barra colada no rodapé da conversa, sem nada em volta. Aqui ele mora DENTRO de um cartão que já
+   dá o respiro, e os dois somados jogavam o campo 34px para dentro enquanto o círculo ficava a 14px
+   da borda — medido. Zerado, o cartão manda sozinho.
+
+   A borda de cima some pelo mesmo motivo: lá ela separa a barra de escrever das mensagens que
+   ficam acima dela. Aqui não há nada acima para separar — era um risco cinza atravessando o
+   cartão sem dividir coisa nenhuma. O fundo branco também sai: o cartão já tem o seu. */
+.pv .adm-com-send .tc-f { flex: 1 1 auto; min-width: 0; padding: 0; border-top: none; background: transparent; }
+
+/* O clipe tem 40px e o botão de enviar 44, e a linha alinha pelo rodapé: com 4px de diferença o
+   clipe descia 2px e ficava visivelmente mais baixo que o enviar e que a borda da pílula. Igualado
+   aos 44 do enviar, os dois ficam na mesma altura — e continuam assim quando o texto cresce, que é
+   quando o alinhamento pelo rodapé importa. */
+.pv .adm-com-send .tc-clip { width: 44px; height: 44px; }
+
+/* O círculo de quem assina. Vazio é um traçado — a borda pontilhada é o "falta escolher" que o
+   projeto já usa no envio de capa (`.adm-media-pick`), e aqui ela é o estado inteiro do controle.
+   44px é a altura mínima do gatilho do kit (`.adm-ep-trigger`), então o alvo de toque não encolhe. */
+/* Desce 5px para ficar na MESMA altura do clipe e do botão de enviar: a pílula tem 54px e o
+   círculo 44, então metade da diferença. (Eram 6px enquanto o composer ainda tinha a borda de
+   cima; tirada ela, a conta fechou nos 5.) Com o texto crescendo a pílula desce e o círculo fica
+   com a primeira linha, como o rosto de quem fala numa conversa. */
+.pv .adm-com-who { position: relative; flex: none; margin-top: 5px; }
+.pv .adm-com-who-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1.5px dashed var(--line); color: var(--adm-text-muted); background: transparent; transition: border-color .2s, color .2s; }
+.pv .adm-com-who-btn:hover { border-color: var(--adm-brand-text); color: var(--adm-brand-text); }
+.pv .adm-com-who-btn:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+/* Com a cara escolhida o traçado sai: já não falta nada, e a foto é o próprio contorno. */
+.pv .adm-com-who-btn[data-chosen] { border: none; padding: 0; }
+
+.pv .adm-com-who-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--adm-surface); box-shadow: 0 18px 40px -16px rgba(5,5,5,.45); }
+.pv .adm-com-who-h { margin: 2px 6px 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--adm-text-muted); }
+.pv .adm-com-who-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; scrollbar-width: thin; }
+.pv .adm-com-who-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 14px; text-align: left; transition: background .2s; }
+.pv .adm-com-who-opt:hover { background: var(--adm-hover); }
+.pv .adm-com-who-opt:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.pv .adm-com-who-opt[aria-selected="true"] { background: var(--adm-hover); }
+.pv .adm-com-who-txt { display: flex; flex-direction: column; min-width: 0; }
+.pv .adm-com-who-txt b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-com-who-txt small { font-size: 11.5px; color: var(--adm-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-com-who-opt .ico { margin-left: auto; flex: none; color: var(--adm-brand-text); }
+.pv .adm-com-who-empty { margin: 4px 6px 8px; font-size: 12.5px; color: var(--adm-text-muted); }
+
+/* Criar fica DEPOIS da lista, separado: é uma saída para quem não achou quem procurava, não uma
+   opção a mais entre as contas. */
+.pv .adm-com-who-new { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 12px; border-top: 1.5px solid var(--line); border-radius: 0 0 10px 10px; color: var(--adm-brand-text); font-size: 12.5px; font-weight: 600; }
+.pv .adm-com-who-new:hover { background: var(--adm-hover); }
+.pv .adm-com-who-new:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+
+@media (max-width: 640px) {
+  /* Em pé o círculo sai da linha e sobe: lado a lado sobravam 134px para escrever, e o texto do
+     campo quebrava em duas linhas dentro de uma pílula de uma — "comunidade" ficava cortado pela
+     metade. Medido em 375px. Acima do campo, ele fica com a largura inteira, como nas outras
+     telas de conversa do projeto, que não têm nada ao lado. */
+  .pv .adm-com-send { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .pv .adm-com-who { margin-top: 0; }
+  /* Mesmo com a largura inteira sobram 188px para escrever (o clipe e o enviar levam 44 cada), e
+     o texto de dentro do campo ainda quebra em duas linhas — medido: precisa de 65px e a pílula
+     dava 42, então a segunda linha ficava cortada no meio da palavra. Campo vazio um pouco mais
+     alto é melhor que palavra pela metade. Isto é traço do composer compartilhado, não desta tela:
+     acontece igual nas outras conversas em tela estreita. */
+  .pv .adm-com-send .tc-in textarea { min-height: 65px; }
+}
+
 /* ───────────────────────── publicações ───────────────────────── */
 
 .pv .adm-com-list { list-style: none; margin: 0; padding: 0; transition: opacity .2s; }
@@ -132,7 +202,7 @@
 /* Trecho da publicação dentro do diálogo de remover — a mesma regra serve o diálogo do grupo e o de apagar
    mensagem do chat. SEM corte, de propósito: este trecho é a prova que o moderador lê para conferir que está
    apagando a publicação certa, e cortar parte dela é esconder justamente o que decide a confirmação.
-   Também não precisa de limite próprio: o corpo do diálogo já rola (`.adm-dialog-b`, `overflow-y: auto`),
+   Também não precisa de limite próprio: o corpo do diálogo já rola (`.adm-modal-b`, `overflow-y: auto`),
    preso ao `max-height: calc(100dvh - 32px)` do `.adm-dialog`, e Cancelar e Remover ficam no rodapé, FORA
    do rolador — então texto nenhum, por maior que seja, empurra os botões para fora do alcance. O irmão mais
    próximo cita texto de usuário do mesmo jeito e também não corta: `.rst-cb-m` (`agency-roster.css:122`),
@@ -178,13 +248,24 @@
 .pv .adm-team-name { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 14.5px; }
 .pv .adm-team-name b { font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .pv .adm-team-id small { color: var(--adm-text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv .adm-team-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 11.5px; font-weight: 600; }
+/* Etiqueta curta da Comunidade — "Moderador" na Equipe, "Personagem" na Equipe, no feed e nos
+   comentários. Era `.adm-team-chip`, de quando só a Equipe a usava; renomeada porque uma etiqueta
+   chamada "team" no meio do feed confunde quem vier depois. Uma entidade, um desenho, em toda a
+   área. */
+.pv .adm-com-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 11.5px; font-weight: 600; }
+/* Na linha do comentário a etiqueta encolhe, senão ela é que manda na altura: essa linha tem
+   18,89px (13.5px × 1.4) e o chip, 22px — medido no navegador, com dado de produção. Sem isto o
+   comentário do personagem fica 3px mais alto que os vizinhos, e só o dele. Na linha da
+   publicação não é preciso: lá a meta já tem `min-height: 24px`. */
+.pv .adm-com-c-meta .adm-com-chip { height: 18px; }
 
 .pv .adm-team-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 /* Interruptor em pílula: ligado = preto com a bolinha à direita; o roxo fica só para o selo. */
 .pv .adm-team-sw { display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px 0 8px; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .2s, color .2s; }
 .pv .adm-team-sw:hover:not(:disabled) { background: var(--adm-hover); }
 .pv .adm-team-sw:disabled { opacity: .6; cursor: progress; }
+/* Travado de vez (personagem), não "gravando": relógio prometeria que daqui a pouco destrava. */
+.pv .adm-team-sw:disabled[data-locked] { cursor: not-allowed; }
 .pv .adm-team-sw-k { width: 26px; height: 16px; border-radius: 99px; background: #cfcfcf; position: relative; transition: background .2s; flex: none; }
 .pv .adm-team-sw-k::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .pv .adm-team-sw.on { background: var(--ink); color: #fff; }
@@ -249,6 +330,9 @@
 .pv .adm-media-pv { position: relative; flex: none; overflow: hidden; border-radius: var(--adm-r-md); background: var(--bg); display: grid; place-items: center; }
 .pv .adm-media-pv[data-ratio="wide"] { width: 200px; }
 .pv .adm-media-pv[data-ratio="tall"] { width: 112px; }
+/* Foto de perfil: redonda, como o avatar aparece em todo lugar do produto. 112px é a mesma largura
+   do quadro em pé — a foto quadrada e o reel ocupam a mesma coluna do formulário. */
+.pv .adm-media-pv[data-ratio="square"] { width: 112px; border-radius: 50%; }
 .pv .adm-media-pv img, .pv .adm-media-pv video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pv .adm-media-empty { color: var(--adm-text-muted); }
 .pv .adm-media-empty .ico { width: 22px; height: 22px; }
@@ -260,6 +344,80 @@
 .pv .adm-picker .adm-search { flex: none; max-width: none; background: var(--bg); box-shadow: none; }
 
 /* Nova inspiração: palco 9:16 à esquerda (o vídeo ou a foto como aparecem no app) e os campos à direita */
+/* ───────── novo personagem ─────────
+   Formulário de uma coluna, sem prévia: o personagem aparece na lista logo abaixo do botão que
+   abriu o diálogo. O 18px entre campos é o da coluna de campos da REFERÊNCIA (`.adm-insp-form`,
+   nesta folha); não confundir com o corpo do diálogo, que é `.adm-modal-b`
+   (`admin-kit-dialog.css:77`) e tem 16px — o `.adm-dialog-b` de 18px é de outro componente, o
+   `AdminConfirmDialog`. Como o bloco é filho ÚNICO do corpo, os dois valores não se somam.
+   (O diálogo de publicar morava aqui; virou conversa, e o que era dele saiu junto.) */
+.pv .adm-persona { display: flex; flex-direction: column; gap: 18px; }
+
+/* Foto e identidade na mesma linha, como `.adm-insp` faz com o palco e os campos.
+   A coluna da foto tem 144px: o que manda nela é o botão "Escolher imagem", que mede 141px —
+   medido —, e a foto (112px) cabe folgada. Com `max-content` quem esticava era o texto de ajuda,
+   que levava a coluna a 210px para uma foto de 112 e espremia os campos em 244px. Texto se quebra;
+   botão, não. O 18px é o mesmo respiro entre campos do formulário — não um ritmo novo. */
+.pv .adm-persona-top { display: grid; grid-template-columns: 144px minmax(0, 1fr); gap: 18px; align-items: start; }
+.pv .adm-persona-id { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* Nome e etiqueta na mesma linha. O nome leva o que sobra porque é o que cresce; a etiqueta tem
+   largura fixa porque é sempre uma palavra curta — e, com o seletor, o texto mais longo é
+   "Nova etiqueta…", que cabe em 150px sem cortar. */
+.pv .adm-persona-nm { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; align-items: start; }
+.pv .adm-persona-nm > .adm-field { min-width: 0; }
+
+/* O campo de etiqueta é a mesma folha do seletor de autor, porque faz a mesma coisa: abre uma
+   lista logo abaixo do gatilho. Não é `<select>` porque aqui também se renomeia e se exclui, e
+   um seletor nativo só escolhe um valor. */
+.pv .adm-com-lab { position: relative; }
+.pv .adm-com-lab-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; cursor: pointer; }
+.pv .adm-com-lab-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-com-lab-btn[data-empty] > span { color: var(--adm-text-muted); }
+.pv .adm-com-lab-btn .ico { flex: none; color: var(--adm-text-muted); }
+
+.pv .adm-com-lab-pop { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(300px, calc(100vw - 32px)); padding: 10px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--adm-surface); box-shadow: 0 18px 40px -16px rgba(5,5,5,.45); }
+.pv .adm-com-lab-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; scrollbar-width: thin; }
+.pv .adm-com-lab-row { display: flex; align-items: center; gap: 4px; }
+.pv .adm-com-lab-pick { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; padding: 8px; border-radius: 14px; text-align: left; font-size: 13.5px; transition: background .2s; }
+.pv .adm-com-lab-pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-com-lab-pick:hover { background: var(--adm-hover); }
+.pv .adm-com-lab-pick:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.pv .adm-com-lab-pick .ico { margin-left: auto; flex: none; color: var(--adm-brand-text); }
+
+/* Renomear e excluir ficam discretos: quem abre a lista quase sempre vem só escolher. */
+.pv .adm-com-lab-act { flex: none; padding: 6px 8px; border-radius: 10px; color: var(--adm-text-muted); font-size: 12px; transition: background .2s, color .2s; }
+.pv .adm-com-lab-act:hover { background: var(--adm-hover); color: var(--ink); }
+.pv .adm-com-lab-act:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+
+.pv .adm-com-lab-edit { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.pv .adm-com-lab-edit .adm-input { min-width: 0; flex: 1 1 auto; }
+.pv .adm-com-lab-edit .btn { flex: none; }
+.pv .adm-com-lab-del { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 14px; background: var(--adm-hover); }
+.pv .adm-com-lab-del p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+.pv .adm-com-lab-msg { margin: 4px 6px 8px; font-size: 12.5px; color: var(--adm-text-muted); }
+.pv .adm-com-lab-err { margin: 8px 6px 2px; font-size: 12.5px; color: var(--adm-bad); }
+
+/* Criar fica DEPOIS da lista, separado — mesma razão do "Novo personagem": é uma saída para quem
+   não achou o que procurava, não mais uma opção entre as etiquetas. */
+.pv .adm-com-lab-new { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 12px; border-top: 1.5px solid var(--line); color: var(--adm-brand-text); font-size: 12.5px; font-weight: 600; }
+.pv .adm-com-lab-new:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+
+@media (max-width: 560px) {
+  /* Em pé, 150px ao lado do nome deixam os dois apertados: a etiqueta desce para a própria linha. */
+  .pv .adm-persona-nm { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Na coluna estreita da foto, a prévia e o botão ficam um sobre o outro: lado a lado (o padrão do
+   campo, pensado para a capa deitada de 200px) a coluna ficaria quase tão larga quanto os campos. */
+.pv .adm-persona-top .adm-media-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+.pv .adm-persona-top .adm-media-act { align-items: stretch; }
+
+@media (max-width: 560px) {
+  /* Em pé não cabem duas colunas sem espremer o nome: a foto sobe e os campos ficam inteiros. */
+  .pv .adm-persona-top { grid-template-columns: minmax(0, 1fr); }
+}
+
 .pv .adm-insp { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
 @media (max-width: 640px) { .pv .adm-insp { grid-template-columns: minmax(0, 1fr); } .pv .adm-insp-stage { max-width: 220px; margin: 0 auto; } }
 .pv .adm-insp-stage { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -317,13 +475,13 @@
 
 /* Participantes do grupo: busca e "Adicionar criadores", lista e a escolha de criadores. */
 .pv .gpx-pt { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.pv .gpx-ps { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 16px; background: var(--bg); color: var(--muted); }
+.pv .gpx-ps { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 16px; background: var(--bg); color: var(--adm-text-muted); }
 .pv .gpx-ps input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14.5px; color: var(--ink); }
 .pv .gpx-lk { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: var(--bg); color: var(--ink); font-size: 13px; }
 .pv .gpx-hint { color: var(--adm-text-muted); font-size: 12.5px; }
 .pv .gpx-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pv .gpx-chips li { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px 0 12px; border-radius: 99px; background: var(--bg); font-size: 13px; font-weight: 600; }
-.pv .gpx-chips button { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.pv .gpx-chips button { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--adm-text-muted); }
 .pv .gpx-chips button:hover { background: var(--hair); color: var(--ink); }
 .pv .gpx-pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; }
 .pv .gpx-pick label { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; cursor: pointer; }
@@ -335,7 +493,7 @@
 
 /* Terceiro passo de criar o grupo: texto de apoio e a escolha de criadores. */
 .pv .gpx-s2 { display: flex; flex-direction: column; gap: 16px; }
-.pv .gpx-s2h { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.pv .gpx-s2h { margin: 0; color: var(--adm-text-muted); font-size: 13.5px; line-height: 1.5; }
 .pv .gpx-cp { display: flex; flex-direction: column; gap: 14px; }
 
 /* Acesso do grupo em cartões com ícone (2 por linha) e o selo Oficial com o mesmo ícone redondo. */

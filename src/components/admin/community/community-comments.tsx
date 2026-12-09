@@ -82,6 +82,9 @@ function CommentRow({
             <AuthorName author={comment.author} />
           </b>
           {comment.author.is_verified ? <VerifiedBadge /> : null}
+          {/* O personagem também comenta: a mesma etiqueta da publicação, pelo mesmo motivo. */}
+          {comment.author.is_persona ? <span className="adm-com-chip">Personagem</span> : null}
+          {comment.author.label ? <span className="adm-com-chip">{comment.author.label.name}</span> : null}
           <time dateTime={comment.created_at} title={formatDateTime(comment.created_at)}>
             {formatRelativeTime(comment.created_at)}
           </time>

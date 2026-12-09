@@ -26,6 +26,7 @@ import { getUploadUrl } from "@/lib/utils/api";
 import type { CommunityPostModeration } from "@/shared/services/community-posts";
 
 import { CommunityComments } from "./community-comments";
+import { CommunityComposer } from "./community-composer";
 import { VerifiedBadge } from "./verified-badge";
 
 import "@/styles/admin-community.css";
@@ -150,6 +151,12 @@ function FeedItem({ post, onRemove }: { post: CommunityPostModeration; onRemove:
               não mudar de peso. O selo do grupo ao lado já é link, então não é novidade nesta linha. */}
           <b>{USER_ID.test(String(author.id)) ? <AdminLink to={userDetailLink(author.id)} className="adm-com-author">{author.name}</AdminLink> : author.name}</b>
           {author.is_verified ? <VerifiedBadge /> : null}
+          {/* A plataforma publicando não pode parecer criador. O selo não separa: gente de verdade
+              também o tem. É a mesma etiqueta da aba Equipe, o mesmo desenho na área inteira. */}
+          {author.is_persona ? <span className="adm-com-chip">Personagem</span> : null}
+          {/* A etiqueta vem depois de "Personagem": aquela diz o que a conta é, esta diz qual
+              delas. Mesmo chip do "Moderador", que foi o que o Vinicius pediu. */}
+          {author.label ? <span className="adm-com-chip">{author.label.name}</span> : null}
           <time dateTime={post.created_at} title={formatDateTime(post.created_at)}>
             {formatRelativeTime(post.created_at)}
           </time>
@@ -345,6 +352,11 @@ export function CommunityFeed({ tools }: { tools?: HTMLElement | null } = {}) {
         }
       />
       ))}
+
+      {/* Escrever vem ANTES de ler: a caixa fica no topo, à vista, e o feed continua abaixo na ordem
+          de sempre — a mais nova primeiro. Não é uma conversa de mão dupla, é a plataforma falando
+          para a comunidade, então nada de rolo invertido nem de campo colado no rodapé. */}
+      <CommunityComposer />
 
       <AdminSection flush>{body}</AdminSection>
 

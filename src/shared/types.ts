@@ -1233,6 +1233,26 @@ export interface GroupPostAuthor {
   avatar_url: string | null;
   /** Selo roxo de conta oficial (concedido pelo Admin, em Comunidade › Equipe). */
   is_verified?: boolean;
+  /**
+   * Conta da plataforma para publicar na comunidade (um "personagem"), não a conta de uma pessoa.
+   *
+   * Só vem nas respostas do BACKOFFICE. O autor do feed do app é montado pelo mesmo helper na API,
+   * e a API deixou o campo de fora dele de propósito (08/12/2026): mostrar ao usuário comum que a
+   * publicação é da plataforma é decisão de produto, não consequência de uma etiqueta de moderação.
+   *
+   * Se alguém pedir a etiqueta no app, NÃO é só desenhar: o campo não chega lá. É uma conversa com
+   * o Vinicius, e depois a API tem de liberá-lo no helper compartilhado.
+   *
+   * Opcional aqui porque o Backoffice pode estar no ar antes da API que passou a mandá-lo; faltando,
+   * a etiqueta só não aparece. `is_verified` NÃO serve para inferir: gente de verdade também o tem.
+   */
+  is_persona?: boolean;
+  /**
+   * A etiqueta do personagem, quando tem. Só nas respostas do BACKOFFICE, pela mesma razão do
+   * `is_persona`: o que o app mostra ao usuário comum é decisão de produto, não consequência de
+   * um campo de moderação.
+   */
+  label?: { id: string; name: string } | null;
   community_role?: "moderator" | null;
 }
 

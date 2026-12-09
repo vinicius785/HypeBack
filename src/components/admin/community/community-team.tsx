@@ -30,17 +30,27 @@ const SEGMENTS = [
 /** Busca com menos letras que isso não consulta (evita listar todo mundo ao digitar a primeira letra). */
 const MIN_SEARCH = 2;
 
+/** Um texto só: o balão do controle travado e o aviso de erro dizem a mesma coisa. */
+const PERSONA_LOCKED = "Personagem é sempre uma conta oficial: o selo não sai.";
+
 type Field = "moderator" | "verified";
 
-function Toggle({ label, on, busy, onToggle, name }: { label: string; on: boolean; busy: boolean; onToggle: () => void; name: string }) {
+function Toggle({ label, on, busy, onToggle, name, lockedReason }: { label: string; on: boolean; busy: boolean; onToggle: () => void; name: string; lockedReason?: string }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
-      aria-label={`${label}: ${name}`}
+      // O motivo entra no NOME acessível: botão desabilitado não recebe foco e o `title` não chega
+      // a quem usa toque nem leitor de tela navegando. O balão fica para o mouse.
+      aria-label={lockedReason ? `${label}: ${name} — ${lockedReason}` : `${label}: ${name}`}
       aria-busy={busy || undefined}
-      disabled={busy}
+      // Personagem é sempre verificado: o servidor recusa tirar o selo (`persona_always_verified`).
+      // Melhor desligar o controle e dizer por quê do que deixar clicar e devolver erro.
+      disabled={busy || !!lockedReason}
+      // `data-locked` separa o travado de vez do "gravando": o cursor de um é proibido, o do outro é relógio.
+      data-locked={lockedReason ? "true" : undefined}
+      title={lockedReason}
       className={`adm-team-sw${on ? " on" : ""}`}
       onClick={onToggle}
     >
@@ -58,13 +68,24 @@ function Row({ m, busyField, onToggle }: { m: CommunityMember; busyField: Field 
         <p className="adm-team-name">
           <b>{m.name}</b>
           {m.is_verified ? <VerifiedBadge /> : null}
-          {m.is_moderator ? <span className="adm-team-chip">Moderador</span> : null}
+          {/* Etiqueta própria, ao lado do selo: o selo diz "oficial" e várias contas de pessoas de
+              verdade também o têm. Só esta palavra separa a conta da plataforma de uma pessoa. */}
+          {m.is_persona ? <span className="adm-com-chip">Personagem</span> : null}
+          {m.is_moderator ? <span className="adm-com-chip">Moderador</span> : null}
+          {m.label ? <span className="adm-com-chip">{m.label.name}</span> : null}
         </p>
         <small>{[m.username ? `@${m.username}` : null, m.email].filter(Boolean).join(" · ")}</small>
       </div>
       <div className="adm-team-act">
         <Toggle label="Moderador" name={m.name} on={m.is_moderator} busy={busyField === "moderator"} onToggle={() => onToggle(m, "moderator")} />
-        <Toggle label="Verificado" name={m.name} on={m.is_verified} busy={busyField === "verified"} onToggle={() => onToggle(m, "verified")} />
+        <Toggle
+          label="Verificado"
+          name={m.name}
+          on={m.is_verified}
+          busy={busyField === "verified"}
+          lockedReason={m.is_persona ? PERSONA_LOCKED : undefined}
+          onToggle={() => onToggle(m, "verified")}
+        />
       </div>
     </li>
   );
@@ -116,7 +137,16 @@ export function CommunityTeam({ tools }: { tools?: HTMLElement | null } = {}) {
               ? grant ? `${m.name} agora é moderador` : `${m.name} deixou de ser moderador`
               : grant ? `${m.name} agora é uma conta oficial` : `O selo de ${m.name} foi removido`,
           ),
-        onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível salvar a alteração."),
+        // Rede de segurança: o controle já fica desligado no personagem, mas o selo pode ter sido
+        // tirado por outra pessoa entre a lista chegar e o clique.
+        onError: (e) =>
+          toast.error(
+            (e as { code?: string } | null)?.code === "persona_always_verified"
+              ? PERSONA_LOCKED
+              : e instanceof Error
+                ? e.message
+                : "Não foi possível salvar a alteração.",
+          ),
       },
     );
   };

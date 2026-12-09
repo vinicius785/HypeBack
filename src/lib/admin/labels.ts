@@ -162,3 +162,17 @@ export const FIGURE_KIND_HELP: Record<AdminFigureKind, string> = {
   proxy: "Aproximação declarada: serve de indicativo, não é o valor exato.",
   unavailable: "Este número não existe no banco de dados, por isso não é mostrado como zero.",
 };
+
+/** Etiqueta da conta que a plataforma usa para publicar na comunidade, e a explicação do balão. */
+export const PERSONA_BADGE = "Personagem";
+export const PERSONA_BADGE_TITLE = "Conta da plataforma para publicar na comunidade. Fica fora das contagens de criadores.";
+
+/** O balão da etiqueta de administrador — o mesmo texto na lista e na ficha. */
+export const PLATFORM_ADMIN_BADGE_TITLE = "Tem acesso ao Admin da plataforma";
+
+/**
+ * Quando o servidor responde 404 a uma rota que a tela conhece, ele não tem essa rota ainda — a
+ * API subiu sem ela. É o único erro em que "Tente novamente" seria mentira, porque tentar de novo
+ * não muda nada até a API ser atualizada. Por isso foge da forma dos outros erros, de propósito.
+ */
+export const ROUTE_MISSING = "O servidor ainda não tem esta função. Ela funciona depois que a API for atualizada.";

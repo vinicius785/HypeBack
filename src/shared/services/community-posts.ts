@@ -50,13 +50,17 @@ function authHeaders(): Record<string, string> {
 
 async function failWith(res: Response, fallback: string): Promise<never> {
   let message = fallback;
+  let code: string | undefined;
   try {
     const body = await res.json();
     if (typeof body?.message === "string") message = body.message;
+    // O `code` do contrato (`author_not_official`, `group_not_found`…) vem junto para quem
+    // precisa traduzi-lo; quem não usa continua lendo só `message` e `status`.
+    if (typeof body?.code === "string") code = body.code;
   } catch {
     /* corpo não-JSON — mantém fallback */
   }
-  throw Object.assign(new Error(message), { status: res.status });
+  throw Object.assign(new Error(message), { status: res.status, code });
 }
 
 export async function listCommunityPosts(
@@ -79,6 +83,48 @@ export async function listCommunityPosts(
     items: (json.data ?? []) as CommunityPostModeration[],
     meta: json.meta ?? { next_cursor: null, has_more: false },
   };
+}
+
+/**
+ * O que o Backoffice manda para publicar no feed. `authorId` é obrigatório e precisa ser de
+ * alguém com selo: a API recusa com `author_not_official` quem não tem. É NÚMERO — o `id` do
+ * membro é texto deste lado, então quem chama converte na borda.
+ *
+ * Sem `groupId`: a publicação vai para o feed geral. A API aceita o grupo, e o Backoffice ainda
+ * não oferece essa escolha (decisão do Vinicius em 08/12: só o feed geral por enquanto).
+ */
+export interface CreateCommunityPostInput {
+  content: string;
+  authorId: number;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  videoThumbnailUrl?: string | null;
+}
+
+/** Limite do texto no servidor. Passar disso é 422, então a tela corta antes. */
+export const POST_CONTENT_MAX = 2000;
+
+/**
+ * Publica no feed da comunidade como um dos autores oficiais. A API grava `origin='backoffice'`,
+ * não pontua e não notifica ninguém — é publicação da plataforma, não de criador.
+ *
+ * Devolve o MESMO objeto da listagem, então o post novo entra no feed sem recarregar.
+ */
+export async function createCommunityPost(input: CreateCommunityPostInput): Promise<CommunityPostModeration> {
+  const res = await shieldFetch(getApiUrl(BASE), {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      content: input.content,
+      authorId: input.authorId,
+      ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+      ...(input.videoUrl ? { videoUrl: input.videoUrl } : {}),
+      ...(input.videoThumbnailUrl ? { videoThumbnailUrl: input.videoThumbnailUrl } : {}),
+    }),
+  });
+  if (!res.ok) return failWith(res, "Não foi possível publicar.");
+  const json = await res.json();
+  return (json.data ?? json) as CommunityPostModeration;
 }
 
 /** Soft-delete de qualquer post da comunidade (com ou sem grupo). 204. */
