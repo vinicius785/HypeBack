@@ -86,16 +86,19 @@ function FeedStat({ icon, text }: { icon: string; text: string }) {
 /**
  * O mesmo número, mas clicável: abre os comentários embaixo da publicação.
  *
- * Vira botão só quando há o que abrir. Com zero comentário continua sendo o `FeedStat`
- * inerte — um botão que abre o vazio promete uma coisa que não existe.
+ * É botão SEMPRE, inclusive com zero. Já foi o contrário, e com razão: enquanto o painel só lia,
+ * abrir o vazio prometia o que não existe. Hoje ele também é onde se comenta, então a publicação
+ * sem nenhum comentário é a que mais precisa abrir — era a única em que não dava para escrever.
  */
 function FeedCommentsToggle({
   text,
+  count,
   open,
   author,
   onToggle,
 }: {
   text: string;
+  count: number;
   open: boolean;
   author: string;
   onToggle: () => void;
@@ -106,7 +109,16 @@ function FeedCommentsToggle({
       className="adm-com-stat-btn"
       aria-expanded={open}
       // o botão se repete a cada publicação; o rótulo diz de quem é, como o Remover ao lado.
-      aria-label={`${open ? "Ocultar" : "Ver"} os comentários da publicação de ${author}`}
+      // Sem nenhum comentário, "Ver os comentários" seria mentira: ali o botão serve para escrever.
+      // Só o rótulo FECHADO muda: aberto, o painel é a área de comentários dos dois jeitos, e
+      // "Fechar na publicação de Fulano" não é português.
+      aria-label={
+        open
+          ? `Ocultar os comentários da publicação de ${author}`
+          : count === 0
+            ? `Comentar na publicação de ${author}`
+            : `Ver os comentários da publicação de ${author}`
+      }
       onClick={onToggle}
     >
       <I n="msg" cls="sm" />
@@ -197,16 +209,17 @@ function FeedItem({ post, onRemove }: { post: CommunityPostModeration; onRemove:
         <FeedMedia post={post} />
         <p className="adm-com-stats">
           <FeedStat icon="heart" text={countText(post.likes_count, "curtida", "curtidas")} />
-          {post.comments_count > 0 ? (
-            <FeedCommentsToggle
-              text={countText(post.comments_count, "comentário", "comentários")}
-              open={showComments}
-              author={author.name}
-              onToggle={() => setShowComments((v) => !v)}
-            />
-          ) : (
-            <FeedStat icon="msg" text={countText(post.comments_count, "comentário", "comentários")} />
-          )}
+          {/* Abre SEMPRE, inclusive com zero comentários. Enquanto o painel só lia, texto morto no
+              zero fazia sentido: não havia o que mostrar. Agora ele também é onde se escreve, e
+              justamente a publicação sem nenhum comentário é a que mais precisa receber o
+              primeiro — era a única que não deixava comentar. */}
+          <FeedCommentsToggle
+            text={countText(post.comments_count, "comentário", "comentários")}
+            count={post.comments_count}
+            open={showComments}
+            author={author.name}
+            onToggle={() => setShowComments((v) => !v)}
+          />
         </p>
         {showComments ? <CommunityComments postId={post.id} count={post.comments_count} /> : null}
       </div>

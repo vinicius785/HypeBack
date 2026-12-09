@@ -8,7 +8,7 @@ import { POST_CONTENT_MAX } from "@/shared/services/community-posts";
 import { uploadCommunityImage, uploadCommunityVideo } from "@/shared/services/groups";
 import type { TeamChatAttachment } from "@/shared/services/team-chat";
 
-import { CommunityAuthorPicker, type AuthorOption } from "./community-author-picker";
+import { CommunityAuthorPicker, toAuthorOption, type AuthorOption } from "./community-author-picker";
 import { PersonaDialog } from "./persona-dialog";
 
 /** Os limites são os mesmos do upload da Comunidade (a API recusa acima disso). */
@@ -104,15 +104,7 @@ export function CommunityComposer() {
       {creating ? (
         <PersonaDialog
           onClose={() => setCreating(false)}
-          onCreated={(member) =>
-            setAuthor({
-              id: member.id,
-              name: member.name,
-              username: member.username,
-              avatarUrl: member.avatar_url,
-              isPersona: true,
-            })
-          }
+          onCreated={(member) => setAuthor(toAuthorOption(member))}
         />
       ) : null}
     </div>
