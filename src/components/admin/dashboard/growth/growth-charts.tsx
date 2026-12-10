@@ -3,7 +3,7 @@
  * dependência nova e só com os tokens do kit. Cada gráfico traz o mesmo dado como tabela para leitor de tela
  * (`.adm-sr`) e nunca depende só da cor: a série "em andamento" é tracejada e as linhas diferem no traço.
  */
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { formatInt, formatPercent } from "@/lib/admin/format";
 
@@ -281,9 +281,15 @@ export function LineChart({
   const yTicks = [0, max / 2, max];
   const pontoVisivel = n <= 2;
   const step = n > 8 ? Math.ceil(n / 8) : 1;
+  /* Qual ponto está sob o mouse. O alvo não é a bolinha: é a faixa inteira da coluna (abaixo), senão
+     é preciso mira para ler um dia. */
+  const [sobMouse, setSobMouse] = useState<number | null>(null);
+  const meiaColuna = n <= 1 ? innerW / 2 : innerW / (n - 1) / 2;
+  /* A dica sai por cima do ponto MAIS ALTO daquele dia, para não cobrir nenhuma das curvas. */
+  const topoDaDica = sobMouse === null ? 0 : Math.min(...series.map((s) => y(s.values[sobMouse] ?? 0)));
   return (
     <figure className="adm-gr-chart">
-      <svg viewBox={`0 0 ${COL_W} ${LINE_H}`} role="img" aria-labelledby={id} focusable="false">
+      <svg viewBox={`0 0 ${COL_W} ${LINE_H}`} role="img" aria-labelledby={id} focusable="false" onMouseLeave={() => setSobMouse(null)}>
         <title id={id}>{label}</title>
         <line x1={padLeft} x2={COL_W - PAD.right} y1={PAD.top + innerH} y2={PAD.top + innerH} className="adm-gr-axis" />
         {/* Os valores se leem AQUI. Era o contrário: 23 números escritos em cima das curvas, que é
@@ -300,15 +306,24 @@ export function LineChart({
             <polyline points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} fill="none" />
             {s.values.map((v, i) => (
               /* O ponto não se vê: quem desenha o dado é a linha, e 39 anéis sobre três curvas
-                 eram o que sobrava de poluição depois que os números saíram. Ele continua aqui
-                 porque é o alvo do `title` — é assim que se lê o valor de um dia — e por isso é
-                 maior do que era: 5 de raio se acerta com o mouse sem mira.
+                 eram o que sobrava de poluição depois que os números saíram. Ele APARECE quando o
+                 mouse está na coluna dele, e é isso que diz qual dia a dica está lendo.
 
-                 Com um ou dois pontos ele VOLTA a aparecer: aí a linha não tem o que desenhar (uma
-                 polilinha de um ponto só não pinta nada), e sem a bolinha o gráfico ficaria vazio. */
-              <circle key={i} cx={x(i)} cy={y(v)} r={pontoVisivel ? 3.5 : 5} data-solo={pontoVisivel ? "true" : undefined}>
-                <title>{`${s.label}, ${xTitles?.[i] ?? xLabels[i]}: ${format(v)}`}</title>
-              </circle>
+                 Não tem mais `<title>`: a dica nativa do navegador demora quase um segundo, vem no
+                 estilo do sistema operacional e apareceria POR CIMA da dica de verdade, repetindo
+                 o mesmo texto. Quem não usa mouse continua com a tabela no fim deste figure.
+
+                 Com um ou dois pontos ele fica sempre visível: aí a linha não tem o que desenhar
+                 (uma polilinha de um ponto só não pinta nada), e sem a bolinha o gráfico ficaria
+                 vazio. */
+              <circle
+                key={i}
+                cx={x(i)}
+                cy={y(v)}
+                r={pontoVisivel ? 3.5 : 4}
+                data-solo={pontoVisivel ? "true" : undefined}
+                data-sob-mouse={sobMouse === i ? "true" : undefined}
+              />
             ))}
           </g>
         ))}
@@ -329,7 +344,45 @@ export function LineChart({
             </text>
           ) : null,
         )}
+        {/* Uma faixa invisível por dia, da altura do gráfico: é ela que recebe o mouse. Encostar na
+            bolinha de 4 de raio exigiria mira, e numa série de 39 dias as colunas ficam com 17px de
+            largura na tela — a faixa pega todas elas. */}
+        <g className="adm-gr-hit">
+          {xLabels.map((_, i) => {
+            const esq = Math.max(padLeft, x(i) - meiaColuna);
+            const dir = Math.min(COL_W - PAD.right, x(i) + meiaColuna);
+            return (
+              <rect
+                key={i}
+                x={esq}
+                y={PAD.top}
+                width={Math.max(1, dir - esq)}
+                height={innerH}
+                onMouseEnter={() => setSobMouse(i)}
+              />
+            );
+          })}
+        </g>
       </svg>
+      {/* A dica é HTML, não texto de SVG: dentro do viewBox ela escalaria junto com o gráfico e
+          sairia com 8px na tela estreita, que foi o que estragou o eixo Y antes. Em HTML, 13px são
+          13px. A posição vem em %, que é o que acompanha o gráfico quando ele estica. */}
+      {sobMouse !== null ? (
+        <div
+          className="adm-gr-dica"
+          data-ancora={sobMouse === 0 ? "ini" : sobMouse === n - 1 ? "fim" : "meio"}
+          style={{ left: `${(x(sobMouse) / COL_W) * 100}%`, top: `${(topoDaDica / LINE_H) * 100}%` }}
+          aria-hidden="true"
+        >
+          <b>{xTitles?.[sobMouse] ?? xLabels[sobMouse]}</b>
+          {series.map((s) => (
+            <span key={s.key}>
+              {series.length > 1 ? `${s.label}: ` : null}
+              {format(s.values[sobMouse] ?? 0)}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {/* Com UMA linha a legenda dizia o nome dela embaixo de um gráfico que já tem esse nome no
           título da seção. Duas ou mais, ela é necessária: é o que diz qual traço é qual. */}
       {series.length > 1 ? (
