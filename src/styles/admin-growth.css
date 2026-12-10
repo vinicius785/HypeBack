@@ -40,7 +40,7 @@
 .pv .adm-gr-legend small { color: var(--adm-text-muted); font-size: 13px; }
 
 /* ───────── gráficos SVG ───────── */
-.pv .adm-gr-chart { margin: 0; }
+.pv .adm-gr-chart { position: relative; margin: 0; }
 .pv .adm-gr-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .pv .adm-gr-axis { stroke: var(--adm-rule); stroke-width: 1.5; }
 .pv .adm-gr-col { fill: var(--ink); }
@@ -71,6 +71,39 @@
 /* Um ou dois pontos: a linha não desenha nada, então o ponto aparece. A cor do traço continua vindo
    da regra da série. */
 .pv .adm-gr-line circle[data-solo] { fill: var(--adm-surface); stroke: var(--ink); stroke-width: 2; }
+/* O ponto que o mouse está lendo aparece: é o que diz qual dia a dica mostra. */
+.pv .adm-gr-line circle[data-sob-mouse] { fill: var(--adm-surface); stroke: var(--ink); stroke-width: 2; }
+
+/* As faixas de alvo. `transparent` (e não `none`) porque `fill: none` não recebe o mouse. */
+.pv .adm-gr-hit rect { fill: transparent; }
+
+/* A dica do ponto. O visual é o da dica do kit (`.adm-tip`, em admin-kit-tooltip.css): mesmo fundo,
+   mesmo corpo, mesma sombra — para ser a MESMA dica que o resto do Admin mostra. O que muda é só
+   onde ela se prende: aquela é `fixed` num portal, presa a um botão; esta é absoluta dentro do
+   figure, porque o ponto a que ela se refere se move quando o gráfico estica. */
+.pv .adm-gr-dica {
+  position: absolute; z-index: 2; pointer-events: none;
+  display: grid; gap: 2px; white-space: nowrap;
+  padding: 6px 10px; border-radius: var(--adm-r-sm);
+  background: var(--ink); color: var(--adm-surface);
+  font-size: 13px; font-weight: 500; line-height: 1.4;
+  box-shadow: var(--adm-shadow-pop);
+  /* Quadro próprio, e não o `adm-tip-in` do kit: aquele mora em admin-kit-tooltip.css, que só é
+     carregado por quem usa o AdminTooltip — o Dashboard não usa, e a animação não existiria aqui. */
+  animation: adm-gr-dica-in .12s ease-out both;
+}
+@keyframes adm-gr-dica-in { from { opacity: 0; } to { opacity: 1; } }
+.pv .adm-gr-dica b { font-weight: 500; opacity: .7; }
+.pv .adm-gr-dica span { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Sobe 12px acima do ponto. Nas pontas ela se ancora pelo lado de dentro, senão o primeiro e o
+   último dia a empurram para fora do cartão — o mesmo motivo dos rótulos do eixo X. */
+.pv .adm-gr-dica[data-ancora="meio"] { transform: translate(-50%, calc(-100% - 12px)); }
+.pv .adm-gr-dica[data-ancora="ini"] { transform: translate(-8px, calc(-100% - 12px)); }
+.pv .adm-gr-dica[data-ancora="fim"] { transform: translate(calc(-100% + 8px), calc(-100% - 12px)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pv .adm-gr-dica { animation: none; }
+}
 .pv .adm-gr-line[data-series="1"] polyline, .pv .adm-gr-line[data-series="1"] line { stroke: var(--adm-brand-text); stroke-dasharray: 6 4; }
 .pv .adm-gr-line[data-series="1"] circle { stroke: var(--adm-brand-text); }
 .pv .adm-gr-line[data-series="2"] polyline, .pv .adm-gr-line[data-series="2"] line { stroke: var(--adm-text-muted); stroke-dasharray: 2 4; }

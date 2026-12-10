@@ -91,6 +91,36 @@ describe("Ao longo do tempo", () => {
     expect(nums.getByText("Crescimento líquido")).toBeInTheDocument();
   });
 
+  it("passar o mouse num ponto mostra o número daquele período", async () => {
+    renderTab(<TimelineSection period={YEAR} />);
+    const section = (await screen.findByRole("heading", { name: "Ao longo do tempo" })).closest("section")!;
+    await within(section).findByRole("table", { name: "Contas novas por período" });
+
+    // Parado, nenhuma dica na tela.
+    expect(section.querySelector(".adm-gr-dica")).toBeNull();
+    expect(section.querySelectorAll("circle[data-sob-mouse]")).toHaveLength(0);
+
+    /* O alvo é a faixa da coluna, não a bolinha: uma por período, da altura do gráfico. Se alguém
+       trocar isso de volta por um alvo do tamanho do ponto, ler um dia volta a exigir mira. */
+    const faixas = section.querySelectorAll(".adm-gr-hit rect");
+    expect(faixas).toHaveLength(3);
+
+    fireEvent.mouseEnter(faixas[0]);
+    const dica = section.querySelector(".adm-gr-dica") as HTMLElement;
+    expect(dica).toHaveTextContent("set/2026");
+    expect(dica).toHaveTextContent("300"); // o primeiro período da série
+    // e o ponto daquele período aparece, para dizer qual é que a dica está lendo
+    expect(section.querySelectorAll("circle[data-sob-mouse]")).toHaveLength(1);
+
+    // outro período, outro número
+    fireEvent.mouseEnter(faixas[1]);
+    expect(section.querySelector(".adm-gr-dica")).toHaveTextContent("420");
+
+    fireEvent.mouseLeave(section.querySelector("svg") as SVGSVGElement);
+    expect(section.querySelector(".adm-gr-dica")).toBeNull();
+    expect(section.querySelectorAll("circle[data-sob-mouse]")).toHaveLength(0);
+  });
+
   it("a tabela lista os períodos e a nota diz que o último está em andamento", async () => {
     renderTab(<TimelineSection period={YEAR} />);
     const section = (await screen.findByRole("heading", { name: "Ao longo do tempo" })).closest("section")!;
