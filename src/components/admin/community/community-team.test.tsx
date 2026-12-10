@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn(), toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("sonner", () => ({ toast: api.toast }));
-vi.mock("@/shared/services/community-members", () => ({ listCommunityMembers: api.list, updateCommunityMember: api.update }));
+/* Espalha o módulo de verdade: a Equipe passou a abrir o diálogo do personagem, que usa outras
+   funções deste mesmo arquivo. Uma fábrica com só duas exportações faria o import quebrar. */
+vi.mock("@/shared/services/community-members", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  listCommunityMembers: api.list,
+  updateCommunityMember: api.update,
+}));
 
 import { renderAdminRoute } from "@/test/render-admin-route";
 import type { CommunityMember } from "@/shared/services/community-members";

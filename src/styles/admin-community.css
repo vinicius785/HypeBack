@@ -302,7 +302,12 @@
    publicação não é preciso: lá a meta já tem `min-height: 24px`. */
 .pv .adm-com-c-meta .adm-com-chip { height: 18px; }
 
-.pv .adm-team-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* `align-items: center` por causa do menu de ações: ele tem lado fixo de 40px (44px abaixo de
+   560px) e os interruptores têm 36px. Sem isto, altura explícita não estica, e os três ficam
+   alinhados pelo topo, com 4px sobrando embaixo. Nada muda nas linhas de hoje: com os dois
+   interruptores de 36px, centralizar dá exatamente o mesmo lugar. Mesma solução que
+   `.adm-lesson-head` já usa para o mesmo menu dentro de um cartão. */
+.pv .adm-team-act { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 /* Interruptor em pílula: ligado = preto com a bolinha à direita; o roxo fica só para o selo. */
 .pv .adm-team-sw { display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px 0 8px; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .2s, color .2s; }
 .pv .adm-team-sw:hover:not(:disabled) { background: var(--adm-hover); }
@@ -368,6 +373,22 @@
 .pv .adm-content-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 560px) { .pv .adm-content-grid { grid-template-columns: minmax(0, 1fr); } }
 .pv .adm-field small { color: var(--adm-text-muted); font-size: 12.5px; }
+/* Aviso dentro de um campo: mesma marcação que o Admin já usa em texto pequeno
+   (admin-health.css:31, admin-dashboard.css:161), que lá está presa a outras telas.
+   Só pinta quem pedir pelo atributo, então nenhum texto de apoio de hoje muda. */
+.pv .adm-field small[data-severity="warning"] { color: var(--adm-warn); font-weight: 600; }
+/* O erro do campo é VERMELHO (decisão do Vinicius, 10/12). Sem esta linha ele saía cinza:
+   `.pv .adm-media-err` tem especificidade (0,2,0) e perdia para `.pv .adm-field small`,
+   (0,2,1), logo acima. O projeto já tinha tropeçado nisso duas vezes — `admin-popups.css:90`
+   e `admin-community.css` na regra da inspiração — e as duas recuperaram o vermelho subindo
+   a especificidade do mesmo jeito. Peso 600, igual ao do aviso: assim a cor é que diz a
+   gravidade, e o erro que impede de salvar nunca fica mais fraco que um aviso.
+   Vale para as quatro mensagens de campo: "Informe o nome.", "Informe o @usuário." e os
+   dois "Informe o título." (aula e inspiração). */
+.pv .adm-field small.adm-media-err { color: var(--adm-bad); font-weight: 600; }
+/* Nota de apoio da coluna dos campos que não pertence a campo nenhum: mesmos valores de
+   `.pv .adm-field small`, sem precisar de um `.adm-field` sem rótulo e sem controle. */
+.pv .adm-persona-note { color: var(--adm-text-muted); font-size: 12.5px; }
 
 .pv .adm-media-row { display: flex; align-items: flex-start; gap: 16px; }
 .pv .adm-media-pv { position: relative; flex: none; overflow: hidden; border-radius: var(--adm-r-md); background: var(--bg); display: grid; place-items: center; }
