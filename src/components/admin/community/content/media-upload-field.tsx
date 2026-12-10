@@ -23,6 +23,12 @@ interface Props {
    */
   ratio: "16 / 9" | "9 / 16" | "1 / 1";
   hint?: string;
+  /**
+   * Esconde o botão "Remover". Para quem só pode **trocar** o arquivo, nunca apagá-lo: é o caso da
+   * edição de personagem, onde a rota recusa foto vazia. Sem isto, clicar em "Remover" tiraria a
+   * imagem da tela e não do servidor — a tela passaria a mostrar o que não é.
+   */
+  noRemove?: boolean;
   required?: boolean;
   /** Mostra o "campo obrigatório" depois de tentar salvar. */
   invalid?: boolean;
@@ -36,7 +42,7 @@ interface Props {
 }
 
 /** Envia o arquivo na hora (imagem até 5 MB, vídeo até 100 MB) e guarda só o endereço devolvido, com prévia no formato certo. */
-export function MediaUploadField({ label, kind, value, onChange, ratio, hint, required, invalid, disabled, onBusyChange, validate, onUploaded, pickOnClick }: Props) {
+export function MediaUploadField({ label, kind, value, onChange, ratio, hint, noRemove, required, invalid, disabled, onBusyChange, validate, onUploaded, pickOnClick }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +118,7 @@ export function MediaUploadField({ label, kind, value, onChange, ratio, hint, re
               {pickLabel}
             </button>
           )}
-          {value ? (
+          {value && !noRemove ? (
             <button type="button" className="btn out adm-btn-sm" disabled={disabled || busy} onClick={() => onChange("")}>
               Remover
             </button>

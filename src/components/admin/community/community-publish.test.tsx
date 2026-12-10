@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const posts = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), remove: vi.fn(), comments: vi.fn(), replies: vi.fn(), removeComment: vi.fn() }));
-const members = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), labels: vi.fn(), createLabel: vi.fn(), renameLabel: vi.fn(), deleteLabel: vi.fn() }));
+const members = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), editPersona: vi.fn(), update: vi.fn(), labels: vi.fn(), createLabel: vi.fn(), renameLabel: vi.fn(), deleteLabel: vi.fn() }));
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() }));
 
 vi.mock("@/shared/services/community-posts", async (original) => ({
@@ -24,6 +24,7 @@ vi.mock("@/shared/services/community-members", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   listCommunityMembers: members.list,
   createPersona: members.create,
+  updatePersona: members.editPersona,
   updateCommunityMember: members.update,
   listCommunityLabels: members.labels,
   createCommunityLabel: members.createLabel,
@@ -81,6 +82,7 @@ beforeEach(() => {
   members.list.mockResolvedValue(page([member(), member({ id: "77", name: "Marina Alves", username: "marina", is_persona: false })]));
   posts.create.mockResolvedValue({ id: "p9" });
   members.create.mockResolvedValue(member({ name: "Hypezinho", username: "hypezinho" }));
+  members.editPersona.mockResolvedValue(member({ name: "Equipe Hype BR" }));
   members.update.mockResolvedValue(member());
   members.labels.mockResolvedValue([{ id: "lab-1", name: "Equipe" }]);
   members.createLabel.mockResolvedValue({ id: "lab-2", name: "Suporte" });
@@ -249,6 +251,129 @@ describe("Equipe: o personagem fica marcado", () => {
     const selo = await screen.findByRole("switch", { name: "Verificado: Marina Alves" });
     expect(selo).toBeEnabled();
     expect(screen.queryByText("Personagem")).toBeNull();
+  });
+});
+
+describe("Equipe: editar o personagem", () => {
+  function renderTeam() {
+    return renderAdminRoute([{ path: "/admin/groups", component: () => <CommunityTeam tools={null} /> }], "/admin/groups");
+  }
+
+  /** Abre o menu da linha e escolhe Editar. */
+  async function abrirEdicao(user: ReturnType<typeof userEvent.setup>, nome = "Equipe Hype") {
+    await user.click(await screen.findByRole("button", { name: `Ações de “${nome}”` }));
+    await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+  }
+
+  it("só o personagem tem o menu: a conta de uma pessoa não oferece editar", async () => {
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    expect(screen.getByRole("button", { name: "Ações de “Equipe Hype”" })).toBeInTheDocument();
+    // A rota recusa pessoa de verdade com `not_a_persona`; a tela nem chega a oferecer.
+    expect(screen.queryByRole("button", { name: "Ações de “Marina Alves”" })).toBeNull();
+  });
+
+  it("abre já preenchido com o que o personagem tem hoje", async () => {
+    const user = userEvent.setup();
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    await abrirEdicao(user);
+    expect(await screen.findByRole("heading", { name: "Editar personagem" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toHaveValue("Equipe Hype");
+    expect(screen.getByLabelText("@usuário")).toHaveValue("equipe.hype");
+    // Recém-aberto, nada mudou ainda: o botão já nasce travado e com o motivo no nome.
+    expect(screen.getByRole("button", { name: "Salvar alterações — nada foi alterado ainda" })).toBeDisabled();
+  });
+
+  it("manda só o que mudou, e não o corpo inteiro", async () => {
+    const user = userEvent.setup();
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    await abrirEdicao(user);
+    const nome = await screen.findByLabelText("Nome");
+    await user.clear(nome);
+    await user.type(nome, "Equipe Hype BR");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(members.editPersona).toHaveBeenCalled());
+    // O @ não foi tocado: mandá-lo junto faria o servidor reescrever o e-mail interno à toa, e
+    // `description: null` seria recusado com 400.
+    expect(members.editPersona.mock.calls[0][0]).toBe("5350");
+    expect(members.editPersona.mock.calls[0][1]).toEqual({ name: "Equipe Hype BR" });
+    expect(toasts.success.mock.calls[0][0]).toBe("Personagem salvo.");
+  });
+
+  it("sem mudar nada não deixa salvar, e diz por quê", async () => {
+    const user = userEvent.setup();
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    await abrirEdicao(user);
+    // Travado: o motivo entra no nome acessível, porque botão desabilitado não recebe foco e o
+    // balão não chega a quem usa toque nem leitor de tela.
+    const travado = { name: "Salvar alterações — nada foi alterado ainda" };
+    expect(await screen.findByRole("button", travado)).toBeDisabled();
+    // Mexeu: libera, e o botão volta a se chamar só "Salvar alterações".
+    const nome = screen.getByLabelText("Nome");
+    await user.type(nome, "!");
+    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
+    expect(screen.queryByRole("button", travado)).toBeNull();
+    // Voltou ao que era: trava de novo, com o motivo de volta.
+    await user.type(nome, "{Backspace}");
+    expect(screen.getByRole("button", travado)).toBeDisabled();
+    expect(members.editPersona).not.toHaveBeenCalled();
+  });
+
+  it("trocar o @ avisa que a URL muda, sem tirar a dica de formato da frente", async () => {
+    const user = userEvent.setup();
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    await abrirEdicao(user);
+    const arroba = await screen.findByLabelText("@usuário");
+    // Sem mexer, só a dica de formato.
+    expect(screen.queryByText(/O endereço do perfil muda junto/)).toBeNull();
+    await user.type(arroba, "x");
+    expect(screen.getByText(/O endereço do perfil muda junto/)).toBeInTheDocument();
+    // A dica de formato continua: é ela que explica por que o campo corrige o que se digita.
+    expect(screen.getByText(/Minúsculas, números, ponto, traço e sublinhado/)).toBeInTheDocument();
+    // Campo apagado não é "trocou o @": o aviso sobre links sai de cena.
+    await user.clear(arroba);
+    expect(screen.queryByText(/O endereço do perfil muda junto/)).toBeNull();
+  });
+
+  it("a descrição não é editada aqui, e a tela diz isso em vez de mostrar campo vazio", async () => {
+    const user = userEvent.setup();
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    await abrirEdicao(user);
+    await screen.findByRole("heading", { name: "Editar personagem" });
+    // A listagem de membros não devolve a descrição: um campo vazio diria que não há nenhuma.
+    expect(screen.queryByLabelText(/Descrição/)).toBeNull();
+    expect(screen.getByText(/A descrição não é editada aqui por enquanto/)).toBeInTheDocument();
+  });
+
+  it("a foto só se troca: não existe Remover na edição", async () => {
+    const user = userEvent.setup();
+    members.list.mockResolvedValue(page([member({ avatar_url: "/uploads/equipe.png" })]));
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    await abrirEdicao(user);
+    await screen.findByRole("heading", { name: "Editar personagem" });
+    // A rota recusa foto vazia; um "Remover" tiraria a imagem da tela e não do servidor.
+    expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
+  });
+
+  it("personagem apagado por outra pessoa: a mensagem diz o que houve, não que a API caiu", async () => {
+    const user = userEvent.setup();
+    members.editPersona.mockRejectedValue(
+      Object.assign(new Error("persona_not_found"), { status: 404, code: "persona_not_found" }),
+    );
+    renderTeam();
+    await screen.findByText("Equipe Hype");
+    await abrirEdicao(user);
+    const nome = await screen.findByLabelText("Nome");
+    await user.type(nome, " BR");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(toasts.error).toHaveBeenCalled());
+    expect(toasts.error.mock.calls[0][0]).toBe("Este personagem não existe mais. Atualize a lista.");
   });
 });
 

@@ -159,6 +159,41 @@ export async function createPersona(input: CreatePersonaInput): Promise<Communit
   return body.data as CommunityMember;
 }
 
+/**
+ * O que a edição pode mandar. **Campo ausente quer dizer "não mexe"** — é assim que o servidor lê,
+ * comparando com `undefined`.
+ *
+ * `null` só tem sentido em `labelId`, para tirar o chip. Em nome, @, foto e descrição o servidor
+ * recusa `null` com 400, por decisão do dono: foto e descrição se **trocam**, não se apagam. Por
+ * isso aqui não existe `| null` nelas — o tipo diz a mesma coisa que a rota.
+ */
+export interface UpdatePersonaInput {
+  name?: string;
+  username?: string;
+  photoUrl?: string;
+  description?: string;
+  /** A etiqueta escolhida; `null` tira o chip. Ausente não mexe. */
+  labelId?: string | null;
+}
+
+/**
+ * Edita um personagem. Diferente das outras telas do Admin, que mandam o corpo inteiro no update,
+ * aqui vai **só o que mudou**: um corpo completo levaria `null` nos campos vazios, e a rota recusa
+ * `null` em quatro dos cinco campos. Quem monta o corpo é a tela, que sabe o que a pessoa tocou.
+ *
+ * Corpo vazio é recusado com `empty_update`, então a tela não deixa salvar sem mudança nenhuma.
+ */
+export async function updatePersona(personaId: string, input: UpdatePersonaInput): Promise<CommunityMember> {
+  const res = await shieldFetch(getApiUrl(`/admin/community/personas/${encodeURIComponent(personaId)}`), {
+    method: "PATCH",
+    headers: headers(true),
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) return failWith(res, "Não foi possível salvar o personagem.");
+  const body = await res.json();
+  return body.data as CommunityMember;
+}
+
 export async function updateCommunityMember(userId: string, input: UpdateCommunityMemberInput): Promise<CommunityMember> {
   const res = await shieldFetch(getApiUrl(`${BASE}/${encodeURIComponent(userId)}`), {
     method: "PATCH",

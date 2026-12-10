@@ -10,10 +10,12 @@ import {
   listCommunityLabels,
   listCommunityMembers,
   updateCommunityMember,
+  updatePersona,
   type CommunityLabel,
   type CommunityMembersFilter,
   type CreatePersonaInput,
   type UpdateCommunityMemberInput,
+  type UpdatePersonaInput,
 } from "@/shared/services/community-members";
 
 const PAGE_SIZE = 20;
@@ -55,6 +57,25 @@ export function useCreatePersona() {
     mutationFn: (input: CreatePersonaInput) => createPersona(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: communityMemberKeys.all });
+    },
+  });
+}
+
+/**
+ * Personagem editado. Invalida **as duas** listas, ao contrário da criação: o nome, o @, a foto e a
+ * etiqueta aparecem na Equipe e também no autor de cada publicação, e o autor que vem no post é um
+ * retrato gravado no momento da consulta, não uma referência viva. Sem a segunda invalidação, o
+ * Feed continuaria assinando com o nome e a foto antigos depois de salvar.
+ *
+ * A criação não precisa disso porque um personagem recém-criado ainda não assina nada.
+ */
+export function useUpdatePersona() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdatePersonaInput }) => updatePersona(id, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: communityMemberKeys.all });
+      void queryClient.invalidateQueries({ queryKey: communityPostKeys.all });
     },
   });
 }

@@ -2,7 +2,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { CommunityLabelChip } from "./community-label-chip";
 import { toast } from "sonner";
 
+import { PersonaDialog } from "./persona-dialog";
+
 import {
+  AdminActionMenu,
   AdminAvatar,
   AdminEmptyState,
   AdminErrorState,
@@ -61,7 +64,17 @@ function Toggle({ label, on, busy, onToggle, name, lockedReason }: { label: stri
   );
 }
 
-function Row({ m, busyField, onToggle }: { m: CommunityMember; busyField: Field | null; onToggle: (m: CommunityMember, field: Field) => void }) {
+function Row({
+  m,
+  busyField,
+  onToggle,
+  onEdit,
+}: {
+  m: CommunityMember;
+  busyField: Field | null;
+  onToggle: (m: CommunityMember, field: Field) => void;
+  onEdit: (m: CommunityMember) => void;
+}) {
   return (
     <li className="adm-team-row">
       <AdminAvatar name={m.name} photo={m.avatar_url} size={44} />
@@ -87,6 +100,17 @@ function Row({ m, busyField, onToggle }: { m: CommunityMember; busyField: Field 
           lockedReason={m.is_persona ? PERSONA_LOCKED : undefined}
           onToggle={() => onToggle(m, "verified")}
         />
+        {/* Só personagem tem o menu: a rota de edição recusa conta de pessoa de verdade com
+            `not_a_persona`, e oferecer o que o servidor nega seria convidar para o erro. Mesmo
+            menu que o cartão da aula usa. */}
+        {m.is_persona ? (
+          <AdminActionMenu
+            iconOnly
+            variant="ghost"
+            ariaLabel={`Ações de “${m.name}”`}
+            items={[{ id: "edit", label: "Editar", onSelect: () => onEdit(m) }]}
+          />
+        ) : null}
       </div>
     </li>
   );
@@ -120,6 +144,8 @@ function TeamSkeleton() {
 export function CommunityTeam({ tools }: { tools?: HTMLElement | null } = {}) {
   const [segment, setSegment] = useState<Segment>("team");
   const [search, setSearch] = useState("");
+  /** O personagem aberto para editar. `null` = nenhum diálogo. */
+  const [editing, setEditing] = useState<CommunityMember | null>(null);
   const searching = search.trim().length >= MIN_SEARCH;
   const filter: CommunityMembersFilter = searching ? "all" : segment;
 
@@ -203,7 +229,7 @@ export function CommunityTeam({ tools }: { tools?: HTMLElement | null } = {}) {
         <AdminSection flush>
           <ul className="adm-team-list" aria-busy={query.isPlaceholderData ? true : undefined} aria-label={searching ? "Resultado da busca" : "Pessoas"}>
             {members.map((m) => (
-              <Row key={m.id} m={m} busyField={busy(m)} onToggle={toggle} />
+              <Row key={m.id} m={m} busyField={busy(m)} onToggle={toggle} onEdit={setEditing} />
             ))}
           </ul>
         </AdminSection>
@@ -246,6 +272,7 @@ export function CommunityTeam({ tools }: { tools?: HTMLElement | null } = {}) {
       ))}
       {searching ? <p className="adm-team-hint">Resultado da busca em todas as pessoas. Limpe a busca para voltar à equipe.</p> : null}
       {body}
+      {editing ? <PersonaDialog persona={editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );
 }
