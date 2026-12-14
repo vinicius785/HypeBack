@@ -168,8 +168,9 @@ describe("excluir com impedimentos (409 WORKSPACE_DELETE_BLOCKED)", () => {
     expect(screen.queryByRole("dialog", { name: "Excluir workspace" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Excluir workspace" }));
-    expect(screen.getByRole("dialog", { name: "Excluir workspace" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const reaberto = within(screen.getByRole("dialog", { name: "Excluir workspace" }));
+    // Dentro do diálogo: a página tem outros avisos próprios (a seção Plano, por exemplo).
+    expect(reaberto.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
@@ -208,7 +209,7 @@ describe("outras falhas ao excluir", () => {
     await userEvent.click(confirm(dialog));
 
     await waitFor(() => expect(ctx.toast.error).toHaveBeenCalledWith("O servidor teve um problema."));
-    expect(screen.getByRole("dialog", { name: "Excluir workspace" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Dentro do diálogo: a página tem outros avisos próprios (a seção Plano, por exemplo).
+    expect(within(screen.getByRole("dialog", { name: "Excluir workspace" })).queryByRole("alert")).not.toBeInTheDocument();
   });
 });

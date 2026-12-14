@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 
 import { WorkspaceProvider, useWorkspaceContext } from "@/contexts/workspace-context";
 import { MyInvitesPanel } from "@/components/workspace-invites/my-invites";
+import { PlanBlockAction } from "@/components/plan-block-action";
 import { PlatformInviteCard } from "@/components/workspace-invites/platform-invite-card";
 import { Sidebar } from "@/components/sidebar";
 import { MobileNav } from "@/components/mobile-nav";
@@ -78,6 +79,8 @@ function RouteComponent() {
 
   return (
     <WorkspaceProvider>
+      {/* Não desenha nada: põe o botão "Gerenciar plano" no aviso de bloqueio por plano, só para quem pode. */}
+      <PlanBlockAction />
       {/* Socket do chat da equipe acima das páginas: o botão de chat do topo troca de tela (Header x detalhe da campanha)
           e a conexão não pode cair junto. */}
       <TeamChatProvider>

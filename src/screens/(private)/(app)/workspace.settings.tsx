@@ -15,7 +15,9 @@ import { SettingsHero } from "@/components/workspace-settings/settings-hero";
 import { DeleteModal } from "@/components/workspace-settings/delete-modal";
 import { InviteModal, type InvitePayload } from "@/components/workspace-settings/invite-modal";
 import { PermModal } from "@/components/workspace-settings/perm-modal";
+import { PlanSection } from "@/components/workspace-settings/plan-section";
 import { TeamTab } from "@/components/workspace-settings/team-tab";
+import { canManagePlan } from "@/lib/plan-site";
 import { useAuth } from "@/contexts/auth-context";
 import { useWorkspaceContext } from "@/contexts/workspace-context";
 import {
@@ -357,6 +359,7 @@ function WorkspaceSettingsScreen() {
           {showAdv && (
             <div className="st-panel" hidden={active !== "adv"}>
               <div className="st-card">
+              {canManagePlan(ws.role, isAgencyWs) ? <PlanSection /> : null}
               <SettingsSection id="st-type" title="Tipo de workspace" description="Marca ou agência.">
                 <AccountTypeCard
                   workspaceId={ws.id}
