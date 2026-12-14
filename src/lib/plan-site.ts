@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 
+import type { ApiError } from "@/lib/workspace-state/api-error";
 import { PLAN_SITE_URL, requestPlanCode } from "@/shared/services/workspace-billing";
 
 /**
@@ -35,11 +36,26 @@ export async function openPlanOnSite(): Promise<void> {
     if (aba) aba.location.replace(destino);
     // Janela bloqueada pelo navegador: em vez de não acontecer nada, vai nesta mesma aba.
     else window.location.assign(destino);
-  } catch {
+  } catch (erro) {
     aba?.close();
     // `id` fixo: duas falhas seguidas trocam o mesmo aviso em vez de empilhar.
-    toast.error("Não foi possível abrir o plano. Tente novamente.", { id: "plan-site" });
+    toast.error(mensagemDeFalha(erro), { id: "plan-site" });
   } finally {
     abrindo = false;
   }
+}
+
+/**
+ * O 403 do servidor merece frase própria: mandar "tente novamente" a quem não tem permissão é pedir que
+ * insista no impossível. O cliente já esconde o botão de quem não pode (`canManagePlan`), então o 403 chega
+ * quando o papel mudou em outro lugar ou o servidor aplica uma regra que a tela não conhece — e aí dizer o
+ * motivo é o que permite à pessoa resolver, falando com quem administra.
+ *
+ * Só o 403 muda. Qualquer outra falha — rede, servidor fora, código expirado — continua pedindo nova
+ * tentativa, que é a atitude certa para ela.
+ */
+function mensagemDeFalha(erro: unknown): string {
+  const status = (erro as ApiError | undefined)?.status;
+  if (status === 403) return "Você não tem permissão para gerenciar o plano. Fale com quem administra o workspace.";
+  return "Não foi possível abrir o plano. Tente novamente.";
 }
