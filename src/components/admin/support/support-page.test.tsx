@@ -199,5 +199,28 @@ describe("Suporte (Admin)", () => {
     expect(drawer.queryByRole("button", { name: /^Status:/ })).not.toBeInTheDocument();
     expect(drawer.queryByLabelText("Mensagem")).not.toBeInTheDocument();
     expect(drawer.queryByRole("button", { name: "Assumir" })).not.toBeInTheDocument();
+    expect(drawer.queryByRole("button", { name: "Enviar Hype Points" })).not.toBeInTheDocument();
   });
+  it("quem atende envia Hype Points de cortesia sem sair do chamado", async () => {
+    serve([ticket()], detail());
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole("button", { name: /Não consigo sacar/ }));
+    const drawer = within(await screen.findByRole("dialog"));
+    await user.click(await drawer.findByRole("button", { name: "Enviar Hype Points" }));
+    // Abre o diálogo com os três valores e o motivo obrigatório.
+    const grupo = within(await screen.findByRole("radiogroup", { name: "Quantidade de Hype Points" }));
+    expect(grupo.getAllByRole("radio").map((b) => b.textContent)).toEqual(["25", "50", "100"]);
+  });
+
+  it("pedido do site (sem conta) não oferece Hype Points: não há a quem creditar", async () => {
+    const site = ticket({ id: "t2", source: "site", requester: { user_id: null, name: "Visitante", email: "v@x.com", phone: null } });
+    serve([site], detail({ ...site, messages: [] }));
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole("button", { name: /Não consigo sacar/ }));
+    const drawer = within(await screen.findByRole("dialog"));
+    await drawer.findByText(/não tem conta na plataforma/);
+    expect(drawer.queryByRole("button", { name: "Enviar Hype Points" })).not.toBeInTheDocument();
+  });
+
+
 });

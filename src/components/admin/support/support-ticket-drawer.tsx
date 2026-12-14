@@ -36,6 +36,8 @@ import "@/styles/agency-projects.css";
 
 import { workspaceDetailLink } from "../users/admin-users-links";
 import { fmtDateTime, ticketNumber, timeAgo } from "./support-format";
+import { UserHypePointsCard } from "@/components/admin/users/user-hype-points-card";
+
 import { ContestationPanel } from "./contestation-panel";
 
 const BODY_MAX = 5000;
@@ -100,6 +102,13 @@ function TicketBody({
 
       {t.category === "contestation" && t.requester.user_id !== null ? (
         <ContestationPanel userId={t.requester.user_id} />
+      ) : null}
+
+      {/* Cortesia a quem abriu o chamado, sem sair do atendimento. O mesmo cartão da ficha da pessoa: ele já se
+          esconde sozinho de quem não tem `support.manage`, e a chave de idempotência vive nele. Só quando o
+          solicitante é uma conta conhecida — um chamado vindo do site pode não ter usuário. */}
+      {t.requester.user_id !== null ? (
+        <UserHypePointsCard userId={t.requester.user_id} name={t.requester.name} />
       ) : null}
 
       <SupportChat ticket={t} canManage={canManage} closed={closed} />

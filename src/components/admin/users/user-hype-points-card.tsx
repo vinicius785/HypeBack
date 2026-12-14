@@ -24,8 +24,11 @@ interface UserHypePointsCardProps {
   userId: number;
   /** Nome de quem recebe, para o título do diálogo. */
   name: string;
-  /** `creator`, `brand`… — vira a linha pequena acima do título, como no cartão de plano. */
-  kind: string;
+  /**
+   * `creator`, `brand`… — vira a linha pequena acima do título, como no cartão de plano. Opcional porque o
+   * ticket de suporte não traz o tipo de quem pediu: `requester` só tem id, nome e contato.
+   */
+  kind?: string;
   /** Conta que a API recusaria: a tela nem oferece a ação, e diz por quê. */
   blocked?: HypePointsBlockedReason;
 }
@@ -82,7 +85,7 @@ export function UserHypePointsCard({ userId, name, kind, blocked = null }: UserH
   );
 }
 
-function SendDialog({ grant, name, kind, onClose }: { grant: GrantMutation; name: string; kind: string; onClose: () => void }) {
+function SendDialog({ grant, name, kind, onClose }: { grant: GrantMutation; name: string; kind?: string; onClose: () => void }) {
   const [points, setPoints] = useState<AdminHypePointsGrantValue | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,7 +107,7 @@ function SendDialog({ grant, name, kind, onClose }: { grant: GrantMutation; name
     <AdminConfirmDialog
       open
       tone="neutral"
-      eyebrow={`${userKindText(kind)} · ${name}`}
+      eyebrow={kind ? `${userKindText(kind)} · ${name}` : name}
       title="Enviar Hype Points"
       confirmLabel={points === null ? "Enviar Hype Points" : `Enviar ${points} Hype Points`}
       pendingLabel="Enviando…"
