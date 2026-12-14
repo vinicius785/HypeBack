@@ -19,3 +19,17 @@
 /* o painel de filtros e o menu abrem em branco por cima da ilha: o texto volta a ser escuro */
 .pv .isl-bar-dark .adm-filters-panel, .pv .isl-bar-dark .adm-actmenu-list, .pv .isl-bar-dark [role="menu"] { color: var(--ink); }
 
+/* O seletor de período, quando a ilha o traz (hoje só o resumo de Hype Points): a trilha dele é branca por
+   padrão e virava uma faixa clara atravessada no preto. Mesmo tratamento que o Dashboard dá ao dele.
+   O indicador segue branco, então o botão escolhido escurece o texto para continuar legível. */
+.pv .isl-bar-dark .adm-period .adm-period-seg { background: rgba(255, 255, 255, .1); }
+.pv .isl-bar-dark .adm-period .adm-period-seg .ind { background: rgba(255, 255, 255, .9); }
+/* `.adm-period-seg` entra nos três seletores de propósito: sem ele a regra empata em especificidade com a base
+   do controle (admin-kit-period-select.css), que carrega depois e ganha — e o escolhido ficava BRANCO sobre o
+   indicador branco, ilegível. É pelo mesmo motivo que o Dashboard escreve os dele assim. */
+.pv .isl-bar-dark .adm-period .adm-period-seg .adm-period-btn { color: rgba(255, 255, 255, .7); }
+.pv .isl-bar-dark .adm-period .adm-period-seg .adm-period-btn.on { color: var(--ink); }
+.pv .isl-bar-dark .adm-period .adm-period-seg .adm-period-btn:not(.on):not(:disabled):hover { color: var(--adm-surface); }
+/* a faixa de datas do controle, para a ilha que a mostrar (a de Hype Points esconde a dela) */
+.pv .isl-bar-dark .adm-period-summary { color: rgba(255, 255, 255, .62); }
+
