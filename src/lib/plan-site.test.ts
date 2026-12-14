@@ -62,6 +62,23 @@ describe("Abrir o plano no site", () => {
     expect(aba.close).toHaveBeenCalled();
     expect(aba.location.replace).not.toHaveBeenCalled();
   });
+
+  it("recusa por permissão diz o motivo, em vez de mandar tentar de novo o impossível", async () => {
+    const semPermissao = Object.assign(new Error("Você não tem permissão para esta ação neste workspace."), { status: 403 });
+    api.code.mockRejectedValue(semPermissao);
+    await openPlanOnSite();
+    expect(api.toast.error).toHaveBeenCalledWith(
+      "Você não tem permissão para gerenciar o plano. Fale com quem administra o workspace.",
+      { id: "plan-site" },
+    );
+    expect(aba.close).toHaveBeenCalled();
+  });
+
+  it("as outras falhas continuam pedindo nova tentativa, que para elas é a atitude certa", async () => {
+    api.code.mockRejectedValue(Object.assign(new Error("Service Unavailable"), { status: 503 }));
+    await openPlanOnSite();
+    expect(api.toast.error).toHaveBeenCalledWith("Não foi possível abrir o plano. Tente novamente.", { id: "plan-site" });
+  });
 });
 
 describe("Quem pode mexer no plano", () => {
