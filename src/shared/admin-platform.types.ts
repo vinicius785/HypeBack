@@ -1331,7 +1331,114 @@ export interface AdminSystemHealth {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 12. Tabela de endpoints
+// 12. Hype Points (painel de controle)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Origem de um Hype Point. As sete primeiras são os `action` de `hype_point_events`; `lesson_unlock` NÃO existe
+ * naquela tabela: é o desbloqueio de aula, que debita `users.hype_points` direto e só aparece em
+ * `community_lesson_unlocks` (ver `AdminHypePointsSummary.figures.spent`).
+ */
+export type AdminHypePointsAction =
+  | 'like'
+  | 'post'
+  | 'comment'
+  | 'check_in'
+  | 'referral'
+  | 'popup'
+  | 'group_join'
+  | 'lesson_unlock';
+
+/**
+ * Uma origem no período. Números CRUS (sem `AdminFigure`), como nas linhas das outras listas do Admin: a regra de
+ * cada coluna está na `definition` de `figures.issued` e `figures.spent`. Em Hype Points, nunca em reais.
+ *
+ * `issued` e `spent` são MAGNITUDES (nunca negativas): `spent` é quanto saiu, não "menos tanto". Uma origem que só
+ * dá pontos tem `spent: 0`; uma que só gasta tem `issued: 0`. A lista traz as oito origens conhecidas, mesmo as
+ * zeradas (a tabela da tela não muda de tamanho conforme o período).
+ */
+export interface AdminHypePointsSource {
+  /**
+   * Uma das oito de `AdminHypePointsAction` — ou, se uma migration futura acrescentar um `action` ao extrato, o
+   * código CRU dele, com o rótulo genérico "Hype Points". É `string` de propósito: uma origem nova precisa aparecer
+   * na tabela, e não sumir dela deixando as partes sem fechar com o total. A tela precisa de um caso padrão.
+   */
+  action: AdminHypePointsAction | string;
+  /** Rótulo em pt-BR, pronto para a tela (o mesmo texto do extrato do app). */
+  label: string;
+  issued: number;
+  spent: number;
+}
+
+/**
+ * GET /admin/hype-points/summary?from&to
+ *
+ * Duas naturezas de número, e a tela precisa mantê-las separadas:
+ *  - `stock` (`in_circulation`, `in_circulation_suspended`, `holders`): fotografia de AGORA, de `users.hype_points`.
+ *    NÃO dependem de `period`: mudar o período não muda nenhum deles.
+ *  - `realized` (`issued`, `reversed`, `spent`): o que aconteceu DENTRO de `period`.
+ *
+ * `reconciliation` traz os mesmos três números em todo o histórico. Eles NÃO fecham com `in_circulation`, e isso é
+ * esperado: a `definition` de cada um diz por quê (ver também `AdminHypePointsSummary.figures.spent`).
+ *
+ * Unidade: todos os números são `count` — a quantidade de Hype Points (não é dinheiro, não é centavo).
+ */
+export interface AdminHypePointsSummary {
+  period: AdminDateRange;
+  generated_at: string;
+  figures: {
+    /** Soma de `users.hype_points` das contas não excluídas. Posição de agora. */
+    in_circulation: AdminFigure;
+    /** A parte de `in_circulation` que está em conta SUSPENSA (entra no total: o saldo continua existindo). */
+    in_circulation_suspended: AdminFigure;
+    /** Quantas contas não excluídas têm saldo maior que zero. É o `meta.total` de /admin/hype-points/balances. */
+    holders: AdminFigure;
+    /** Pontos ganhos no período. Ganho que bateu o teto do dia vale 0 e não entra. */
+    issued: AdminFigure;
+    /** Pontos estornados no período (moderação removeu o conteúdo), como magnitude positiva. */
+    reversed: AdminFigure;
+    /** Pontos gastos no período, somando as DUAS fontes (extrato + desbloqueio de aula), como magnitude positiva. */
+    spent: AdminFigure;
+  };
+  /** Os mesmos três números de fluxo, sem janela de período (todo o histórico). */
+  reconciliation: {
+    issued_all_time: AdminFigure;
+    reversed_all_time: AdminFigure;
+    spent_all_time: AdminFigure;
+  };
+  /**
+   * As oito origens conhecidas, na ordem fixa de `AdminHypePointsAction`, mais qualquer origem nova que apareça no
+   * banco (no fim da lista). Reparte `issued` e `spent` do período: a soma das linhas FECHA com os dois números.
+   */
+  by_source: AdminHypePointsSource[];
+}
+
+export type AdminHypePointsSummaryResponse = AdminItemResponse<AdminHypePointsSummary>;
+
+/**
+ * Uma linha de /admin/hype-points/balances. `status` nunca vem 'deleted' hoje: a lista só traz contas não excluídas
+ * (a exclusão zera `users.hype_points`). O campo existe para a tela marcar a conta suspensa, que ENTRA na lista.
+ */
+export interface AdminHypePointsBalanceRow {
+  user_id: number;
+  name: string;
+  username: string | null;
+  photo: string | null;
+  status: AdminUserStatus;
+  hype_points: number;
+}
+
+/**
+ * GET /admin/hype-points/balances?page&per_page&search&order
+ *
+ * Quem tem saldo, do maior para o menor (`order=asc` inverte), com `users.id` como desempate. SEM janela de período:
+ * é o saldo de agora. Só contas não excluídas e com saldo MAIOR QUE ZERO, então `meta.total` é exatamente o
+ * `holders` do resumo. `search` procura em nome e username (ILIKE, `%` e `_` valem como texto).
+ */
+export type AdminHypePointsBalancesResponse = AdminListResponse<AdminHypePointsBalanceRow>;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 13. Tabela de endpoints
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Caminhos sob /api/backoffice. Um teste de conformidade confere os controllers contra esta tabela. */
@@ -1376,6 +1483,8 @@ export const ADMIN_ENDPOINTS = [
   { key: 'activity.feed', method: 'GET', path: '/admin/activity' },
   { key: 'health.alerts', method: 'GET', path: '/admin/health/alerts' },
   { key: 'health.system', method: 'GET', path: '/admin/health/system' },
+  { key: 'hypePoints.summary', method: 'GET', path: '/admin/hype-points/summary' },
+  { key: 'hypePoints.balances', method: 'GET', path: '/admin/hype-points/balances' },
 ] as const;
 export type AdminEndpointKey = (typeof ADMIN_ENDPOINTS)[number]['key'];
 

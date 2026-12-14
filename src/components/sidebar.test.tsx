@@ -97,6 +97,7 @@ describe("PLATFORM_NAV (Admin da plataforma)", () => {
       [
         "Hype Points",
         [
+          ["Resumo", "/admin/hype-points"],
           ["Desafios", "/admin/desafios"],
           ["Marketplace", "/admin/marketplace"],
           ["Pedidos", "/admin/pedidos"],
@@ -310,7 +311,7 @@ describe("Sidebar (escopo da plataforma, no layout do Admin)", () => {
     render(<Sidebar scope="platform" />);
     const items = within(screen.getByRole("navigation", { name: "Navegação do Admin" }));
     for (const label of ["Início", "Backoffice"]) expect(items.queryByRole("button", { name: label })).not.toBeInTheDocument();
-    expect(items.getAllByRole("button")).toHaveLength(14);
+    expect(items.getAllByRole("button")).toHaveLength(15);
     for (const group of ["Visão geral", "Gestão da plataforma", "Operação", "Administração"]) {
       expect(items.getByRole("group", { name: group })).toBeInTheDocument();
     }
@@ -467,9 +468,9 @@ describe("Sidebar (volta ao app: o menu do Admin sai e o do app entra)", () => {
 
   it("a saída conta para trás a partir do 'Voltar ao app': `--n` é a vez dele na cascata", () => {
     render(<Sidebar scope="platform" />);
-    // 14 itens (Planos e Segurança incluídos, só o administrador; Equipe é aba de Pessoas) + 5 títulos de grupo + o "Voltar ao app"
-    expect(aside().style.getPropertyValue("--n")).toBe("19");
-    expect(back().style.getPropertyValue("--i")).toBe("19");
+    // 15 itens (Planos e Segurança incluídos, só o administrador; Equipe é aba de Pessoas) + 5 títulos de grupo + o "Voltar ao app"
+    expect(aside().style.getPropertyValue("--n")).toBe("20");
+    expect(back().style.getPropertyValue("--i")).toBe("20");
   });
 
   it("enquanto o menu sai, outros cliques não navegam e um segundo clique não agenda outra volta", () => {
