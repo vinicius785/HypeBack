@@ -96,6 +96,20 @@ describe("Plano da marca no Admin", () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/admin/plans/revoke", { reason: "Fim do piloto", subject_type: "workspace", subject_id: "ws-uuid" }, expect.anything()));
   });
 
+  it("plano pago no site não é chamado de plano padrão", async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : subject({ plan: { code: "pro", name: "Pro" }, source: "site" }),
+    );
+    setup();
+    expect(await screen.findByText("Pro")).toBeInTheDocument();
+    expect(screen.getByText("Assinatura paga no site.")).toBeInTheDocument();
+    // O defeito que isto tranca: tudo que não era "manual" caía no texto do plano padrão.
+    expect(screen.queryByText(/Plano padrão/)).toBeNull();
+    expect(screen.queryByText(/Concedido pelo Admin/)).toBeNull();
+    // Encerrar concessão não se aplica a quem paga: o botão não é oferecido.
+    expect(screen.queryByRole("button", { name: "Voltar ao padrão" })).toBeNull();
+  });
+
   it("sem permissão de editar, só mostra o plano", async () => {
     setup({ canEdit: false });
     expect(await screen.findByText("Free")).toBeInTheDocument();

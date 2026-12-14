@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { AdminBadge, AdminConfirmDialog, AdminSection, adminErrorMessage, adminToast, type AdminConfirmValues } from "@/components/admin/platform";
 import { useAdminPlanFeatures, useAdminPlans, useAdminSubjectPlan, useGrantPlan, useRevokePlan } from "@/hooks/admin/use-admin-plans";
 import { formatDateTime } from "@/lib/admin/format";
-import type { AdminPlanAudience } from "@/shared/admin-plans.types";
+import type { AdminPlanAudience, AdminSubjectPlan } from "@/shared/admin-plans.types";
 
 import "@/styles/admin-plans.css";
 
@@ -19,6 +19,19 @@ interface PlanCardProps {
 }
 
 const WHO: Record<AdminPlanAudience, string> = { workspace: "Marca", user: "Criador" };
+
+/**
+ * A linha de apoio do cartão: de onde vem este plano. São três origens, e confundir
+ * assinatura paga com plano padrão já fez o Admin dizer que ninguém concedeu nada a
+ * quem está pagando.
+ */
+function sourceText(data: AdminSubjectPlan | undefined): string {
+  if (data?.source === "manual") {
+    return data.ends_at ? `Concedido pelo Admin, até ${formatDateTime(data.ends_at)}.` : "Concedido pelo Admin, sem data de término.";
+  }
+  if (data?.source === "site") return "Assinatura paga no site.";
+  return "Plano padrão: ninguém concedeu outro.";
+}
 
 /** Fim da concessão: o fim do dia escolhido, no fuso do navegador. */
 const endOfDayIso = (day: string) => new Date(`${day}T23:59:59`).toISOString();
@@ -43,13 +56,7 @@ export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
           <span>
             <AdminBadge tone={manual ? "ok" : "muted"}>{query.isLoading ? "Carregando…" : (data?.plan?.name ?? "Sem plano")}</AdminBadge>
             <small>
-              {query.isLoading
-                ? ""
-                : manual
-                  ? data?.ends_at
-                    ? `Concedido pelo Admin, até ${formatDateTime(data.ends_at)}.`
-                    : "Concedido pelo Admin, sem data de término."
-                  : "Plano padrão: ninguém concedeu outro."}
+              {query.isLoading ? "" : sourceText(data)}
             </small>
           </span>
           {canEdit && data ? (

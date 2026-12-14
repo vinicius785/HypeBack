@@ -6,7 +6,9 @@ export interface WorkspacePlan {
   enforced: boolean;
   audience: "workspace" | "user";
   plan: { code: string; name: string };
-  source: "default" | "manual";
+  /** As mesmas três origens de `AdminSubjectPlan`: `default` = padrão, `manual` = concessão do Admin, `site` = assinatura paga. */
+  source: "default" | "manual" | "site";
+  /** Fim da concessão, para `manual`. Para `site` o significado ainda não está estabelecido: não mostre como se fosse. */
   ends_at: string | null;
   /** Só as funcionalidades com regra no plano. Chave que não aparece = liberada. */
   features: Record<string, { enabled: boolean; limit: number | null }>;
