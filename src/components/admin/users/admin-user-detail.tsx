@@ -23,6 +23,7 @@ import type { AdminUserDetail } from "@/shared/admin-platform.types";
 import { AdminUserActionNotice, AdminUserActions } from "./admin-user-actions";
 import { AdminUserActivityTab } from "./admin-user-activity-tab";
 import { PlanCard } from "@/components/admin/plans/plan-card";
+import { UserHypePointsCard } from "./user-hype-points-card";
 import { AdminUserData, AdminUserSituation, AdminUserSuspension } from "./admin-user-info";
 import { AccountSituationBadge } from "./account-situation";
 import { AdminUserNetworks } from "./admin-user-networks";
@@ -146,6 +147,15 @@ function AdminUserDetailView({ user }: { user: AdminUserDetail }) {
         <div className="adm-users-summary">
           <AdminUserData user={user} />
           {user.kind === "creator" ? <PlanCard type="user" id={String(user.id)} name={user.name} /> : null}
+          {/* Hype Points são de qualquer conta de pessoa (`users.hype_points`), não só de criador: quem pode
+              enviar é a permissão que decide. Suspensa a API recusa com 409; excluída zera o saldo e daria 404,
+              então as duas são barradas aqui, como as outras ações da ficha fazem. */}
+          <UserHypePointsCard
+            userId={user.id}
+            name={user.name}
+            kind={user.kind}
+            blocked={user.status === "suspended" ? "suspended" : user.status === "deleted" ? "deleted" : null}
+          />
           <AdminUserTrustSection trust={user.trust} />
           <AdminUserNetworks user={user} />
         </div>
