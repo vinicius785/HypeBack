@@ -256,6 +256,38 @@ describe("Enviar Hype Points pela ficha da pessoa", () => {
     expect(screen.getByRole("button", { name: "Enviar Hype Points" })).toBeEnabled();
   });
 
+  // A API NÃO põe o corpo no hash de idempotência: a mesma chave com corpo diferente devolve a resposta
+  // antiga EM SILÊNCIO. Então "corpo diferente → chave diferente" não é detalhe do cliente, é o que impede
+  // a tela de dizer "50 creditados" mostrando o saldo de um crédito de 25 que já tinha acontecido.
+  it("trocar o valor depois de uma falha gera chave NOVA: a API devolveria o crédito antigo com a mesma", async () => {
+    const user = userEvent.setup();
+    api.post.mockRejectedValueOnce(new Error("a resposta se perdeu"));
+    setup();
+    const dialog = await fill(user, "25", "Desculpa pelo transtorno");
+    await user.click(within(dialog).getByRole("button", { name: "Enviar 25 Hype Points" }));
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    // "falhou, vou mandar mais" — sem sair do diálogo
+    await user.click(within(dialog).getByRole("radio", { name: "50" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enviar 50 Hype Points" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post.mock.calls[1][1]).toMatchObject({ points: 50 });
+    expect(api.post.mock.calls[1][2].idempotencyKey).not.toBe(api.post.mock.calls[0][2].idempotencyKey);
+  });
+
+  it("corrigir o motivo depois de uma falha também gera chave nova", async () => {
+    const user = userEvent.setup();
+    api.post.mockRejectedValueOnce(new Error("a resposta se perdeu"));
+    setup();
+    const dialog = await fill(user, "50", "Desculpa pelo trasntorno");
+    await user.click(within(dialog).getByRole("button", { name: "Enviar 50 Hype Points" }));
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    await user.clear(within(dialog).getByRole("textbox"));
+    await user.type(within(dialog).getByRole("textbox"), "Desculpa pelo transtorno");
+    await user.click(within(dialog).getByRole("button", { name: "Enviar 50 Hype Points" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post.mock.calls[1][2].idempotencyKey).not.toBe(api.post.mock.calls[0][2].idempotencyKey);
+  });
+
   it("sem permissão de suporte, o bloco inteiro não aparece", () => {
     caps.can = false;
     setup();
