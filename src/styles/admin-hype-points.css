@@ -156,3 +156,20 @@
 .pv .adm-hp-item-img em { position: absolute; left: 10px; top: 10px; padding: 3px 9px; border-radius: 99px; background: #7c3aed; color: #fff; font-style: normal; font-size: 11.5px; font-weight: 700; }
 .pv .adm-hp-item-buy { padding: 11px 14px; border-radius: 99px; background: #0a0a0a; color: #fff; font-size: 13.5px; font-weight: 700; text-align: center; }
 .pv .adm-hp-item-buy[data-off="true"] { background: #e4e4e7; color: #71717a; }
+
+/* ───────────────────────── Resumo (/admin/hype-points) ─────────────────────────
+   Painel de números: a barra do período no topo, os números em seções e as duas tabelas.
+   Prefixo `adm-hpr-` (resumo) para não esbarrar no `adm-hp-` das prévias de desafio e item,
+   que já usa `.adm-hp-bar` para a barra de progresso do cartão do app. */
+
+/* período e carimbo de "gerado em", na mesma linha quando cabe */
+.pv .adm-hpr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 4px; }
+.pv .adm-hpr-stamp { color: var(--adm-text-muted); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* os números da seção sem o respiro de cartão, com folga maior entre eles (como no Financeiro) */
+.pv .adm-hpr-group .adm-figs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 24px 32px; }
+
+/* em tela estreita a grade vira uma coluna e o respiro encolhe (o mesmo corte do Financeiro) */
+@media (max-width: 560px) {
+  .pv .adm-hpr-group .adm-figs { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
