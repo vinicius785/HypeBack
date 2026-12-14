@@ -29,7 +29,7 @@ function sourceText(data: AdminSubjectPlan | undefined): string {
   if (data?.source === "manual") {
     return data.ends_at ? `Concedido pelo Admin, até ${formatDateTime(data.ends_at)}.` : "Concedido pelo Admin, sem data de término.";
   }
-  if (data?.source === "site") return "Assinatura paga no site.";
+  if (data?.source === "site") return "Assinatura paga no site; o plano é alterado por lá.";
   return "Plano padrão: ninguém concedeu outro.";
 }
 
@@ -67,6 +67,15 @@ export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
   const data = query.data;
   const manual = data?.source === "manual";
   /**
+   * Quem assina pelo site não recebe concessão por aqui. A API, em `grant`, encerra a assinatura
+   * ATIVA do alvo antes de inserir a cortesia — e a assinatura paga é uma linha da mesma tabela,
+   * com `source = 'site'`. O registro do pagamento se perderia, sem nada ser cancelado no site,
+   * e sem desfazer pela tela. O plano de quem paga se altera no site.
+   */
+  const pago = data?.source === "site";
+  const podeConceder = canEdit && data !== undefined && !pago;
+  const podeVoltar = canEdit && manual;
+  /**
    * O selo destaca o plano que alguém mudou — concessão do Admin ou assinatura paga.
    * Só o padrão sai apagado. Antes o destaque era só da concessão, então quem pagava
    * aparecia apagado, como se estivesse no plano padrão.
@@ -99,12 +108,14 @@ export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
             </small>
             {pendingLine ? <small>{pendingLine}</small> : null}
           </span>
-          {canEdit && data ? (
+          {podeConceder || podeVoltar ? (
             <span className="adm-plan-actions">
-              <button type="button" className="btn adm-btn-sm" onClick={() => setOpen(true)}>
-                Alterar plano
-              </button>
-              {manual ? (
+              {podeConceder ? (
+                <button type="button" className="btn adm-btn-sm" onClick={() => setOpen(true)}>
+                  Alterar plano
+                </button>
+              ) : null}
+              {podeVoltar ? (
                 <button type="button" className="btn out adm-btn-sm" onClick={() => setRevoking(true)}>
                   Voltar ao padrão
                 </button>
