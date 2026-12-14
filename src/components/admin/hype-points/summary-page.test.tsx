@@ -86,6 +86,17 @@ const listPage = (data: typeof ROWS, over: Partial<{ page: number; per_page: num
 });
 
 /** O cartão de um número, pelo rótulo. */
+/** Abre a folha que a seta da ilha mostra e devolve por onde ler dentro dela. */
+async function folhaDaIlha(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Abrir o resumo dos Hype Points" }));
+  return within(await screen.findByRole("region", { name: "Resumo dos Hype Points" }));
+}
+
+/** O número ao lado de um rótulo, dentro da folha. */
+function valorNaFolha(folha: ReturnType<typeof within>, rotulo: string) {
+  return folha.getByText(rotulo).parentElement?.querySelector("b")?.textContent ?? "";
+}
+
 function figureOf(label: string) {
   const card = screen.getByText(label, { selector: ".adm-fig-label" }).closest<HTMLElement>(".adm-fig");
   if (!card) throw new Error(`cartão "${label}" não encontrado`);
@@ -116,17 +127,31 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/**
+ * `findAllByText` e não `findByText` nas esperas de carregamento: o mesmo número aparece na ilha e na seção,
+ * de propósito (o Financeiro faz igual com a custódia). Quem afirma o valor é `figureOf`, que procura pelo
+ * cartão da seção (`.adm-fig-label`) e não enxerga a ilha.
+ */
 describe("Hype Points: resumo", () => {
-  it("mostra os seis números com o tipo de cada um, separando a posição de agora do movimento do período", async () => {
+  it("mostra os seis números, separando pelo rótulo a posição de agora do movimento do período", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderPage();
-    await screen.findByText("1.234.567");
+    await screen.findAllByText("1.234.567");
 
-    expect(figureOf("Total em circulação")).toMatchObject({ value: "1.234.567", kind: "Posição atual" });
-    expect(figureOf("Em contas suspensas")).toMatchObject({ value: "4.000", kind: "Posição atual" });
-    expect(figureOf("Pessoas com saldo")).toMatchObject({ value: "820", kind: "Posição atual" });
-    expect(figureOf("Emitidos")).toMatchObject({ value: "50.000", kind: "Realizado" });
-    expect(figureOf("Gastos")).toMatchObject({ value: "12.500", kind: "Realizado" });
-    expect(figureOf("Estornados")).toMatchObject({ value: "300", kind: "Realizado" });
+    // Os dois que se olha de relance ficam na ilha, sempre à vista.
+    expect(screen.getByRole("status", { name: "Em circulação: 1.234.567" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Emitidos no período: 50.000" })).toBeInTheDocument();
+
+    // Os outros quatro ficam na folha que a seta abre.
+    const folha = await folhaDaIlha(user);
+    expect(valorNaFolha(folha, "Em contas suspensas")).toBe("4.000");
+    expect(valorNaFolha(folha, "Pessoas com saldo")).toBe("820");
+    expect(valorNaFolha(folha, "Gastos no período")).toBe("12.500");
+    expect(valorNaFolha(folha, "Estornados no período")).toBe("300");
+
+    // Com os cartões das seções fora, o selo "Posição atual"/"Realizado" não existe mais: quem separa as duas
+    // naturezas agora é o RÓTULO — "no período" em cada número do período, ausente nos de posição de agora.
+    expect(folha.queryByText("Pessoas com saldo no período")).not.toBeInTheDocument();
   });
 
   it("número que o servidor não apurou vira 'Não apurado', nunca 0", async () => {
@@ -134,16 +159,18 @@ describe("Hype Points: resumo", () => {
     summary.figures.spent = { value: null, unit: "count", kind: "unavailable", definition: "As duas fontes não puderam ser somadas" };
     client.adminGet.mockImplementation(async () => summary);
 
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderPage();
-    await screen.findByText("1.234.567");
+    await screen.findAllByText("1.234.567");
 
-    expect(figureOf("Gastos").value).toBe("Não apurado");
-    expect(figureOf("Gastos").value).not.toBe("0");
+    const folha = await folhaDaIlha(user);
+    expect(valorNaFolha(folha, "Gastos no período")).toBe("Não apurado");
+    expect(valorNaFolha(folha, "Gastos no período")).not.toBe("0");
   });
 
   it("não mostra dinheiro: os nove números são quantidade de pontos", async () => {
     renderPage();
-    await screen.findByText("1.234.567");
+    await screen.findAllByText("1.234.567");
     expect(document.body.textContent).not.toMatch(/R\$/);
   });
 
@@ -167,27 +194,31 @@ describe("Hype Points: resumo", () => {
   });
 
   it("a soma das origens fecha com Emitidos e Gastos do período", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderPage();
     await screen.findByText("Curtida na Comunidade");
 
     const somaEmitidos = makeSummary().by_source.reduce((total, origem) => total + origem.issued, 0);
     const somaGastos = makeSummary().by_source.reduce((total, origem) => total + origem.spent, 0);
-    expect(figureOf("Emitidos").value).toBe(somaEmitidos.toLocaleString("pt-BR"));
-    expect(figureOf("Gastos").value).toBe(somaGastos.toLocaleString("pt-BR"));
+    expect(
+      screen.getByRole("status", { name: `Emitidos no período: ${somaEmitidos.toLocaleString("pt-BR")}` }),
+    ).toBeInTheDocument();
+    const folha = await folhaDaIlha(user);
+    expect(valorNaFolha(folha, "Gastos no período")).toBe(somaGastos.toLocaleString("pt-BR"));
   });
 
   it("trocar o período consulta o novo intervalo e mantém na tela o que é posição de agora", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderPage("/admin/hype-points?from=2026-10-01&to=2026-10-31");
-    await screen.findByText("1.234.567");
+    await screen.findAllByText("1.234.567");
 
     await user.click(within(screen.getByRole("group", { name: "Período" })).getByRole("button", { name: "7 dias" }));
 
     await waitFor(() => expect(summaryCalls().length).toBeGreaterThan(1));
     const ultima = summaryCalls().at(-1);
     expect(ultima?.[1]).toMatchObject({ from: "2026-10-25", to: "2026-10-31" });
-    // o total em circulação não depende do período: segue na tela durante a troca
-    expect(figureOf("Total em circulação").value).toBe("1.234.567");
+    // o total em circulação não depende do período: segue na ilha durante a troca
+    expect(screen.getByRole("status", { name: "Em circulação: 1.234.567" })).toBeInTheDocument();
   });
 
   it("a lista traz nome, usuário e saldo, e marca a conta suspensa", async () => {
@@ -254,7 +285,7 @@ describe("Hype Points: resumo", () => {
   it("se a consulta do novo período falha, o número do período anterior sai da tela em vez de passar por atual", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderPage("/admin/hype-points?from=2026-10-01&to=2026-10-31");
-    await screen.findByText("1.234.567");
+    await screen.findAllByText("1.234.567");
 
     // a próxima consulta (outro período) falha; o resultado anterior segue na tela por `keepPreviousData`
     client.adminGet.mockRejectedValue(new AdminApiError({ status: 500, code: "SERVER_ERROR", message: "falhou" }));
@@ -282,7 +313,7 @@ describe("Hype Points: resumo", () => {
 
   it("a conferência mostra os três números do histórico e avisa que não fecham, sem calcular a diferença", async () => {
     renderPage();
-    await screen.findByText("1.234.567");
+    await screen.findAllByText("1.234.567");
 
     expect(figureOf("Emitidos desde o início").value).toBe("900.000");
     expect(figureOf("Gastos desde o início").value).toBe("120.000");
@@ -293,4 +324,25 @@ describe("Hype Points: resumo", () => {
     // 900.000 − 5.000 − 120.000 = 775.000: a tela NÃO mostra essa conta
     expect(screen.queryByText("775.000")).not.toBeInTheDocument();
   });
+  it("a ilha traz, de relance, o que existe em circulação e o que entrou no período", async () => {
+    renderPage();
+    // A ilha é a casca que todas as outras áreas do Admin já tinham; aqui ela carrega os dois números-chave.
+    expect(await screen.findByRole("status", { name: "Em circulação: 1.234.567" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Emitidos no período: 50.000" })).toBeInTheDocument();
+  });
+
+  it("a seta da ilha abre o resto dos números, e eles saem do servidor, não de conta feita aqui", async () => {
+    renderPage();
+    await screen.findAllByText("1.234.567");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Abrir o resumo dos Hype Points" }));
+    const folha = within(await screen.findByRole("region", { name: "Resumo dos Hype Points" }));
+    expect(folha.getByText("820")).toBeInTheDocument();
+    expect(folha.getByText("12.500")).toBeInTheDocument();
+    // 4.000 em contas suspensas é PARTE do 1.234.567 em circulação: a folha mostra os dois sem somar nem
+    // subtrair nada, porque qualquer conta feita aqui seria número que o servidor não mandou.
+    expect(folha.getByText("4.000")).toBeInTheDocument();
+  });
+
+
 });

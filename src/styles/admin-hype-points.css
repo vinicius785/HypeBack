@@ -165,9 +165,72 @@
 /* período e carimbo de "gerado em", na mesma linha quando cabe */
 .pv .adm-hpr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 4px; }
 .pv .adm-hpr-stamp { color: var(--adm-text-muted); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+/* dentro da ilha o fundo é preto, e a cor apagada do tema claro dava 2,96:1 — ilegível. Mesmo apagado que o
+   resumo do período usa ali, agora sobre preto. */
+.pv .adm-hpr-isl .adm-hpr-stamp { color: rgba(255, 255, 255, .62); }
+/* A faixa do controle sai de cena NESTA ilha: o carimbo logo abaixo já diz o período, e ela punha duas linhas
+   de data uma sobre a outra. Quem escolhe o período continua vendo qual é pela pílula acesa; o carimbo é o
+   único que sabe dizer o que o servidor de fato apurou, então é ele que fica. Escopado à classe própria da
+   ilha, e não a `isl-bar-dark`, que vale para todas. */
+.pv .adm-hpr-isl .adm-period-summary { display: none; }
+
+/* As duas tabelas lado a lado, para a página não ficar comprida. `auto-fit` e não `1fr 1fr` de propósito: quando
+   só uma delas está na tela — o resumo ainda carregando, ou a consulta dele falhou — a que ficou ocupa a
+   largura inteira, em vez de uma coluna cheia e um vazio do lado. O mesmo corte do Financeiro. */
+.pv .adm-hpr-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; align-items: stretch; }
+.pv .adm-hpr-cols > * { min-width: 0; }
+
+/* Lado a lado, as duas terminam na mesma linha: a altura é travada e as LINHAS rolam por dentro, enquanto a
+   paginação fica parada embaixo (rolar para paginar seria perder o controle de vista). Uma tem 9 origens e a
+   outra tem gente sem fim — sem a trava, a segunda esticaria a página inteira, que é o que se queria evitar.
+   Só a partir daqui: empilhadas, em tela estreita, cada uma volta a crescer à vontade em vez de virar uma
+   janelinha de rolagem dentro de outra. */
+@media (min-width: 1180px) {
+  .pv .adm-hpr-cols > .adm-card { display: flex; flex-direction: column; max-height: 620px; }
+  .pv .adm-hpr-cols > .adm-card > .adm-table { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  /* `scrollbar-width: thin` é o que o projeto usa em toda área que rola por dentro (diálogos, listas da
+     Comunidade, seletor de pessoas): a barra nativa grossa fica pesada dentro do cartão. Fina, e não
+     escondida: escondê-la tiraria o único sinal de que há mais gente embaixo. */
+  .pv .adm-hpr-cols > .adm-card > .adm-table > div:not(.adm-table-foot) { overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+
+  /* Numa coluna de ~550px a tabela cai no modo empilhado do próprio componente (abaixo de 720px), que reparte
+     a linha em duas, repete o rótulo em cada célula, esconde o cabeçalho e traz de volta as colunas que o
+     `hideBelow` manda sumir. Lado a lado isso fica alto e repetido, então aqui a linha volta a ser UMA linha.
+
+     Em flex, e não em grade de três colunas: as duas tabelas não têm o mesmo número de colunas à vista
+     (a de pessoas esconde "Situação"), e em flex a primeira célula fica com a sobra, seja qual for o resto. */
+  .pv .adm-hpr-cols .adm-thead,
+  .pv .adm-hpr-cols .adm-row { display: flex; align-items: center; gap: 12px; padding-left: 18px; padding-right: 18px; }
+  .pv .adm-hpr-cols .adm-th:first-child,
+  .pv .adm-hpr-cols .adm-cell:first-child { flex: 1; min-width: 0; }
+  /* As demais com largura fixa, senão cada linha mede a sua pela largura do próprio conteúdo e o número não
+     cai embaixo do seu cabeçalho: "707" ficava sob "Gastos". 92px cabe o maior número que o painel mostra. */
+  .pv .adm-hpr-cols .adm-th:not(:first-child),
+  .pv .adm-hpr-cols .adm-cell:not(:first-child) { flex: 0 0 92px; justify-content: flex-end; text-align: right; }
+
+  /* O cabeçalho volta à tela. Numa linha só, é ele que diz o que é cada número — sem ele, a tabela de origens
+     mostra "707" e "0" lado a lado sem dizer qual é emitido e qual é gasto. A barra de ordenação que o modo
+     empilhado põe no lugar dele sai, para não existirem os dois. */
+  .pv .adm-hpr-cols .adm-thead-group { display: block; }
+  .pv .adm-hpr-cols .adm-sortbar { display: none; }
+  .pv .adm-hpr-cols .adm-cell::before { display: none; }
+
+  /* A coluna "Situação" FICA, mesmo com `hideBelow: "sm"`: aqui ela é a única marca de conta suspensa na
+     lista, e o que incomodava era o "Ativo" repetido — esse saiu na própria coluna, que agora só desenha
+     etiqueta para quem não está ativo. Escondê-la também apagaria a suspensão, que é o que se quer ver. */
+  .pv .adm-hpr-cols .adm-th[data-hide="sm"],
+  .pv .adm-hpr-cols .adm-cell[data-hide="sm"] { display: flex; }
+}
 
 /* os números da seção sem o respiro de cartão, com folga maior entre eles (como no Financeiro) */
 .pv .adm-hpr-group .adm-figs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 24px 32px; }
+
+/* O "i" anda junto do rótulo, não na beirada da coluna.
+   A regra compartilhada (.adm-fig-top, admin-platform.css) usa space-between, que é bom em cartão estreito e
+   ruim aqui: com a coluna em 334px e o rótulo em 120px, sobravam 194px entre o texto e o seu próprio ícone, e
+   ele parecia pertencer a nada. Só nesta tela: o mesmo vão existe nas outras que usam cartão de número, e
+   mudar a regra compartilhada mexeria na cara delas sem ninguém ter pedido. */
+.pv .adm-hpr-group .adm-fig-top { justify-content: flex-start; }
 
 /* em tela estreita a grade vira uma coluna e o respiro encolhe (o mesmo corte do Financeiro) */
 @media (max-width: 560px) {

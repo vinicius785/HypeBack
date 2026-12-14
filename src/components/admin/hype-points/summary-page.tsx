@@ -13,15 +13,15 @@ import {
   AdminTable,
   type AdminTableColumn,
 } from "@/components/admin/platform";
-import { FinancialPeriodControl } from "@/components/admin/financial/financial-period-control";
 import { useAdminFinancialPeriod } from "@/hooks/admin/use-admin-financial-period";
 import { useAdminHypePointsBalances, useAdminHypePointsSummary } from "@/hooks/admin/use-admin-hype-points";
 import { useAdminListQueryState, useAdminPageClamp } from "@/hooks/admin/use-admin-list-query-state";
-import { formatDateRange, formatDateTime, formatInt } from "@/lib/admin/format";
+import { formatInt } from "@/lib/admin/format";
 import { userDetailLink } from "@/components/admin/users/admin-users-links";
 import type { AdminHypePointsBalanceRow, AdminHypePointsSource } from "@/shared/admin-platform.types";
 
-import { HYPE_POINTS_GROUPS, HYPE_POINTS_RECONCILIATION, HYPE_POINTS_RECONCILIATION_NOTE } from "./summary-model";
+import { AdminHypePointsIsland } from "./hype-points-island";
+import { HYPE_POINTS_RECONCILIATION, HYPE_POINTS_RECONCILIATION_NOTE } from "./summary-model";
 
 import "@/styles/admin-hype-points.css";
 
@@ -59,16 +59,8 @@ export function AdminHypePointsSummaryPage() {
         subtitle="Quanto existe em circulação, quem tem mais e quanto foi emitido e gasto no período."
       />
 
-      <div className="adm-hpr-bar">
-        <FinancialPeriodControl period={period} today={today} preset={preset} onChange={setPeriod} />
-        {summary ? (
-          <span className="adm-hpr-stamp">
-            {periodLoading
-              ? "Apurando o novo período…"
-              : `Período apurado: ${formatDateRange(summary.period)} · gerado em ${formatDateTime(summary.generated_at)}`}
-          </span>
-        ) : null}
-      </div>
+      {/* O período e o carimbo moram na ilha, como no Financeiro: antes ficavam soltos sobre o fundo. */}
+      <AdminHypePointsIsland period={period} today={today} preset={preset} onChange={setPeriod} />
 
       {/* o erro aparece mesmo com dados na tela: uma atualização que falha não pode deixar o número velho
           passando por atual. O carimbo "gerado em" diz de quando é o que está à vista. */}
@@ -82,24 +74,12 @@ export function AdminHypePointsSummaryPage() {
         />
       ) : null}
 
-      {summary || summaryLoading ? (
-        <>
-          {HYPE_POINTS_GROUPS.map((group) => (
-            <AdminSection key={group.id} title={group.title} description={group.description} className={`adm-hpr-group adm-hpr-group-${group.id}`}>
-              <AdminFigureGrid quiet>
-                {group.figures.map((spec) => (
-                  <AdminFigureCard
-                    key={spec.key}
-                    variant="plain"
-                    label={spec.label}
-                    figure={figures?.[spec.key]}
-                    loading={summaryLoading || (group.periodic && periodLoading)}
-                  />
-                ))}
-              </AdminFigureGrid>
-            </AdminSection>
-          ))}
-
+      {/* "Em circulação" e "Movimento no período" saíram: a ilha mostra os dois números que importam de
+          relance e a folha dela traz os outros quatro. As seções repetiam os seis, logo abaixo.
+          As duas tabelas que sobraram dividem a largura, para a página não ficar comprida demais; em tela
+          estreita a grade volta a uma coluna só. */}
+      <div className="adm-hpr-cols">
+        {summary || summaryLoading ? (
           <AdminSection
             title="De onde vem e para onde vai"
             description="Como os pontos do período se repartem por origem. A soma das linhas fecha com Emitidos e Gastos."
@@ -115,18 +95,7 @@ export function AdminHypePointsSummaryPage() {
               empty={{ title: "Sem movimento no período", description: "Nenhum ponto foi emitido ou gasto nestes dias." }}
             />
           </AdminSection>
-        </>
-      ) : null}
-
-      {summary ? (
-        <AdminSection title="Conferência" description={HYPE_POINTS_RECONCILIATION_NOTE} className="adm-hpr-group adm-hpr-group-conferencia">
-          <AdminFigureGrid quiet>
-            {HYPE_POINTS_RECONCILIATION.map((spec) => (
-              <AdminFigureCard key={spec.key} variant="plain" label={spec.label} figure={summary.reconciliation[spec.key]} />
-            ))}
-          </AdminFigureGrid>
-        </AdminSection>
-      ) : null}
+        ) : null}
 
       <AdminSection
         title="Quem tem mais"
@@ -178,7 +147,18 @@ export function AdminHypePointsSummaryPage() {
           }
         />
       </AdminSection>
+      </div>
 
+      {/* A conferência fecha a página: é nota de auditoria, não o que a pessoa vem ver primeiro. */}
+      {summary ? (
+        <AdminSection title="Conferência" description={HYPE_POINTS_RECONCILIATION_NOTE} className="adm-hpr-group adm-hpr-group-conferencia">
+          <AdminFigureGrid quiet>
+            {HYPE_POINTS_RECONCILIATION.map((spec) => (
+              <AdminFigureCard key={spec.key} variant="plain" label={spec.label} figure={summary.reconciliation[spec.key]} />
+            ))}
+          </AdminFigureGrid>
+        </AdminSection>
+      ) : null}
     </AdminPage>
   );
 }
@@ -224,7 +204,10 @@ const BALANCE_COLUMNS: readonly AdminTableColumn<AdminHypePointsBalanceRow>[] = 
   {
     key: "status",
     header: "Situação",
-    cell: (row) => <AdminStatusBadge kind="user" value={row.status} />,
+    /* Só quem NÃO está ativo ganha etiqueta. Na lista inteira de pessoas com saldo, "Ativo" é quase toda
+       linha: repetido assim não informa nada e só rouba espaço de quem importa — a conta suspensa, que é a
+       exceção e o motivo de olhar esta coluna. */
+    cell: (row) => (row.status === "active" ? null : <AdminStatusBadge kind="user" value={row.status} />),
     hideBelow: "sm",
   },
   {

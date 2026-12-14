@@ -1,53 +1,12 @@
 /**
- * O que o painel de Hype Points mostra, em declaração: os grupos de números e seus rótulos. A regra de cada
- * número NÃO está aqui — ela vem do servidor, na `definition` de cada `AdminFigure`, e aparece no "i" do cartão.
+ * O que o painel de Hype Points mostra, em declaração: os números da conferência e seus rótulos. A regra de cada
+ * número NÃO está aqui — ela vem do servidor, na `definition` de cada `AdminFigure`, e aparece no "i" do cartão
+ * (na ilha e na folha dela, como texto de apoio).
  *
- * Duas naturezas, e a tela as mantém separadas (contrato, seção 12):
- *  - `stock`: posição de agora, de `users.hype_points`. NÃO muda quando a pessoa troca o período;
- *  - `realized`: o que aconteceu dentro do período escolhido.
+ * Os seis números de circulação e de movimento moram na ilha (`hype-points-island.tsx`): as seções que os
+ * repetiam aqui embaixo saíram, porque mostravam de novo o que a ilha já mostra.
  */
 import type { AdminHypePointsSummary } from "@/shared/admin-platform.types";
-
-type FigureKey = keyof AdminHypePointsSummary["figures"];
-
-export interface HypePointsFigureSpec {
-  key: FigureKey;
-  label: string;
-}
-
-export interface HypePointsGroup {
-  id: string;
-  title: string;
-  description: string;
-  /** `true` quando os números do grupo dependem do período (entram em esqueleto ao trocá-lo). */
-  periodic: boolean;
-  figures: readonly HypePointsFigureSpec[];
-}
-
-export const HYPE_POINTS_GROUPS: readonly HypePointsGroup[] = [
-  {
-    id: "circulacao",
-    title: "Em circulação",
-    description: "Quanto existe hoje na mão das pessoas. É a posição de agora e não muda com o período escolhido.",
-    periodic: false,
-    figures: [
-      { key: "in_circulation", label: "Total em circulação" },
-      { key: "in_circulation_suspended", label: "Em contas suspensas" },
-      { key: "holders", label: "Pessoas com saldo" },
-    ],
-  },
-  {
-    id: "movimento",
-    title: "Movimento no período",
-    description: "O que entrou e o que saiu dentro do período escolhido.",
-    periodic: true,
-    figures: [
-      { key: "issued", label: "Emitidos" },
-      { key: "spent", label: "Gastos" },
-      { key: "reversed", label: "Estornados" },
-    ],
-  },
-];
 
 type ReconciliationKey = keyof AdminHypePointsSummary["reconciliation"];
 
