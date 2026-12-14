@@ -25,12 +25,17 @@ export interface AdminPlanFeature {
   audience: AdminPlanAudience;
 }
 
-/** O plano de um workspace (uuid) ou de um criador (id numérico). `source` `default` = sem concessão, vale o plano padrão (Free). */
+/** O plano de um workspace (uuid) ou de um criador (id numérico). */
 export interface AdminSubjectPlan {
   enforced: boolean;
   audience: AdminPlanAudience;
   plan: { code: string; name: string } | null;
-  source: "default" | "manual";
+  /**
+   * De onde vem o plano: `default` = ninguém concedeu nada, vale o padrão (Free);
+   * `manual` = concessão do Admin, sem cobrança; `site` = assinatura paga no checkout.
+   */
+  source: "default" | "manual" | "site";
+  /** Fim da concessão, para `manual`. Para `site` o significado ainda não está estabelecido: não mostre como se fosse. */
   ends_at: string | null;
 }
 
