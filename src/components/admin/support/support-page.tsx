@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   AdminBadge,
@@ -58,8 +58,6 @@ export function SupportQueue({ view, tools }: { view: SupportView; tools?: HTMLE
   const [text, setText] = useState("");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
-  // Trocar de fila volta à primeira página.
-  useEffect(() => setPage(1), [view]);
 
   const q = text.trim().length >= 2 ? text.trim() : undefined;
   const params: SupportListParams = {
