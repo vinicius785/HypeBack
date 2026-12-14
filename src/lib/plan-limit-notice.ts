@@ -36,18 +36,46 @@ export function parsePlanBlock(body: unknown): PlanBlock | null {
   };
 }
 
-/** O texto que a pessoa lê. */
-export function planBlockMessage(block: PlanBlock): string {
+/** O próximo passo, sem botão: quem lê não tem como mexer no plano daqui. */
+const SEM_ACAO = " Fale com a Hype para mudar de plano.";
+/** O próximo passo, com botão: a frase ainda diz o que fazer; o botão é só o atalho. */
+const COM_ACAO = " Mude de plano para continuar.";
+/**
+ * Um aviso que pede decisão fica mais tempo do que um que só informa — é o que o kit do Admin faz
+ * (8 s para erro, 12 s para erro com botão). O padrão da casa, 5 s, é curto demais para ler e clicar.
+ */
+const DURACAO_COM_ACAO = 12_000;
+
+/** O texto que a pessoa lê. Com botão no aviso, a frase não manda falar com a Hype: o caminho está ali. */
+export function planBlockMessage(block: PlanBlock, comAcao = false): string {
+  const fim = comAcao ? COM_ACAO : SEM_ACAO;
   const what = block.feature ? (FEATURE_LABEL[block.feature] ?? `a funcionalidade “${block.feature}”`) : "esta funcionalidade";
   const plan = planName(block.plan);
-  if (block.error === "PLAN_FEATURE_NOT_INCLUDED") return `O plano ${plan} não inclui ${what}. Fale com a Hype para mudar de plano.`;
+  if (block.error === "PLAN_FEATURE_NOT_INCLUDED") return `O plano ${plan} não inclui ${what}.${fim}`;
   const limit = block.limit != null ? ` (${block.limit})` : "";
-  return `Você atingiu o limite do plano ${plan} para ${what}${limit}. Fale com a Hype para mudar de plano.`;
+  return `Você atingiu o limite do plano ${plan} para ${what}${limit}.${fim}`;
+}
+
+/**
+ * O que o botão do aviso faz, ou `null` quando ele não deve aparecer.
+ *
+ * Este módulo é um interceptador de `fetch` instalado no arranque: ele vive fora do React e não tem como saber
+ * quem está logado nem em qual marca. Então quem sabe — uma peça dentro do WorkspaceProvider — liga e desliga a
+ * ação aqui conforme o papel da pessoa. Sem ninguém ligar, o aviso continua sendo só texto, como era.
+ */
+let planAction: (() => void) | null = null;
+
+export function setPlanBlockAction(run: (() => void) | null): void {
+  planAction = run;
 }
 
 export function showPlanBlock(block: PlanBlock): void {
   // `id` fixo: várias chamadas bloqueadas em sequência mostram um aviso só.
-  toast.error(planBlockMessage(block), { id: "plan-block" });
+  const acao = planAction;
+  toast.error(planBlockMessage(block, acao !== null), {
+    id: "plan-block",
+    ...(acao ? { action: { label: "Gerenciar plano", onClick: acao }, duration: DURACAO_COM_ACAO } : {}),
+  });
 }
 
 let installed = false;
