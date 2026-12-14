@@ -231,7 +231,7 @@ describe("Suporte (Admin)", () => {
     const drawer = within(await screen.findByRole("dialog"));
 
     // Fechado, o bloco não ocupa o topo; aberto, entrega tudo o que saiu de lá — nada se perdeu da tela.
-    const fecho = await drawer.findByText("Dados do chamado e do aparelho");
+    const fecho = await drawer.findByText("Dados do pedido e do aparelho");
     await user.click(fecho);
     await drawer.findByText("Aberto em");
     expect(drawer.getByText("E-mail")).toBeInTheDocument();

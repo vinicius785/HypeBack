@@ -13,6 +13,10 @@ import "@/styles/admin-users.css";
 /** Por que esta conta não pode receber. `null` = pode. */
 export type HypePointsBlockedReason = "suspended" | "deleted" | null;
 
+/** A regra da cortesia, numa frase. Vive nos dois lugares: no cartão da ficha e dentro do diálogo — assim o
+ *  botão sozinho, no rodapé do chamado, não deixa a explicação para trás. */
+const EXPLICACAO = "Envie Hype Points de cortesia. Fica registrado quem enviou e por quê, e a pessoa vê o crédito no extrato dela.";
+
 const BLOCKED_TEXT: Record<Exclude<HypePointsBlockedReason, null>, string> = {
   // o mesmo texto que a API devolve no 409, para a pessoa não ler duas versões da mesma coisa
   suspended: "Esta conta está suspensa e não pode receber Hype Points. Reative a conta para enviar.",
@@ -78,10 +82,13 @@ export function UserHypePointsCard({ userId, name, kind, blocked = null, variant
   const button = (
     <button
       type="button"
-      className="btn adm-btn-sm"
+      className={variant === "bare" ? "btn" : "btn adm-btn-sm"}
       disabled={blocked !== null}
-      /* Sem o cartão não há onde escrever o motivo ao lado do botão, e um botão apagado sem explicação é pior
-         que nenhum: o motivo vai no `title`, o mesmo texto que o cartão mostraria. */
+      /* Sem o cartão não há onde escrever o motivo ao lado do botão: ele vai no `title`, o mesmo texto que o
+         cartão mostraria. É uma rede, não a solução — `title` não alcança teclado nem leitor de tela. Hoje não
+         chega a rodar: o único uso de `bare` é o rodapé do chamado de suporte, que não passa `blocked` porque
+         o chamado não traz a situação da conta de quem pediu. Se um dia passar, isto aqui precisa virar texto
+         de verdade ao lado do botão. */
       title={blocked && variant === "bare" ? BLOCKED_TEXT[blocked] : undefined}
       onClick={() => setOpen(true)}
     >
@@ -104,7 +111,7 @@ export function UserHypePointsCard({ userId, name, kind, blocked = null, variant
         <p className="adm-users-hp-text">
           {blocked
             ? BLOCKED_TEXT[blocked]
-            : "Envie Hype Points de cortesia. Fica registrado quem enviou e por quê, e a pessoa vê o crédito no extrato dela."}
+            : EXPLICACAO}
         </p>
         {button}
       </div>
@@ -137,6 +144,7 @@ function SendDialog({ grant, name, kind, onClose }: { grant: GrantMutation; name
       tone="neutral"
       eyebrow={kind ? `${userKindText(kind)} · ${name}` : name}
       title="Enviar Hype Points"
+      description={EXPLICACAO}
       confirmLabel={points === null ? "Enviar Hype Points" : `Enviar ${points} Hype Points`}
       pendingLabel="Enviando…"
       pending={grant.isPending}

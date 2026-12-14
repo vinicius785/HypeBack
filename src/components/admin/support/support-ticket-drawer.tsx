@@ -72,15 +72,15 @@ export function SupportTicketDrawer({
       size="lg"
       /* O rodapé carrega ação, como nos outros painéis do Admin (recusar, paginar, resolver), em vez de só um
          "Fechar" que o × do cabeçalho já faz. A cortesia em Hype Points vive aqui como botão: no corpo ela era
-         um cartão de 130px com dois parágrafos, mais alto que o de quem abriu o chamado, acima da conversa.
-         Só quando o solicitante é uma conta conhecida — um pedido vindo do site pode não ter usuário. */
+         um cartão de 130px com dois parágrafos, mais alto que o de quem abriu o pedido, acima da conversa. A
+         explicação que o cartão trazia foi para dentro do diálogo que o botão abre.
+         Só quando o solicitante é uma conta conhecida — um pedido vindo do site pode não ter usuário. E quem
+         não pode gerenciar não vê botão nenhum: o cartão se esconde sozinho, e aí só resta o "Fechar". */
       footer={
         <div className="adm-sup-foot">
           {t && t.requester.user_id !== null ? (
             <UserHypePointsCard variant="bare" userId={t.requester.user_id} name={t.requester.name} />
-          ) : (
-            <span />
-          )}
+          ) : null}
           <button type="button" className="btn out" onClick={onClose}>
             Fechar
           </button>
@@ -120,7 +120,8 @@ function TicketBody({
       ) : null}
 
       {/* Contato, aparelho, workspace e as datas exatas, dobrados: continuam a um clique, sem tomar o topo em
-          toda abertura. Mesma peça que o painel de alerta de segurança usa para o detalhe técnico.
+          toda abertura, com o `.adm-summary` do kit, que quatro telas já usam e que respeita movimento
+          reduzido — a seta escrita à mão aqui animava mesmo para quem pediu que não animasse.
 
           ACIMA da conversa de propósito: a caixa de escrever fica no pé do painel, no mesmo lugar em todo
           chamado, e abrir este bloco tira altura da conversa em vez de empurrar a resposta para baixo. */}
@@ -183,9 +184,10 @@ function TicketFacts({ ticket: t }: { ticket: SupportTicketDetail }) {
   ];
   return (
     <details className="adm-sup-about">
-      <summary>Dados do chamado e do aparelho</summary>
+      <summary className="adm-summary">Dados do pedido e do aparelho</summary>
       {/* `AdminKeyValueList` já escreve "—" no que o servidor não mandou, em vez de a linha sumir sem dizer
-          que não há telefone. É a mesma peça do painel de pedidos. */}
+          que não há telefone. Mesma peça do painel de pedidos, em duas colunas: são seis linhas curtas, e em
+          uma só o bloco ficaria mais alto que a conversa que ele não pode empurrar. */}
       <AdminKeyValueList items={items} columns={2} />
     </details>
   );
