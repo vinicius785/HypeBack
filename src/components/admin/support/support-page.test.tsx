@@ -212,6 +212,37 @@ describe("Suporte (Admin)", () => {
     expect(grupo.getAllByRole("radio").map((b) => b.textContent)).toEqual(["25", "50", "100"]);
   });
 
+  it("o chamado se apresenta uma vez só: número e assunto no cabeçalho, não repetidos no corpo", async () => {
+    serve([ticket()], detail());
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole("button", { name: /Não consigo sacar/ }));
+    const drawer = within(await screen.findByRole("dialog"));
+
+    // O painel tinha um cartão "Ticket" que repetia, palavra por palavra, o que o cabeçalho já dizia.
+    await drawer.findByRole("heading", { name: /Não consigo sacar/ });
+    expect(drawer.getAllByText(/Não consigo sacar/)).toHaveLength(1);
+    expect(drawer.queryByText("Ticket")).not.toBeInTheDocument();
+  });
+
+  it("contato, aparelho e as datas exatas ficam no bloco dobrado, não no topo", async () => {
+    serve([ticket()], detail());
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole("button", { name: /Não consigo sacar/ }));
+    const drawer = within(await screen.findByRole("dialog"));
+
+    // Fechado, o bloco não ocupa o topo; aberto, entrega tudo o que saiu de lá — nada se perdeu da tela.
+    const fecho = await drawer.findByText("Dados do chamado e do aparelho");
+    await user.click(fecho);
+    await drawer.findByText("Aberto em");
+    expect(drawer.getByText("E-mail")).toBeInTheDocument();
+    expect(drawer.getByText("Aparelho")).toBeInTheDocument();
+
+    // O bloco vem ANTES da conversa de propósito: é o que mantém a caixa de escrever no pé do painel, no mesmo
+    // lugar em todo chamado. Abrir o bloco tira altura da conversa em vez de empurrar a resposta para baixo.
+    const conversa = drawer.getByRole("region", { name: "Conversa" });
+    expect(fecho.compareDocumentPosition(conversa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("pedido do site (sem conta) não oferece Hype Points: não há a quem creditar", async () => {
     const site = ticket({ id: "t2", source: "site", requester: { user_id: null, name: "Visitante", email: "v@x.com", phone: null } });
     serve([site], detail({ ...site, messages: [] }));

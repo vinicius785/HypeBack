@@ -31,6 +31,12 @@ interface UserHypePointsCardProps {
   kind?: string;
   /** Conta que a API recusaria: a tela nem oferece a ação, e diz por quê. */
   blocked?: HypePointsBlockedReason;
+  /**
+   * `"section"` (padrão) é o cartão com título e explicação, como na ficha da pessoa. `"bare"` é só o botão,
+   * para quem já tem onde pôr ações — o rodapé do chamado de suporte. A explicação não se perde: ela é a
+   * primeira coisa dentro do diálogo que o botão abre, lida na hora de usar em vez de ocupar a tela sempre.
+   */
+  variant?: "section" | "bare";
 }
 
 /** Do próprio gancho: escrito à mão, poderia divergir dele sem ninguém ver. */
@@ -48,7 +54,7 @@ type GrantMutation = ReturnType<typeof useGrantHypePoints>;
  * desconhecido (a resposta se perdeu, mas o servidor gravou) e a pessoa fechasse e reabrisse para tentar de
  * novo, a chave nova viraria um SEGUNDO crédito. Montada no cartão, a chave sobrevive a fechar e reabrir.
  */
-export function UserHypePointsCard({ userId, name, kind, blocked = null }: UserHypePointsCardProps) {
+export function UserHypePointsCard({ userId, name, kind, blocked = null, variant = "section" }: UserHypePointsCardProps) {
   const capabilities = useAdminCapabilities();
   const canSend = capabilities.can("support.manage");
   const grant = useGrantHypePoints(userId);
@@ -62,6 +68,36 @@ export function UserHypePointsCard({ userId, name, kind, blocked = null }: UserH
 
   if (!canSend) return null;
 
+  /* O `!blocked` aqui é a dupla do efeito acima, e as duas precisam existir: o efeito só roda DEPOIS da
+     renderização, então sem esta condição haveria um quadro em que o diálogo ainda aparece sobre uma conta
+     já bloqueada — montando e desmontando a trava de foco e de rolagem à toa. Não tem teste próprio: o
+     comportamento que dá para observar é o mesmo com ou sem ela (apagá-la deixa a suíte verde). Não apague. */
+  const dialog =
+    open && !blocked ? <SendDialog grant={grant} name={name} kind={kind} onClose={() => setOpen(false)} /> : null;
+
+  const button = (
+    <button
+      type="button"
+      className="btn adm-btn-sm"
+      disabled={blocked !== null}
+      /* Sem o cartão não há onde escrever o motivo ao lado do botão, e um botão apagado sem explicação é pior
+         que nenhum: o motivo vai no `title`, o mesmo texto que o cartão mostraria. */
+      title={blocked && variant === "bare" ? BLOCKED_TEXT[blocked] : undefined}
+      onClick={() => setOpen(true)}
+    >
+      Enviar Hype Points
+    </button>
+  );
+
+  if (variant === "bare") {
+    return (
+      <>
+        {button}
+        {dialog}
+      </>
+    );
+  }
+
   return (
     <AdminSection title="Hype Points">
       <div className="adm-users-hp">
@@ -70,17 +106,9 @@ export function UserHypePointsCard({ userId, name, kind, blocked = null }: UserH
             ? BLOCKED_TEXT[blocked]
             : "Envie Hype Points de cortesia. Fica registrado quem enviou e por quê, e a pessoa vê o crédito no extrato dela."}
         </p>
-        <button type="button" className="btn adm-btn-sm" disabled={blocked !== null} onClick={() => setOpen(true)}>
-          Enviar Hype Points
-        </button>
+        {button}
       </div>
-      {/* O `!blocked` aqui é a dupla do efeito acima, e as duas precisam existir: o efeito só roda DEPOIS da
-          renderização, então sem esta condição haveria um quadro em que o diálogo ainda aparece sobre uma conta
-          já bloqueada — montando e desmontando a trava de foco e de rolagem à toa. Não tem teste próprio: o
-          comportamento que dá para observar é o mesmo com ou sem ela (apagá-la deixa a suíte verde). Não apague. */}
-      {open && !blocked ? (
-        <SendDialog grant={grant} name={name} kind={kind} onClose={() => setOpen(false)} />
-      ) : null}
+      {dialog}
     </AdminSection>
   );
 }
