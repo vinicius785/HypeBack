@@ -608,7 +608,7 @@ function SupportChat({
         {canManage ? (
           <>
             {!reaches && !closed ? (
-              <p className="adm-sup-hint adm-sup-nouser">
+              <p className="adm-sup-hint">
                 Este pedido não tem conta na plataforma, então a resposta fica
                 só registrada aqui.
                 {t.requester.email ? (
