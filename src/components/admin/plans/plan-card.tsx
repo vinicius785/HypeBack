@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 
 import { AdminBadge, AdminConfirmDialog, AdminSection, adminErrorMessage, adminToast, type AdminConfirmValues } from "@/components/admin/platform";
 import { useAdminPlanFeatures, useAdminPlans, useAdminSubjectPlan, useGrantPlan, useRevokePlan } from "@/hooks/admin/use-admin-plans";
-import { formatDateTime } from "@/lib/admin/format";
-import type { AdminPlanAudience, AdminSubjectPlan } from "@/shared/admin-plans.types";
+import { formatDate, formatDateTime } from "@/lib/admin/format";
+import type { AdminPlanAudience, AdminSubjectPlan, AdminSubjectPlanPending } from "@/shared/admin-plans.types";
 
 import "@/styles/admin-plans.css";
 
@@ -33,6 +33,26 @@ function sourceText(data: AdminSubjectPlan | undefined): string {
   return "Plano padrão: ninguém concedeu outro.";
 }
 
+/**
+ * A troca marcada que ainda não valeu. A API manda `change` ou `cancel` e NÃO diz se é subida
+ * ou descida de plano — por isso a tela não escreve "downgrade": escreveria errado na primeira
+ * vez que alguém subisse de plano.
+ */
+function pendingText(
+  pending: AdminSubjectPlanPending | null | undefined,
+  planName: string | null,
+  planCode: string | null,
+): string | null {
+  if (!pending) return null;
+  const quando = pending.effective_at ? ` em ${formatDate(pending.effective_at)}` : "";
+  if (pending.action === "cancel") return `Cancelamento marcado${quando}.`;
+  if (planName) return `Troca marcada para ${planName}${quando}.`;
+  // Plano desativado depois de marcada a troca: o nome sumiu da lista. Mostra o código
+  // ROTULADO como código, como a tela de planos faz, em vez de passá-lo por nome.
+  if (planCode) return `Troca marcada para o plano de código ${planCode}${quando}.`;
+  return `Troca marcada${quando}.`;
+}
+
 /** Fim da concessão: o fim do dia escolhido, no fuso do navegador. */
 const endOfDayIso = (day: string) => new Date(`${day}T23:59:59`).toISOString();
 
@@ -46,6 +66,25 @@ export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
   const [revoking, setRevoking] = useState(false);
   const data = query.data;
   const manual = data?.source === "manual";
+  /**
+   * O selo destaca o plano que alguém mudou — concessão do Admin ou assinatura paga.
+   * Só o padrão sai apagado. Antes o destaque era só da concessão, então quem pagava
+   * aparecia apagado, como se estivesse no plano padrão.
+   */
+  const changed = data !== undefined && data.source !== "default";
+  /**
+   * O plano futuro chega como código (`basic`), e quem tem o nome é a lista de planos. Ela só é
+   * buscada quando há troca marcada — a mesma economia que a API fez do lado dela.
+   */
+  const pendingCode = data?.pending?.plan ?? null;
+  const planList = useAdminPlans(type, pendingCode !== null);
+  const pendingName = planList.data?.find((p) => p.code === pendingCode)?.name ?? null;
+  /**
+   * Enquanto a lista não chega, a linha espera. Escrevê-la sem o nome e trocar o texto no
+   * quadro seguinte mexeria o cartão à toa — e o código nunca entra no lugar do nome.
+   */
+  const pendingLine =
+    pendingCode !== null && planList.isLoading ? null : pendingText(data?.pending, pendingName, pendingCode);
 
   return (
     <AdminSection title="Plano">
@@ -54,10 +93,11 @@ export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
       ) : (
         <div className="adm-plan">
           <span>
-            <AdminBadge tone={manual ? "ok" : "muted"}>{query.isLoading ? "Carregando…" : (data?.plan?.name ?? "Sem plano")}</AdminBadge>
+            <AdminBadge tone={changed ? "ok" : "muted"}>{query.isLoading ? "Carregando…" : (data?.plan?.name ?? "Sem plano")}</AdminBadge>
             <small>
               {query.isLoading ? "" : sourceText(data)}
             </small>
+            {pendingLine ? <small>{pendingLine}</small> : null}
           </span>
           {canEdit && data ? (
             <span className="adm-plan-actions">

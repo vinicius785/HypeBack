@@ -25,6 +25,17 @@ export interface AdminPlanFeature {
   audience: AdminPlanAudience;
 }
 
+/**
+ * A troca que a pessoa marcou na assinatura e que ainda não valeu (PR #215 da API).
+ * `change` passa a outro plano; `cancel` encerra e não tem plano futuro.
+ */
+export interface AdminSubjectPlanPending {
+  action: "change" | "cancel";
+  /** CÓDIGO do plano futuro (ex.: `basic`), não o nome; `null` em cancelamento. */
+  plan: string | null;
+  effective_at: string | null;
+}
+
 /** O plano de um workspace (uuid) ou de um criador (id numérico). */
 export interface AdminSubjectPlan {
   enforced: boolean;
@@ -37,6 +48,15 @@ export interface AdminSubjectPlan {
   source: "default" | "manual" | "site";
   /** Fim da concessão, para `manual`. Para `site` o significado ainda não está estabelecido: não mostre como se fosse. */
   ends_at: string | null;
+  /**
+   * O estado da assinatura paga. Concessão do Admin e plano padrão vêm com tudo nulo, de
+   * propósito: cortesia não tem período pago nem troca marcada. Opcionais porque a API que
+   * os trouxe pode ainda não estar no ar — ausente quer dizer "não sei", nunca "não tem".
+   */
+  cycle?: "monthly" | "yearly" | null;
+  billing_status?: "active" | "past_due" | "canceled" | "ended" | null;
+  current_period_end?: string | null;
+  pending?: AdminSubjectPlanPending | null;
 }
 
 export interface AdminPlanGrantBody {
