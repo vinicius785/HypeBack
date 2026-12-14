@@ -20,7 +20,7 @@ import { toast } from "sonner";
 
 import { toAdminApiError } from "@/lib/admin/admin-client";
 
-import { UserHypePointsCard } from "./user-hype-points-card";
+import { UserHypePointsCard, useHypePointsGrantAction, type HypePointsBlockedReason } from "./user-hype-points-card";
 
 function setup(props: Partial<React.ComponentProps<typeof UserHypePointsCard>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -293,5 +293,55 @@ describe("Enviar Hype Points pela ficha da pessoa", () => {
     setup();
     expect(screen.queryByText("Hype Points")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar Hype Points" })).not.toBeInTheDocument();
+  });
+});
+
+/* O mesmo envio pelo menu "Mais" da ficha, em vez de cartão no Resumo. Quem monta o gancho é o componente das
+   ações, que não desmonta ao fechar o diálogo — é disso que a Idempotency-Key depende. */
+describe("como item do menu Mais", () => {
+  function Hospedeiro({ blocked = null }: { blocked?: HypePointsBlockedReason }) {
+    const { item, dialog } = useHypePointsGrantAction({ userId: 3952, name: "Ana Souza", kind: "creator", blocked });
+    return (
+      <>
+        {item ? (
+          <button type="button" disabled={item.disabled} onClick={item.onSelect}>
+            {item.label}
+          </button>
+        ) : null}
+        {item?.disabledReason ? <p>{item.disabledReason}</p> : null}
+        {dialog}
+      </>
+    );
+  }
+
+  function montar(blocked: HypePointsBlockedReason = null) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <Hospedeiro blocked={blocked} />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("o item abre o mesmo diálogo de envio", async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole("button", { name: "Enviar Hype Points" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("conta suspensa: o item continua à vista, desabilitado e dizendo por quê", () => {
+    montar("suspended");
+    const item = screen.getByRole("button", { name: "Enviar Hype Points" });
+    expect(item).toBeDisabled();
+    // o motivo é texto de verdade, que o leitor de tela alcança — e não um `title` de botão
+    expect(screen.getByText(/Esta conta está suspensa e não pode receber Hype Points/)).toBeInTheDocument();
+  });
+
+  it("sem a permissão de suporte não há item nenhum", () => {
+    caps.can = false;
+    montar();
+    expect(screen.queryByRole("button", { name: "Enviar Hype Points" })).not.toBeInTheDocument();
+    caps.can = true;
   });
 });

@@ -91,6 +91,11 @@ function valueOf(scope: HTMLElement, label: string): HTMLElement {
 }
 
 const dataBlock = () => screen.getByRole("region", { name: "Dados da conta" });
+/** Os dados da conta moram na aba "Conta", junto dos vínculos e das sessões: abre a aba e devolve o bloco. */
+async function abrirCadastro(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("tab", { name: "Conta" }));
+  return dataBlock();
+}
 /** O cabeçalho da página: com um diálogo aberto, o `<header>` do diálogo também é um "banner" para a consulta por papel. */
 const pageHeader = () => screen.getAllByRole("banner")[0];
 const actionButtons = () =>
@@ -153,7 +158,7 @@ describe("detalhe do usuário: cabeçalho e dados", () => {
     expect(within(pageHeader()).queryByText("Personagem")).toBeNull();
   });
 
-  it("dados da conta (aba Resumo, a padrão): telefone, e-mail verificado, documento mascarado, cadastro e identificador; o e-mail só no cabeçalho", async () => {
+  it("cadastro (no Resumo das contas sem redes): telefone, e-mail verificado, documento mascarado, cadastro e código; o e-mail só no cabeçalho", async () => {
     await renderDetail();
     const block = dataBlock();
     expect(screen.getByRole("tab", { name: "Resumo" })).toHaveAttribute("aria-selected", "true");
@@ -165,18 +170,18 @@ describe("detalhe do usuário: cabeçalho e dados", () => {
     expect(valueOf(block, "Documento")).toHaveTextContent("***.***.***-45");
     expect(valueOf(block, "Documento")).toHaveTextContent("Mascarado: só os 2 últimos dígitos.");
     expect(valueOf(block, "Cadastrado em")).toHaveTextContent("10/03/2025 09:00");
-    expect(valueOf(block, "Identificador")).toHaveTextContent("9");
+    expect(valueOf(block, "Código da conta")).toHaveTextContent("9");
     expect(within(block).queryByText("Excluída em")).not.toBeInTheDocument();
   });
 
-  it("sistema do celular: iOS/Android (o último usado primeiro) e '—' quando não se sabe", async () => {
+  it("aparelho: iOS/Android (o último usado primeiro) e '—' quando não se sabe", async () => {
     server.detail = makeUserDetail({ platforms: ["android", "ios"] });
     await renderDetail();
-    expect(valueOf(dataBlock(), "Sistema do celular")).toHaveTextContent("Android e iOS");
+    expect(valueOf(dataBlock(), "Aparelho")).toHaveTextContent("Android e iOS");
     cleanup();
     server.detail = makeUserDetail({ platforms: [] });
     await renderDetail();
-    expect(valueOf(dataBlock(), "Sistema do celular")).toHaveTextContent("—");
+    expect(valueOf(dataBlock(), "Aparelho")).toHaveTextContent("—");
   });
 
   it("e-mail não verificado de conta de marca: explica que não indica problema", async () => {
@@ -188,9 +193,27 @@ describe("detalhe do usuário: cabeçalho e dados", () => {
 
   it("e-mail não verificado de criador: só 'Não', sem a explicação", async () => {
     server.detail = makeUserDetail({ kind: "creator", email_verified: false });
+    const { user } = await renderDetail();
+    const block = await abrirCadastro(user);
+    expect(valueOf(block, "E-mail verificado")).toHaveTextContent("Não");
+    expect(valueOf(block, "E-mail verificado")).not.toHaveTextContent("cadastro de criadores");
+  });
+
+  it("criador: o Resumo abre pelas redes, e o cadastro mora na aba Conta", async () => {
+    server.detail = makeUserDetail({ kind: "creator" });
+    const { user } = await renderDetail();
+    // o que o sistema guarda da conta saiu da primeira tela…
+    expect(screen.queryByRole("region", { name: "Dados da conta" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Redes sociais" })).toBeInTheDocument();
+    // …mas não se perdeu: continua a um clique
+    expect(valueOf(await abrirCadastro(user), "Código da conta")).toHaveTextContent("9");
+  });
+
+  it("conta sem redes: o cadastro segue no Resumo, que não teria o que mostrar sem ele", async () => {
+    server.detail = makeUserDetail({ kind: "brand" });
     await renderDetail();
-    expect(valueOf(dataBlock(), "E-mail verificado")).toHaveTextContent("Não");
-    expect(valueOf(dataBlock(), "E-mail verificado")).not.toHaveTextContent("cadastro de criadores");
+    expect(screen.getByRole("tab", { name: "Resumo" })).toHaveAttribute("aria-selected", "true");
+    expect(dataBlock()).toBeInTheDocument();
   });
 
   it("sem telefone nem documento: '—'", async () => {
@@ -283,32 +306,39 @@ describe("detalhe do usuário: abas na URL", () => {
     expect(validateAdminUserSearch({ tab: "sessions" })).toEqual({ tab: "sessions" });
     expect(validateAdminUserSearch({ tab: "activity" })).toEqual({ tab: "activity" });
     expect(validateAdminUserSearch({ tab: "links" })).toEqual({ tab: "links" });
+    expect(validateAdminUserSearch({ tab: "account" })).toEqual({ tab: "account" });
+    // `cadastro` nunca foi valor válido desta tela: não virou alias de nada
+    expect(validateAdminUserSearch({ tab: "cadastro" })).toEqual({});
     expect(validateAdminUserSearch({ tab: "summary" })).toEqual({});
     expect(validateAdminUserSearch({ tab: "financeiro" })).toEqual({});
     expect(validateAdminUserSearch({ tab: 3 })).toEqual({});
     expect(validateAdminUserSearch({ page: 2 })).toEqual({});
   });
 
-  it("abre em Resumo, com a contagem de vínculos e de sessões nas abas", async () => {
+  it("abre em Resumo; são três abas: Resumo, Conta e Atividade", async () => {
     await renderDetail();
     const tabs = screen.getByRole("tablist", { name: "Seções do usuário" });
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Resumo", "Conta", "Atividade"]);
     expect(within(tabs).getByRole("tab", { name: "Resumo" })).toHaveAttribute("aria-selected", "true");
-    expect(within(tabs).getByRole("tab", { name: /Vínculos/ })).toHaveAttribute("aria-selected", "false");
-    expect(within(tabs).getByRole("tab", { name: /Vínculos/ })).toHaveTextContent("2");
-    expect(within(tabs).getByRole("tab", { name: /Sessões/ })).toHaveTextContent("2");
-    expect(within(tabs).getByRole("tab", { name: "Atividade" })).toHaveAttribute("aria-selected", "false");
+    expect(within(tabs).getByRole("tab", { name: "Conta" })).toHaveAttribute("aria-selected", "false");
     expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Resumo");
+  });
+
+  it("a aba Conta traz o cadastro, os vínculos e as sessões de uma vez", async () => {
+    server.detail = makeUserDetail({ kind: "creator" });
+    const { user } = await renderDetail();
+    await user.click(screen.getByRole("tab", { name: "Conta" }));
+    expect(screen.getByRole("region", { name: "Dados da conta" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Vínculos" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Workspaces vinculados" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Sessões" })).toBeInTheDocument();
   });
 
   it("trocar de aba muda a URL (só `?tab=`), e voltar para a primeira a tira", async () => {
     const { router, user } = await renderDetail();
-    await user.click(screen.getByRole("tab", { name: /Vínculos/ }));
-    await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "links" }));
+    await user.click(screen.getByRole("tab", { name: "Conta" }));
+    await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "account" }));
     expect(screen.getByRole("table", { name: "Workspaces vinculados" })).toBeInTheDocument();
-
-    await user.click(screen.getByRole("tab", { name: /Sessões/ }));
-    await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "sessions" }));
-    expect(screen.getByRole("tab", { name: /Sessões/ })).toHaveAttribute("aria-selected", "true");
 
     await user.click(screen.getByRole("tab", { name: "Atividade" }));
     await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "activity" }));
@@ -318,26 +348,49 @@ describe("detalhe do usuário: abas na URL", () => {
     expect(dataBlock()).toBeInTheDocument();
   });
 
-  it("um link com ?tab=sessions (ou ?tab=links) abre direto na aba; aba desconhecida cai em Resumo", async () => {
+  it("os links antigos (?tab=sessions, ?tab=links) abrem a aba Conta; aba desconhecida cai em Resumo", async () => {
+    // a tela de alertas de segurança liga para ?tab=sessions: o link não pode quebrar porque as abas se juntaram
     const first = await renderDetail("/admin/users/9?tab=sessions");
-    expect(screen.getByRole("tab", { name: /Sessões/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Conta" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("region", { name: "Sessões" })).toBeInTheDocument();
     first.unmount();
 
     const second = await renderDetail("/admin/users/9?tab=links");
-    expect(screen.getByRole("tab", { name: /Vínculos/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Conta" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("table", { name: "Workspaces vinculados" })).toBeInTheDocument();
     second.unmount();
+
 
     await renderDetail("/admin/users/9?tab=xyz");
     expect(screen.getByRole("tab", { name: "Resumo" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("quem chega por ?tab=sessions rola até as sessões; quem clica na aba, não", async () => {
+    // o jsdom não implementa scrollIntoView: aqui ele vira espião
+    const rolou = vi.fn();
+    const proto = Element.prototype as unknown as { scrollIntoView?: () => void };
+    proto.scrollIntoView = rolou;
+    try {
+      const first = await renderDetail("/admin/users/9?tab=sessions");
+      await waitFor(() => expect(rolou).toHaveBeenCalled());
+      first.unmount();
+
+      // trocar de aba na mão não arrasta a página: a pessoa já está olhando o topo
+      rolou.mockClear();
+      const { user } = await renderDetail();
+      await user.click(screen.getByRole("tab", { name: "Conta" }));
+      expect(rolou).not.toHaveBeenCalled();
+    } finally {
+      delete proto.scrollIntoView;
+    }
   });
 
   it("setas do teclado trocam de aba", async () => {
     const { router, user } = await renderDetail();
     screen.getByRole("tab", { name: "Resumo" }).focus();
     await user.keyboard("{ArrowRight}");
-    await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "links" }));
-    expect(screen.getByRole("tab", { name: /Vínculos/ })).toHaveFocus();
+    await waitFor(() => expect(currentSearch(router)).toEqual({ tab: "account" }));
+    expect(screen.getByRole("tab", { name: "Conta" })).toHaveFocus();
   });
 });
 
@@ -992,9 +1045,11 @@ describe("detalhe do usuário: encerrar sessões", () => {
     expect(options.idempotencyKey).toMatch(UUID_V4);
     expect(mocks.toastSuccess).toHaveBeenCalledWith("Sessões encerradas.", expect.anything());
 
-    // sem sessão, não há mais o que encerrar: o botão some e a aba mostra zero
+    // sem sessão, não há mais o que encerrar: o botão some e a aba Conta mostra zero
     expect(actionButtons()).toEqual(["Suspender"]);
-    expect(within(screen.getByRole("tablist")).getByRole("tab", { name: /Sessões/ })).toHaveTextContent("0");
+    await user.click(screen.getByRole("tab", { name: "Conta" }));
+    const sessoes = screen.getByRole("region", { name: "Sessões" });
+    expect(valueOf(sessoes, "Sessões ativas")).toHaveTextContent("0");
   });
 
   it("uma sessão só, num só lugar: o texto concorda", async () => {
@@ -1089,7 +1144,9 @@ describe("detalhe do usuário: redes sociais do criador", () => {
     expect(within(list).getByRole("link", { name: /@bernardo no YouTube/ })).toHaveAttribute("href", "https://www.youtube.com/@bernardo");
     expect(rows[0]).toHaveTextContent("12.500");
     expect(rows[2]).toHaveTextContent("inativa");
-    expect(block).toHaveTextContent("15.900 seguidores nas redes ativas");
+    // o alcance agora é número à vista, com a frase embaixo — e não uma linha na descrição do cartão
+    expect(within(block).getByText("15.900")).toBeInTheDocument();
+    expect(within(block).getByText("Seguidores nas redes ativas")).toBeInTheDocument();
     // a busca é pelo e-mail, e só vale a linha com o mesmo id (a outra conta da lista não entra)
     const call = mocks.adminList.mock.calls.find((c) => c[0] === "/admin/creators");
     expect(call?.[1]).toMatchObject({ search: "bernardo@cafeserraverde.com.br" });

@@ -18,6 +18,7 @@ import { getDeleteBlockers } from "@/lib/admin/admin-errors";
 import { formatInt } from "@/lib/admin/format";
 import type { AdminAccountSituation, AdminDeleteBlocker, AdminUserDetail } from "@/shared/admin-platform.types";
 
+import { useHypePointsGrantAction } from "./user-hype-points-card";
 import { describeResendError, describeUserActionError, userActionErrorOutdatesScreen } from "./admin-user-errors";
 import { sessionClientText } from "./admin-users-format";
 import { ACCOUNT_SITUATIONS, ACCOUNT_SITUATION_LABEL, situationOf } from "./account-situation";
@@ -290,9 +291,25 @@ export function AdminUserActions({ user, selfId }: { user: AdminUserDetail; self
     onSelect: () => setSituation(value),
   }));
 
-  const moreItems: AdminActionMenuItem[] = availability.delete
-    ? [{ id: "delete", label: "Excluir conta", icon: "trash", tone: "danger", onSelect: () => setDialog("delete") }]
-    : [];
+  /* Enviar Hype Points mora aqui, no "Mais", e não como cartão no Resumo: é uma AÇÃO sobre a conta, como as
+     outras do menu, e não um dado dela. O cartão nunca mostrou saldo — `AdminUserDetail` não traz
+     `hype_points` — então, fora do botão, ele não dizia nada que a ficha já não dissesse. */
+  const hypePoints = useHypePointsGrantAction({
+    userId: user.id,
+    name: user.name,
+    kind: user.kind,
+    blocked: user.status === "suspended" ? "suspended" : user.status === "deleted" ? "deleted" : null,
+  });
+
+  /* `blockedReason` é a conta em que o servidor não deixa agir (a própria, outro administrador, excluída): ali a
+     ficha não mostra ação NENHUMA, e a explicação vem uma vez só, no aviso. Enviar Hype Points segue a mesma
+     regra, senão um menu "Mais" nasceria justamente onde a tela decidiu não oferecer nada. */
+  const moreItems: AdminActionMenuItem[] = [
+    ...(hypePoints.item && !availability.blockedReason ? [hypePoints.item] : []),
+    ...(availability.delete
+      ? ([{ id: "delete", label: "Excluir conta", icon: "trash", tone: "danger", onSelect: () => setDialog("delete") }] as AdminActionMenuItem[])
+      : []),
+  ];
 
   return (
     <>
@@ -318,6 +335,7 @@ export function AdminUserActions({ user, selfId }: { user: AdminUserDetail; self
       ) : null}
       {availability.changeSituation ? <AdminActionMenu items={situationItems} label="Situação da conta" /> : null}
       <AdminActionMenu items={moreItems} label="Mais" />
+      {hypePoints.dialog}
       {situation ? <AccountSituationDialog user={user} target={situation} onClose={() => setSituation(null)} /> : null}
       {dialog ? <AdminUserActionDialog user={user} action={dialog} onClose={() => setDialog(null)} /> : null}
     </>
