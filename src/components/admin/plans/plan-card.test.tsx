@@ -89,6 +89,9 @@ describe("Plano da marca no Admin", () => {
     api.get.mockImplementation(async (path: string) => (path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : subject({ plan: { code: "pro", name: "Pro" }, source: "manual" })));
     const user = userEvent.setup();
     setup();
+    // O selo da concessão já era destacado antes do conserto do caso pago, e não pode
+    // perder o destaque: sem esta linha, destacar SÓ a assinatura paga passaria em verde.
+    expect(await screen.findByText("Pro")).toHaveAttribute("data-tone", "ok");
     await user.click(await screen.findByRole("button", { name: "Voltar ao padrão" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox"), "Fim do piloto");
@@ -108,6 +111,113 @@ describe("Plano da marca no Admin", () => {
     expect(screen.queryByText(/Concedido pelo Admin/)).toBeNull();
     // Encerrar concessão não se aplica a quem paga: o botão não é oferecido.
     expect(screen.queryByRole("button", { name: "Voltar ao padrão" })).toBeNull();
+    // E o selo não sai apagado: quem paga não está no plano padrão.
+    expect(screen.getByText("Pro")).toHaveAttribute("data-tone", "ok");
+  });
+
+  it("o selo só sai apagado no plano padrão", async () => {
+    setup();
+    expect(await screen.findByText("Free")).toHaveAttribute("data-tone", "muted");
+  });
+
+  it("mostra a troca marcada, com o NOME do plano futuro e não o código", async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans"
+        ? PLANS
+        : path === "/admin/plans/features"
+          ? []
+          : subject({
+              plan: { code: "pro", name: "Pro" },
+              source: "site",
+              pending: { action: "change", plan: "basic", effective_at: "2027-01-14T03:00:00.000Z" },
+            }),
+    );
+    setup();
+    expect(await screen.findByText("Troca marcada para Basic em 14/01/2027.")).toBeInTheDocument();
+    // A linha de origem continua lá: a troca é informação a mais, não no lugar dela.
+    expect(screen.getByText("Assinatura paga no site.")).toBeInTheDocument();
+  });
+
+  it("cancelamento marcado não inventa plano futuro", async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans"
+        ? PLANS
+        : path === "/admin/plans/features"
+          ? []
+          : subject({
+              plan: { code: "pro", name: "Pro" },
+              source: "site",
+              pending: { action: "cancel", plan: null, effective_at: "2027-01-14T03:00:00.000Z" },
+            }),
+    );
+    setup();
+    expect(await screen.findByText("Cancelamento marcado em 14/01/2027.")).toBeInTheDocument();
+    expect(screen.queryByText(/Troca marcada/)).toBeNull();
+  });
+
+  it("plano futuro desativado: mostra o código rotulado, nunca disfarçado de nome", async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans"
+        ? PLANS.filter((p) => p.code !== "basic") // Basic foi desativado depois da troca marcada
+        : path === "/admin/plans/features"
+          ? []
+          : subject({
+              plan: { code: "pro", name: "Pro" },
+              source: "site",
+              pending: { action: "change", plan: "basic", effective_at: "2027-01-14T03:00:00.000Z" },
+            }),
+    );
+    setup();
+    expect(await screen.findByText("Troca marcada para o plano de código basic em 14/01/2027.")).toBeInTheDocument();
+  });
+
+  it("troca sem data não escreve data vazia", async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans"
+        ? PLANS
+        : path === "/admin/plans/features"
+          ? []
+          : subject({
+              plan: { code: "pro", name: "Pro" },
+              source: "site",
+              pending: { action: "change", plan: "basic", effective_at: null },
+            }),
+    );
+    setup();
+    // Sem o guard do `quando`, formatDate(null) devolveria "—" e sairia "… para Basic em —.".
+    expect(await screen.findByText("Troca marcada para Basic.")).toBeInTheDocument();
+  });
+
+  it("espera a lista de planos: não escreve o código enquanto o nome não chega", async () => {
+    let liberarLista: (planos: unknown) => void = () => {};
+    const listaPresa = new Promise((resolve) => {
+      liberarLista = resolve;
+    });
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans"
+        ? listaPresa
+        : path === "/admin/plans/features"
+          ? []
+          : subject({
+              plan: { code: "pro", name: "Pro" },
+              source: "site",
+              pending: { action: "change", plan: "basic", effective_at: "2027-01-14T03:00:00.000Z" },
+            }),
+    );
+    setup();
+    // O cartão já renderizou (a origem está lá), mas a linha da troca espera o nome:
+    // sem esta espera, ela apareceria com o código e trocaria de texto no quadro seguinte.
+    expect(await screen.findByText("Assinatura paga no site.")).toBeInTheDocument();
+    expect(screen.queryByText(/Troca marcada/)).toBeNull();
+    liberarLista(PLANS);
+    expect(await screen.findByText("Troca marcada para Basic em 14/01/2027.")).toBeInTheDocument();
+  });
+
+  it("sem troca marcada, nenhuma linha é escrita", async () => {
+    setup();
+    await screen.findByText("Free");
+    expect(screen.queryByText(/Troca marcada/)).toBeNull();
+    expect(screen.queryByText(/Cancelamento marcado/)).toBeNull();
   });
 
   it("sem permissão de editar, só mostra o plano", async () => {
