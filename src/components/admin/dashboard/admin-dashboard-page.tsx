@@ -24,6 +24,7 @@ import { DashboardAttention } from "./dashboard-attention";
 import { DashboardNewsIsland } from "./dashboard-news-island";
 import { dashboardPeriodRule } from "./dashboard-model";
 import { DashboardStatAreas } from "./dashboard-stat-areas";
+import { DashboardSubscriptions } from "./dashboard-subscriptions";
 import { useDashboardPeriod } from "./use-dashboard-period";
 
 import "@/styles/admin-dashboard.css";
@@ -103,6 +104,7 @@ export function AdminDashboardPage() {
       </div>
 
       <LazyMount>
+        <DashboardSubscriptions query={overview} />
         <TimelineSection period={period} />
         <ActiveSection />
         <ProfileSection />
