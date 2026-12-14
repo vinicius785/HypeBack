@@ -23,6 +23,7 @@ import {
   SUPPORT_STATUS_LABEL,
   type SupportPriority,
   type SupportSource,
+  type SupportStatus,
   type SupportStatusFilter,
   type SupportTicket,
 } from "@/shared/services/admin-support";
@@ -46,6 +47,11 @@ export function SupportQueue({ view, tools }: { view: SupportView; tools?: HTMLE
   const capabilities = useAdminCapabilities();
   const canManage = capabilities.can("support.manage");
   const tab = view;
+  /* A fila (Ativos/Resolvidos) já ocupa o `status` da consulta, mas o contrato aceita um status exato
+     (`SupportStatusFilter`), então dá para estreitar sem inventar parâmetro: "Aberto" manda `status=open`.
+     Não há o que zerar ao trocar de fila: `service-page.tsx` monta uma instância por fila, então a outra
+     nasce com "Todos". */
+  const [status, setStatus] = useState<SupportStatus | "all">("all");
   const [source, setSource] = useState<SupportSource | "all">("all");
   const [priority, setPriority] = useState<SupportPriority | "all">("all");
   const [assigned, setAssigned] = useState<Assigned>("all");
@@ -57,7 +63,7 @@ export function SupportQueue({ view, tools }: { view: SupportView; tools?: HTMLE
 
   const q = text.trim().length >= 2 ? text.trim() : undefined;
   const params: SupportListParams = {
-    status: tab as SupportStatusFilter,
+    status: status === "all" ? (tab as SupportStatusFilter) : status,
     source: source === "all" ? undefined : source,
     priority: priority === "all" ? undefined : priority,
     assigned: assigned === "all" ? undefined : assigned,
@@ -110,10 +116,29 @@ export function SupportQueue({ view, tools }: { view: SupportView; tools?: HTMLE
   ];
 
   const meta = list.data?.meta;
-  const filtered = source !== "all" || priority !== "all" || assigned !== "all" || !!q;
+  const filtered = status !== "all" || source !== "all" || priority !== "all" || assigned !== "all" || !!q;
+
+  /* Cada fila mostra só os seus: Ativos reúne aberto, em andamento e aguardando cliente; Resolvidos reúne
+     resolvido e fechado. As contagens vêm de `meta.counts.by_status` e são da fila inteira, não do que os
+     outros filtros deixaram na tela — conferido trocando a prioridade e vendo os números não se mexerem. */
+  const statusesDaFila: SupportStatus[] = tab === "active" ? ["open", "in_progress", "waiting"] : ["resolved", "closed"];
+  const totalDaFila = counts ? statusesDaFila.reduce((x, st) => x + counts.by_status[st], 0) : null;
 
   const sourceTotal = counts && tab === "active" ? Object.values(counts.by_source).reduce((x, y) => x + y, 0) : null;
   const filters: AdminFilterDef[] = [
+    {
+      kind: "select",
+      key: "status",
+      label: "Status",
+      options: [
+        { value: "all", label: `Todos${totalDaFila !== null ? ` (${totalDaFila})` : ""}` },
+        ...statusesDaFila.map((st) => ({
+          value: st,
+          label: `${SUPPORT_STATUS_LABEL[st]}${counts ? ` (${counts.by_status[st]})` : ""}`,
+        })),
+      ],
+      defaultValue: "all",
+    },
     {
       kind: "select",
       key: "source",
@@ -151,14 +176,16 @@ export function SupportQueue({ view, tools }: { view: SupportView; tools?: HTMLE
         search={<AdminSearchInput value={text} onSearch={reset(setText)} placeholder="Buscar assunto, nome, e-mail ou nº" label="Buscar pedidos de suporte" />}
         searchLabel="Buscar pedidos de suporte"
         filters={filters}
-        values={{ source, priority, assigned }}
+        values={{ status, source, priority, assigned }}
         onChange={(patch) => {
+          if (patch.status !== undefined) setStatus(patch.status as SupportStatus | "all");
           if (patch.source !== undefined) setSource(patch.source as SupportSource | "all");
           if (patch.priority !== undefined) setPriority(patch.priority as SupportPriority | "all");
           if (patch.assigned !== undefined) setAssigned(patch.assigned as Assigned);
           setPage(1);
         }}
         onClear={() => {
+          setStatus("all");
           setSource("all");
           setPriority("all");
           setAssigned("all");
