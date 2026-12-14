@@ -109,6 +109,48 @@ describe("Suporte (Admin)", () => {
     expect(screen.getByRole("button", { name: /^Resolvidos/ })).toHaveTextContent("7");
   });
 
+  it("a fila dos ativos estreita para só os abertos, e cada opção traz a contagem da fila", async () => {
+    serve([ticket()]);
+    const { user } = await renderPage();
+    await screen.findByText("Não consigo sacar meu saldo");
+
+    // Só os status que existem nesta fila, e as três contagens somam o total dela: 3 + 1 + 0 = 4.
+    const status = screen.getByLabelText("Status");
+    expect([...status.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "Todos (4)",
+      "Aberto (3)",
+      "Em andamento (1)",
+      "Aguardando cliente (0)",
+    ]);
+
+    await user.selectOptions(status, "open");
+    await waitFor(() =>
+      expect(mocks.adminList).toHaveBeenLastCalledWith(
+        "/admin/support/tickets",
+        expect.objectContaining({ status: "open", page: 1 }),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("cada fila oferece só os status que existem nela", async () => {
+    serve([ticket()]);
+    const { user } = await renderPage();
+    await screen.findByText("Não consigo sacar meu saldo");
+    await user.click(screen.getByRole("button", { name: /^Resolvidos/ }));
+
+    // Nada de "Aberto" aqui: a lista é a da fila, e as contagens são as dela — 5 + 2 = 7.
+    const status = await screen.findByLabelText("Status");
+    expect([...status.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Todos (7)", "Resolvido (5)", "Fechado (2)"]);
+    await waitFor(() =>
+      expect(mocks.adminList).toHaveBeenLastCalledWith(
+        "/admin/support/tickets",
+        expect.objectContaining({ status: "resolved_all" }),
+        expect.anything(),
+      ),
+    );
+  });
+
   it("filtros e busca viram parâmetros da chamada", async () => {
     serve([ticket()]);
     const { user } = await renderPage();
