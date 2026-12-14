@@ -105,7 +105,7 @@ describe("Plano da marca no Admin", () => {
     );
     setup();
     expect(await screen.findByText("Pro")).toBeInTheDocument();
-    expect(screen.getByText("Assinatura paga no site.")).toBeInTheDocument();
+    expect(screen.getByText("Assinatura paga no site; o plano é alterado por lá.")).toBeInTheDocument();
     // O defeito que isto tranca: tudo que não era "manual" caía no texto do plano padrão.
     expect(screen.queryByText(/Plano padrão/)).toBeNull();
     expect(screen.queryByText(/Concedido pelo Admin/)).toBeNull();
@@ -135,7 +135,7 @@ describe("Plano da marca no Admin", () => {
     setup();
     expect(await screen.findByText("Troca marcada para Basic em 14/01/2027.")).toBeInTheDocument();
     // A linha de origem continua lá: a troca é informação a mais, não no lugar dela.
-    expect(screen.getByText("Assinatura paga no site.")).toBeInTheDocument();
+    expect(screen.getByText("Assinatura paga no site; o plano é alterado por lá.")).toBeInTheDocument();
   });
 
   it("cancelamento marcado não inventa plano futuro", async () => {
@@ -169,6 +169,67 @@ describe("Plano da marca no Admin", () => {
     );
     setup();
     expect(await screen.findByText("Troca marcada para o plano de código basic em 14/01/2027.")).toBeInTheDocument();
+  });
+
+  it("quem paga pelo site não recebe concessão: o botão de alterar some", async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans"
+        ? PLANS
+        : path === "/admin/plans/features"
+          ? []
+          : subject({ plan: { code: "pro", name: "Pro" }, source: "site" }),
+    );
+    const { container } = setup();
+    // A API, em `grant`, encerra a assinatura ativa antes de conceder: conceder aqui
+    // apagaria o registro do pagamento, sem cancelar nada no site.
+    expect(await screen.findByText("Assinatura paga no site; o plano é alterado por lá.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alterar plano" })).toBeNull();
+    // E nenhuma outra ação sobra, então a faixa inteira não é desenhada.
+    expect(screen.queryByRole("button", { name: "Voltar ao padrão" })).toBeNull();
+    expect(container.querySelector(".adm-plan-actions")).toBeNull();
+  });
+
+  // Os dois testes abaixo existem para que bloquear quem paga não bloqueie os outros:
+  // sem eles, esconder o botão para todo mundo passaria em verde.
+  it("enquanto o plano não chega, ninguém recebe concessão", async () => {
+    let liberarPlano: (plano: unknown) => void = () => {};
+    const planoPreso = new Promise((resolve) => {
+      liberarPlano = resolve;
+    });
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : planoPreso,
+    );
+    const { container } = setup();
+    /**
+     * Sem a guarda `data !== undefined`, `pago` seria falso só porque o dado ainda não
+     * chegou — não porque a pessoa não pague — e o botão apareceria para todo mundo
+     * nessa janela, inclusive para quem paga. Um clique ali abre o diálogo e concede,
+     * que é o `grant` que encerra a linha da assinatura paga.
+     */
+    expect(await screen.findByText("Carregando…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alterar plano" })).toBeNull();
+    expect(container.querySelector(".adm-plan-actions")).toBeNull();
+    liberarPlano(subject({ plan: { code: "pro", name: "Pro" }, source: "site" }));
+    expect(await screen.findByText("Assinatura paga no site; o plano é alterado por lá.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alterar plano" })).toBeNull();
+  });
+
+  it("o plano padrão continua podendo receber concessão", async () => {
+    setup();
+    expect(await screen.findByRole("button", { name: "Alterar plano" })).toBeInTheDocument();
+  });
+
+  it("a concessão do Admin continua com as duas ações", async () => {
+    api.get.mockImplementation(async (path: string) =>
+      path === "/admin/plans"
+        ? PLANS
+        : path === "/admin/plans/features"
+          ? []
+          : subject({ plan: { code: "pro", name: "Pro" }, source: "manual", ends_at: "2027-01-14T03:00:00.000Z" }),
+    );
+    setup();
+    expect(await screen.findByRole("button", { name: "Alterar plano" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Voltar ao padrão" })).toBeInTheDocument();
   });
 
   it("troca sem data não escreve data vazia", async () => {
@@ -207,7 +268,7 @@ describe("Plano da marca no Admin", () => {
     setup();
     // O cartão já renderizou (a origem está lá), mas a linha da troca espera o nome:
     // sem esta espera, ela apareceria com o código e trocaria de texto no quadro seguinte.
-    expect(await screen.findByText("Assinatura paga no site.")).toBeInTheDocument();
+    expect(await screen.findByText("Assinatura paga no site; o plano é alterado por lá.")).toBeInTheDocument();
     expect(screen.queryByText(/Troca marcada/)).toBeNull();
     liberarLista(PLANS);
     expect(await screen.findByText("Troca marcada para Basic em 14/01/2027.")).toBeInTheDocument();
@@ -221,8 +282,10 @@ describe("Plano da marca no Admin", () => {
   });
 
   it("sem permissão de editar, só mostra o plano", async () => {
-    setup({ canEdit: false });
+    const { container } = setup({ canEdit: false });
     expect(await screen.findByText("Free")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Alterar plano" })).toBeNull();
+    // Sem ação nenhuma, a faixa também não é desenhada: um <span> vazio ocuparia lugar.
+    expect(container.querySelector(".adm-plan-actions")).toBeNull();
   });
 });
