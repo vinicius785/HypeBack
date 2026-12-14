@@ -1335,7 +1335,7 @@ export interface AdminSystemHealth {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Origem de um Hype Point. As sete primeiras são os `action` de `hype_point_events`; `lesson_unlock` NÃO existe
+ * Origem de um Hype Point. As oito primeiras são os `action` de `hype_point_events`; `lesson_unlock` NÃO existe
  * naquela tabela: é o desbloqueio de aula, que debita `users.hype_points` direto e só aparece em
  * `community_lesson_unlocks` (ver `AdminHypePointsSummary.figures.spent`).
  */
@@ -1347,6 +1347,7 @@ export type AdminHypePointsAction =
   | 'referral'
   | 'popup'
   | 'group_join'
+  | 'support_grant'
   | 'lesson_unlock';
 
 /**
@@ -1354,12 +1355,12 @@ export type AdminHypePointsAction =
  * cada coluna está na `definition` de `figures.issued` e `figures.spent`. Em Hype Points, nunca em reais.
  *
  * `issued` e `spent` são MAGNITUDES (nunca negativas): `spent` é quanto saiu, não "menos tanto". Uma origem que só
- * dá pontos tem `spent: 0`; uma que só gasta tem `issued: 0`. A lista traz as oito origens conhecidas, mesmo as
+ * dá pontos tem `spent: 0`; uma que só gasta tem `issued: 0`. A lista traz as nove origens conhecidas, mesmo as
  * zeradas (a tabela da tela não muda de tamanho conforme o período).
  */
 export interface AdminHypePointsSource {
   /**
-   * Uma das oito de `AdminHypePointsAction` — ou, se uma migration futura acrescentar um `action` ao extrato, o
+   * Uma das nove de `AdminHypePointsAction` — ou, se uma migration futura acrescentar um `action` ao extrato, o
    * código CRU dele, com o rótulo genérico "Hype Points". É `string` de propósito: uma origem nova precisa aparecer
    * na tabela, e não sumir dela deixando as partes sem fechar com o total. A tela precisa de um caso padrão.
    */
@@ -1407,7 +1408,7 @@ export interface AdminHypePointsSummary {
     spent_all_time: AdminFigure;
   };
   /**
-   * As oito origens conhecidas, na ordem fixa de `AdminHypePointsAction`, mais qualquer origem nova que apareça no
+   * As nove origens conhecidas, na ordem fixa de `AdminHypePointsAction`, mais qualquer origem nova que apareça no
    * banco (no fim da lista). Reparte `issued` e `spent` do período: a soma das linhas FECHA com os dois números.
    */
   by_source: AdminHypePointsSource[];
@@ -1436,6 +1437,46 @@ export interface AdminHypePointsBalanceRow {
  * `holders` do resumo. `search` procura em nome e username (ILIKE, `%` e `_` valem como texto).
  */
 export type AdminHypePointsBalancesResponse = AdminListResponse<AdminHypePointsBalanceRow>;
+
+/**
+ * POST /admin/hype-points/grants
+ *
+ * O gesto do Suporte: creditar Hype Points a alguém como desculpa ou cortesia. É a ÚNICA rota do Admin que CRIA
+ * Hype Points — todo o resto da seção 12 só lê.
+ *
+ * `points` é fechado nestes três valores NO SERVIDOR, não na tela: os botões do Backoffice são conveniência, o
+ * DTO é o teto. Não há limite por dia, por pessoa ou por atendente (decisão do Vinicius em 14/12/2026): quem
+ * responde por um crédito é quem o fez, e é por isso que `granted_by` e `reason` ficam na própria linha do
+ * evento, gravados na mesma transação que soma o saldo — e não no interceptor de auditoria, que não guarda corpo.
+ */
+export const ADMIN_HYPE_POINTS_GRANT_VALUES = [25, 50, 100] as const;
+export type AdminHypePointsGrantValue = (typeof ADMIN_HYPE_POINTS_GRANT_VALUES)[number];
+
+export interface AdminHypePointsGrantBody {
+  user_id: number;
+  points: AdminHypePointsGrantValue;
+  /** Por que o crédito foi dado. Obrigatório, 5 a 500 caracteres. Fica na linha do evento, não só na trilha. */
+  reason: string;
+}
+
+/**
+ * Resposta do crédito. `balance` é o saldo DEPOIS do crédito, lido na mesma transação que o gravou: a tela mostra
+ * ESTE número em vez de somar na mão, porque entre uma leitura e o envio a pessoa pode ter ganho ou gasto pontos.
+ *
+ * Erros: 409 `HYPE_POINTS_USER_SUSPENDED` (conta suspensa não recebe; a mensagem vem pronta em pt-BR), 404 (a
+ * pessoa não existe), 400 (valor fora dos três, ou motivo curto demais), 403 (sem `support.manage`).
+ *
+ * Repetir a mesma `Idempotency-Key` devolve o MESMO `event_id` e NÃO credita de novo.
+ */
+export interface AdminHypePointsGrant {
+  user_id: number;
+  points: AdminHypePointsGrantValue;
+  balance: number;
+  event_id: number;
+}
+
+export type AdminHypePointsGrantResponse = AdminItemResponse<AdminHypePointsGrant>;
+
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 13. Tabela de endpoints
@@ -1485,6 +1526,7 @@ export const ADMIN_ENDPOINTS = [
   { key: 'health.system', method: 'GET', path: '/admin/health/system' },
   { key: 'hypePoints.summary', method: 'GET', path: '/admin/hype-points/summary' },
   { key: 'hypePoints.balances', method: 'GET', path: '/admin/hype-points/balances' },
+  { key: 'hypePoints.grant', method: 'POST', path: '/admin/hype-points/grants' },
 ] as const;
 export type AdminEndpointKey = (typeof ADMIN_ENDPOINTS)[number]['key'];
 

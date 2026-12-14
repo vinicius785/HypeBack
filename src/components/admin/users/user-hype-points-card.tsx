@@ -1,0 +1,139 @@
+import { useEffect, useState } from "react";
+
+import { AdminConfirmDialog, AdminSection, adminErrorMessage, adminToast, type AdminConfirmValues } from "@/components/admin/platform";
+import { useGrantHypePoints } from "@/hooks/admin/use-admin-hype-points";
+import { useAdminCapabilities } from "@/hooks/admin/use-admin-team";
+import { formatInt } from "@/lib/admin/format";
+import { ADMIN_HYPE_POINTS_GRANT_VALUES, type AdminHypePointsGrantValue } from "@/shared/admin-platform.types";
+
+import { userKindText } from "./admin-users-format";
+
+import "@/styles/admin-users.css";
+
+/** Por que esta conta não pode receber. `null` = pode. */
+export type HypePointsBlockedReason = "suspended" | "deleted" | null;
+
+const BLOCKED_TEXT: Record<Exclude<HypePointsBlockedReason, null>, string> = {
+  // o mesmo texto que a API devolve no 409, para a pessoa não ler duas versões da mesma coisa
+  suspended: "Esta conta está suspensa e não pode receber Hype Points. Reative a conta para enviar.",
+  // a exclusão zera o saldo no banco: creditar aqui não chegaria a ninguém
+  deleted: "Esta conta foi excluída e não recebe Hype Points.",
+};
+
+interface UserHypePointsCardProps {
+  userId: number;
+  /** Nome de quem recebe, para o título do diálogo. */
+  name: string;
+  /** `creator`, `brand`… — vira a linha pequena acima do título, como no cartão de plano. */
+  kind: string;
+  /** Conta que a API recusaria: a tela nem oferece a ação, e diz por quê. */
+  blocked?: HypePointsBlockedReason;
+}
+
+/** Do próprio gancho: escrito à mão, poderia divergir dele sem ninguém ver. */
+type GrantMutation = ReturnType<typeof useGrantHypePoints>;
+
+/**
+ * Enviar Hype Points de cortesia pelo Suporte: 25, 50 ou 100, com motivo obrigatório.
+ *
+ * O bloco NÃO mostra saldo: `AdminUserDetail` não traz `hype_points` (o campo só existe na lista do painel de
+ * Hype Points), e número que o servidor não manda não aparece inventado. O saldo que a tela mostra é o que
+ * volta do crédito, no aviso de sucesso — nunca uma soma feita aqui.
+ *
+ * A mutação vive AQUI, e não no diálogo, de propósito: a `Idempotency-Key` mora num `useRef` dentro de
+ * `useAdminMutation`, então um diálogo que desmonta levaria a chave junto. Se o envio falhasse com desfecho
+ * desconhecido (a resposta se perdeu, mas o servidor gravou) e a pessoa fechasse e reabrisse para tentar de
+ * novo, a chave nova viraria um SEGUNDO crédito. Montada no cartão, a chave sobrevive a fechar e reabrir.
+ */
+export function UserHypePointsCard({ userId, name, kind, blocked = null }: UserHypePointsCardProps) {
+  const capabilities = useAdminCapabilities();
+  const canSend = capabilities.can("support.manage");
+  const grant = useGrantHypePoints(userId);
+  const [open, setOpen] = useState(false);
+
+  // A conta ficou bloqueada com o diálogo aberto: ele sai da tela pela condição lá embaixo, mas `open` seguiria
+  // `true` para sempre — e reativar a conta depois faria o diálogo RESSURGIR sozinho, vazio e roubando o foco.
+  useEffect(() => {
+    if (blocked) setOpen(false);
+  }, [blocked]);
+
+  if (!canSend) return null;
+
+  return (
+    <AdminSection title="Hype Points">
+      <div className="adm-users-hp">
+        <p className="adm-users-hp-text">
+          {blocked
+            ? BLOCKED_TEXT[blocked]
+            : "Envie Hype Points de cortesia. Fica registrado quem enviou e por quê, e a pessoa vê o crédito no extrato dela."}
+        </p>
+        <button type="button" className="btn adm-btn-sm" disabled={blocked !== null} onClick={() => setOpen(true)}>
+          Enviar Hype Points
+        </button>
+      </div>
+      {/* O `!blocked` aqui é a dupla do efeito acima, e as duas precisam existir: o efeito só roda DEPOIS da
+          renderização, então sem esta condição haveria um quadro em que o diálogo ainda aparece sobre uma conta
+          já bloqueada — montando e desmontando a trava de foco e de rolagem à toa. Não tem teste próprio: o
+          comportamento que dá para observar é o mesmo com ou sem ela (apagá-la deixa a suíte verde). Não apague. */}
+      {open && !blocked ? (
+        <SendDialog grant={grant} name={name} kind={kind} onClose={() => setOpen(false)} />
+      ) : null}
+    </AdminSection>
+  );
+}
+
+function SendDialog({ grant, name, kind, onClose }: { grant: GrantMutation; name: string; kind: string; onClose: () => void }) {
+  const [points, setPoints] = useState<AdminHypePointsGrantValue | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const confirm = async ({ reason }: AdminConfirmValues) => {
+    if (points === null) return;
+    setError(null);
+    try {
+      // `balance` é o saldo depois do crédito, lido do banco pela API: o aviso mostra esse número, e não
+      // um "saldo + 25" calculado aqui, que estaria errado se outra coisa tivesse mexido no saldo.
+      const result = await grant.mutateAsync({ points, reason });
+      adminToast.success(`${result.points} Hype Points enviados. Saldo agora: ${formatInt(result.balance)}.`);
+      onClose();
+    } catch (failure) {
+      setError(adminErrorMessage(failure, "Não foi possível enviar os Hype Points. Tente novamente."));
+    }
+  };
+
+  return (
+    <AdminConfirmDialog
+      open
+      tone="neutral"
+      eyebrow={`${userKindText(kind)} · ${name}`}
+      title="Enviar Hype Points"
+      confirmLabel={points === null ? "Enviar Hype Points" : `Enviar ${points} Hype Points`}
+      pendingLabel="Enviando…"
+      pending={grant.isPending}
+      error={error}
+      confirmDisabled={points === null}
+      dirty={points !== null}
+      reason={{ placeholder: "Explique por que esta pessoa está recebendo os Hype Points" }}
+      onConfirm={confirm}
+      onClose={onClose}
+    >
+      <fieldset className="adm-field adm-users-hp-vals" disabled={grant.isPending}>
+        <legend>Quantos Hype Points?</legend>
+        <div className="adm-users-hp-grid" role="radiogroup" aria-label="Quantidade de Hype Points">
+          {ADMIN_HYPE_POINTS_GRANT_VALUES.map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={points === value}
+              className="adm-users-hp-val"
+              data-on={points === value ? "true" : undefined}
+              onClick={() => setPoints(value)}
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    </AdminConfirmDialog>
+  );
+}
