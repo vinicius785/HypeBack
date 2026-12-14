@@ -1123,6 +1123,20 @@ export type AdminFinancialByWorkspaceResponse = AdminListResponse<AdminFinancial
  * 'unavailable'. `users.*` conta usuários de MARCA (users.type 20, 30, 100, não excluídos), inclusive
  * `suspended`; criadores aparecem em `creators` e em `users.creators_total`.
  */
+/** As cinco medidas de assinatura, por público. Cada uma é um `AdminFigure`: o que o servidor não apurar chega
+ *  com `kind: "unavailable"` e a tela escreve "Não apurado" em vez de zero. */
+export interface AdminSubscriptionFigures {
+  /** `source = 'site'`: assinatura paga no checkout. */
+  paying: AdminFigure;
+  /** `source = 'manual'`: concessão do Admin, sem cobrança. */
+  courtesy: AdminFigure;
+  new_in_period: AdminFigure;
+  /** Pagamento atrasado. */
+  past_due: AdminFigure;
+  /** Troca ou cancelamento marcados e ainda não válidos. */
+  pending_change: AdminFigure;
+}
+
 export interface AdminOverview {
   period: AdminDateRange;
   generated_at: string;
@@ -1158,6 +1172,18 @@ export interface AdminOverview {
   creators: {
     total: AdminFigure;
     new_in_period: AdminFigure;
+  };
+  /**
+   * Assinaturas. OPCIONAL porque a API ainda não devolve nada disto: pedido feito à equipe da API em
+   * 14/12/2026. Ausente quer dizer "não sei", nunca "não tem" — mesma convenção de `AdminSubjectPlan`.
+   * Cada número é um `AdminFigure`, então um que o servidor não consiga apurar chega com
+   * `kind: "unavailable"` e a tela escreve "Não apurado" em vez de zero.
+   */
+  subscriptions?: {
+    /** Público `workspace` dos planos: as marcas. */
+    workspace: AdminSubscriptionFigures;
+    /** Público `user` dos planos (nome do contrato, `AdminPlanAudience`): os criadores. */
+    user: AdminSubscriptionFigures;
   };
   financial: Pick<
     AdminFinancialFigures,
