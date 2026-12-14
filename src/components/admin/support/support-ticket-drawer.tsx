@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AdminAvatar,
   AdminDrawer,
+  AdminKeyValueList,
   AdminLink,
   adminToast,
 } from "@/components/admin/platform";
@@ -69,10 +70,21 @@ export function SupportTicketDrawer({
           : undefined
       }
       size="lg"
+      /* O rodapé carrega ação, como nos outros painéis do Admin (recusar, paginar, resolver), em vez de só um
+         "Fechar" que o × do cabeçalho já faz. A cortesia em Hype Points vive aqui como botão: no corpo ela era
+         um cartão de 130px com dois parágrafos, mais alto que o de quem abriu o pedido, acima da conversa. A
+         explicação que o cartão trazia foi para dentro do diálogo que o botão abre.
+         Só quando o solicitante é uma conta conhecida — um pedido vindo do site pode não ter usuário. E quem
+         não pode gerenciar não vê botão nenhum: o cartão se esconde sozinho, e aí só resta o "Fechar". */
       footer={
-        <button type="button" className="btn out" onClick={onClose}>
-          Fechar
-        </button>
+        <div className="adm-sup-foot">
+          {t && t.requester.user_id !== null ? (
+            <UserHypePointsCard variant="bare" userId={t.requester.user_id} name={t.requester.name} />
+          ) : null}
+          <button type="button" className="btn out" onClick={onClose}>
+            Fechar
+          </button>
+        </div>
       }
     >
       {query.isLoading ? (
@@ -98,18 +110,22 @@ function TicketBody({
     <div className="adm-sup-detail">
       <RequesterHeader ticket={t} />
 
-      <TicketDetails ticket={t} canManage={canManage} />
+      {/* Os chips (status, prioridade, categoria, responsável) saíram de dentro do cartão "Detalhes do chamado":
+          são o que o atendente muda, e dentro de um cartão com o número e o assunto repetidos do cabeçalho
+          pareciam enfeite. Agora são a faixa de controle, logo abaixo de quem abriu o chamado. */}
+      <Properties ticket={t} canManage={canManage} />
 
       {t.category === "contestation" && t.requester.user_id !== null ? (
         <ContestationPanel userId={t.requester.user_id} />
       ) : null}
 
-      {/* Cortesia a quem abriu o chamado, sem sair do atendimento. O mesmo cartão da ficha da pessoa: ele já se
-          esconde sozinho de quem não tem `support.manage`, e a chave de idempotência vive nele. Só quando o
-          solicitante é uma conta conhecida — um chamado vindo do site pode não ter usuário. */}
-      {t.requester.user_id !== null ? (
-        <UserHypePointsCard userId={t.requester.user_id} name={t.requester.name} />
-      ) : null}
+      {/* Contato, aparelho, workspace e as datas exatas, dobrados: continuam a um clique, sem tomar o topo em
+          toda abertura, com o `.adm-summary` do kit, que quatro telas já usam e que respeita movimento
+          reduzido — a seta escrita à mão aqui animava mesmo para quem pediu que não animasse.
+
+          ACIMA da conversa de propósito: a caixa de escrever fica no pé do painel, no mesmo lugar em todo
+          chamado, e abrir este bloco tira altura da conversa em vez de empurrar a resposta para baixo. */}
+      <TicketFacts ticket={t} />
 
       <SupportChat ticket={t} canManage={canManage} closed={closed} />
     </div>
@@ -126,64 +142,54 @@ function RequesterHeader({ ticket: t }: { ticket: SupportTicketDetail }) {
   const hasSystem = !!(platform || device || app);
   return (
     <header className="adm-sup-req" aria-label="Solicitante">
-      <AdminAvatar name={t.requester.name} photo={photo} size={56} />
+      <AdminAvatar name={t.requester.name} photo={photo} size={40} />
       <div className="adm-sup-req-id">
         <b>{t.requester.name}</b>
-        {contact.length > 0 ? (
-          <span className="adm-sup-req-contact">
-            {contact.map((c) => (
-              <span key={c}>{c}</span>
-            ))}
-          </span>
-        ) : null}
-        {hasSystem ? (
-          <span className="adm-sup-req-sys" title="Sistema do aparelho">
-            <I n="phone" cls="sm" />
-            {platform ? <span>{platform}</span> : null}
-            {device ? <code>{device}</code> : null}
-            {app ? <code>app {app}</code> : null}
-          </span>
-        ) : null}
-        {t.workspace ? (
-          <span className="adm-sup-req-ws">
-            <I n="grid" cls="sm" />
-            <AdminLink to={workspaceDetailLink(t.workspace.id)} textLink>
-              {t.workspace.name}
-            </AdminLink>
-          </span>
-        ) : null}
+        {/* Só o primeiro contato na linha — quase sempre o e-mail. O resto está no bloco dobrado, com rótulo
+            dizendo o que é cada coisa, em vez de dois endereços soltos um debaixo do outro. */}
+        {contact.length > 0 ? <span className="adm-sup-req-contact">{contact[0]}</span> : null}
       </div>
+      {hasSystem ? (
+        <span className="adm-sup-req-sys" title="Sistema do aparelho">
+          <I n="phone" cls="sm" />
+          {platform ? <span>{platform}</span> : null}
+          {app ? <code>app {app}</code> : null}
+        </span>
+      ) : null}
     </header>
   );
 }
 
-/** Detalhes do chamado: número e assunto e quando abriu; abaixo, as propriedades (status, prioridade, categoria, responsável) como nas tarefas da plataforma. */
-function TicketDetails({
-  ticket: t,
-  canManage,
-}: {
-  ticket: SupportTicketDetail;
-  canManage: boolean;
-}) {
+/**
+ * O que não se olha a toda hora, dobrado: contato completo, aparelho, workspace e as datas exatas. Nada saiu da
+ * tela — o cabeçalho do painel diz "aberto há 1 d", e a data e a hora exatas ficam aqui, onde se confere.
+ */
+function TicketFacts({ ticket: t }: { ticket: SupportTicketDetail }) {
+  const { platform, device, app_version: app } = t.context ?? {};
+  const aparelho = [platform, device, app ? `app ${app}` : null].filter(Boolean).join(" · ");
+  const items = [
+    { label: "E-mail", value: t.requester.email },
+    { label: "Telefone", value: t.requester.phone },
+    {
+      label: "Workspace",
+      value: t.workspace ? (
+        <AdminLink to={workspaceDetailLink(t.workspace.id)} textLink>
+          {t.workspace.name}
+        </AdminLink>
+      ) : null,
+    },
+    { label: "Aparelho", value: aparelho || null },
+    { label: "Aberto em", value: fmtDateTime(t.created_at) },
+    ...(t.resolved_at ? [{ label: "Resolvido em", value: fmtDateTime(t.resolved_at) }] : []),
+  ];
   return (
-    <section className="adm-sup-info" aria-label="Detalhes do chamado">
-      <div className="adm-sup-info-top">
-        <div className="adm-sup-info-cell adm-sup-info-ticket">
-          <span>Ticket</span>
-          <b>
-            {ticketNumber(t.number)} · {t.subject}
-          </b>
-        </div>
-        <div className="adm-sup-info-cell">
-          <span>Aberto em</span>
-          <b>{fmtDateTime(t.created_at)}</b>
-          {t.resolved_at ? (
-            <small>Resolvido em {fmtDateTime(t.resolved_at)}</small>
-          ) : null}
-        </div>
-      </div>
-      <Properties ticket={t} canManage={canManage} />
-    </section>
+    <details className="adm-sup-about">
+      <summary className="adm-summary">Dados do pedido e do aparelho</summary>
+      {/* `AdminKeyValueList` já escreve "—" no que o servidor não mandou, em vez de a linha sumir sem dizer
+          que não há telefone. Mesma peça do painel de pedidos, em duas colunas: são seis linhas curtas, e em
+          uma só o bloco ficaria mais alto que a conversa que ele não pode empurrar. */}
+      <AdminKeyValueList items={items} columns={2} />
+    </details>
   );
 }
 

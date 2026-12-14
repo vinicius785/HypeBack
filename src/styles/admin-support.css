@@ -48,18 +48,6 @@
 .pv .adm-sup-req-sys { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 6px; font-size: 12.5px; color: var(--adm-text-muted); }
 .pv .adm-sup-req-sys .ico { width: 14px; height: 14px; }
 .pv .adm-sup-req-sys code { padding: 2px 8px; border-radius: 8px; background: var(--adm-surface); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
-.pv .adm-sup-req-ws { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; color: var(--adm-text-muted); }
-.pv .adm-sup-req-ws .ico { width: 14px; height: 14px; }
-.pv .adm-sup-info { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-radius: 20px; background: var(--bg); }
-.pv .adm-sup-info-top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.pv .adm-sup-info-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pv .adm-sup-info-cell > span, .pv .adm-sup-info-cell label > span { font-size: 11.5px; font-weight: 600; color: var(--adm-text-muted); }
-.pv .adm-sup-info-cell > b { font-size: 14px; font-weight: 650; letter-spacing: -.01em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.pv .adm-sup-info-cell small { font-size: 12px; color: var(--adm-text-muted); }
-.pv .adm-sup-info-cell label { display: flex; flex-direction: column; gap: 4px; }
-.pv .adm-sup-info-cell select { width: 100%; height: 38px; }
-.pv .adm-sup-info .adm-sup-ctl { padding: 0; background: none; border-top: 1.5px solid var(--line); padding-top: 14px; }
-@media (max-width: 640px) { .pv .adm-sup-info-top { grid-template-columns: 1fr 1fr; } .pv .adm-sup-info-ticket { grid-column: 1 / -1; } }
 
 /* Propriedades do pedido em chips (mesmo visual das tarefas da plataforma) */
 .pv .adm-sup-props { gap: 8px; }
@@ -73,7 +61,34 @@
 .pv .adm-sup-assume { border-style: dashed; cursor: pointer; color: var(--ink); }
 .pv .adm-sup-assume:hover { background: var(--bg); }
 .pv .adm-sup-assume .ico { width: 14px; height: 14px; }
-.pv .adm-sup-info .apj-pop2 { z-index: 20; }
+/* Seguia `.adm-sup-info`, o cartão que envolvia os chips e saiu; agora na própria faixa, senão o menu de cada
+   chip abre ATRÁS da conversa. */
+.pv .adm-sup-props .apj-pop2 { z-index: 20; }
+
+/* ===== Rodapé: ação à esquerda, fechar à direita ===== */
+/* `flex-end` e não `space-between`: quem não tem `support.manage` não vê o botão de Hype Points, e com
+   `space-between` o "Fechar" ficava sozinho encostado na borda ESQUERDA. Assim ele fica à direita sempre, e o
+   botão da esquerda se afasta pela margem automática — o mesmo recurso que `.apj-tm-del` usa no rodapé dos
+   projetos de agência. */
+.pv .adm-sup-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; width: 100%; flex-wrap: wrap; }
+.pv .adm-sup-foot > :first-child:not(:last-child) { margin-right: auto; }
+
+/* ===== O que não se olha a toda hora, dobrado ===== */
+.pv .adm-sup-about { border-bottom: 1.5px solid var(--line); padding-bottom: 14px; }
+.pv .adm-sup-about .adm-kv { margin-top: 12px; }
+
+/* ===== A conversa fica com o que sobra =====
+   Com os três cartões do topo reduzidos a uma linha e uma faixa, sobraram ~260px. Sem isto eles virariam
+   vazio no pé do painel: a caixa da conversa tem teto (`max-height`) e pararia onde parava antes. Aqui ela
+   deixa de ter teto e estica — é o único bloco do painel que ganha com altura. */
+.pv .adm-sup-detail { min-height: 100%; }
+.pv .adm-sup-detail .adm-sup-chat { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pv .adm-sup-detail .adm-sup-chat-box { flex: 1; max-height: none; }
+/* Quem cresce dentro da caixa é a LISTA de mensagens, não o vazio depois da resposta. Sem isto a lista fica do
+   tamanho do que tem (`flex: 0 1 auto`, regra base) e a caixa de escrever para logo abaixo da última mensagem,
+   com a sobra embaixo dela: em um chamado ela ficava a 510px do topo e em outro a 682px. Assim ela fica sempre
+   no pé do painel, no mesmo lugar, e a lista rola por dentro quando a conversa é longa. */
+.pv .adm-sup-detail .adm-sup-chat-box .cx-tb { flex: 1; }
 
 /* balões: cantos que "colam" na sequência do mesmo autor */
 /* campo de resposta: uma caixa só (texto em cima, barra de ações embaixo) */
