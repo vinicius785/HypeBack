@@ -1,11 +1,11 @@
-import { AdminActionMenu } from "@/components/admin/platform";
+import { AdminActionMenu, AdminInfoPopover } from "@/components/admin/platform";
 import { I } from "@/components/prototype/ui";
 import { useAdminUser } from "@/hooks/admin/use-admin-users";
 import { formatDate, formatInt } from "@/lib/admin/format";
 import { getUploadUrl } from "@/lib/utils/api";
 import type { CommunityLesson } from "@/shared/community-content.types";
 
-import { formatDuration, instructorLabel } from "./content-format";
+import { AUDIENCE_HELP, audienceSummary, formatDuration, instructorLabel, retentionRows } from "./content-format";
 
 import "@/styles/admin-community.css";
 
@@ -19,6 +19,7 @@ function thumb(url: string | null): string | undefined {
  */
 export function LessonCard({ lesson, onEdit, onDelete }: { lesson: CommunityLesson; onEdit: () => void; onDelete: () => void }) {
   const cover = thumb(lesson.thumbnail_url);
+  const audience = audienceSummary(lesson.audience);
   const duration = formatDuration(lesson.duration_seconds);
   const free = lesson.points_cost === 0;
   // A API devolve só o id do instrutor: o nome vem da conta (a consulta é guardada em cache e repetida pouco).
@@ -65,6 +66,34 @@ export function LessonCard({ lesson, onEdit, onDelete }: { lesson: CommunityLess
             <dd>{formatDate(lesson.created_at)}</dd>
           </div>
         </dl>
+        {/* Sem audiência a linha não aparece: o servidor só conta a partir do dia em que a medição começou, e
+            escrever "0" antes disso diria que ninguém assistiu. */}
+        {audience ? (
+          <p className="adm-lesson-audience">
+            <span>{audience}</span>
+            {/* Só `triggerLabel`, sozinho: com ele a peça não lê `label` nem `prefix` (admin-info-popover.tsx:31),
+                e é assim que os 5 usos da família nomeiam um "i" feito sob medida por item
+                (admin-users-list.tsx:93, admin-user-links-tab.tsx:47, health-system.tsx:73). O carimbo com a
+                data NÃO se repete aqui: fica uma vez por tela, na descrição da seção.
+                A definição dos dois números vai num parágrafo só porque, do segundo em diante, o balão os
+                pinta como texto de apoio (admin-kit-info-popover.css:11). */}
+            <AdminInfoPopover triggerLabel={`Audiência de “${lesson.title}”`}>
+              <AdminInfoPopover.Paragraph>
+                {AUDIENCE_HELP.plays} {AUDIENCE_HELP.viewers}
+              </AdminInfoPopover.Paragraph>
+              <AdminInfoPopover.Paragraph>{AUDIENCE_HELP.notRetroactive}</AdminInfoPopover.Paragraph>
+              {lesson.audience?.retention ? (
+                <AdminInfoPopover.Paragraph>
+                  Quanto do vídeo as pessoas assistiram:{" "}
+                  {retentionRows(lesson.audience.retention)
+                    .map((row) => `${row.label}: ${row.value}`)
+                    .join(" · ")}
+                  .
+                </AdminInfoPopover.Paragraph>
+              ) : null}
+            </AdminInfoPopover>
+          </p>
+        ) : null}
       </div>
     </li>
   );

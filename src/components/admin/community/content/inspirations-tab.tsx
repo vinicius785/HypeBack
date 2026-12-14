@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   AdminActionMenu,
   AdminConfirmDialog,
+  AdminInfoPopover,
   AdminSection,
   AdminTable,
   adminErrorMessage,
@@ -11,9 +12,11 @@ import {
 } from "@/components/admin/platform";
 import { useCommunityInspirations, useInspirationMutations } from "@/hooks/admin/use-admin-community-content";
 import { useAdminUser } from "@/hooks/admin/use-admin-users";
+import { UNAVAILABLE_TEXT, formatInt } from "@/lib/admin/format";
 import { getUploadUrl } from "@/lib/utils/api";
 import type { CommunityInspiration } from "@/shared/community-content.types";
 
+import { AUDIENCE_HELP, measuringSinceText } from "./content-format";
 import { InspirationDialog } from "./inspiration-dialog";
 
 import "@/styles/admin-community.css";
@@ -39,10 +42,26 @@ function AuthorName({ id }: { id: string | number }) {
   return <>{user.data?.name ?? (user.isLoading ? "…" : `Usuário ${id}`)}</>;
 }
 
+/** O "i" das colunas de audiência: o que a coluna conta e por que zero não quer dizer "ninguém viu". A data da
+    medição não se repete aqui — fica uma vez por tela, na descrição da seção, como os 4 carimbos do Admin. */
+function AudienceDefinition({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <AdminInfoPopover.Paragraph>{children}</AdminInfoPopover.Paragraph>
+      <AdminInfoPopover.Paragraph>{AUDIENCE_HELP.notRetroactive}</AdminInfoPopover.Paragraph>
+    </>
+  );
+}
+
 /** Aba Inspirações: fotos e reels verticais da aba Conteúdos do app. */
 export function CommunityInspirations() {
   const query = useCommunityInspirations();
   const { remove } = useInspirationMutations();
+  const rows = query.data?.data;
+  const measuring = measuringSinceText(query.data?.meta);
+  // As colunas de audiência só existem quando o servidor mediu alguma coisa. Antes disso a tabela fica como
+  // sempre foi, em vez de encher cada linha de "Não apurado".
+  const measured = (rows ?? []).some((item) => item.audience !== undefined);
   const [editing, setEditing] = useState<CommunityInspiration | "new" | null>(null);
   const [deleting, setDeleting] = useState<CommunityInspiration | null>(null);
   const [deleteError, setDeleteError] = useState<string | undefined>();
@@ -70,6 +89,33 @@ export function CommunityInspirations() {
     { key: "source", header: "Marca", width: "minmax(120px, 1fr)", hideBelow: "md", cell: (item) => item.source || "—" },
   ];
 
+  if (measured) {
+    // Duas contagens diferentes, de propósito: reproduções conta vezes tocadas, espectadores conta pessoas.
+    // Nada de retenção aqui — inspiração pode ser foto, e "assistiu 50%" de uma foto não quer dizer nada.
+    columns.push(
+      {
+        key: "plays",
+        header: "Reproduções",
+        width: "120px",
+        align: "right",
+        nowrap: true,
+        hideBelow: "sm",
+        cell: (item) => (item.audience ? formatInt(item.audience.plays_count) : UNAVAILABLE_TEXT),
+        definition: <AudienceDefinition>{AUDIENCE_HELP.plays}</AudienceDefinition>,
+      },
+      {
+        key: "viewers",
+        header: "Espectadores",
+        width: "120px",
+        align: "right",
+        nowrap: true,
+        hideBelow: "sm",
+        cell: (item) => (item.audience ? formatInt(item.audience.viewers_count) : UNAVAILABLE_TEXT),
+        definition: <AudienceDefinition>{AUDIENCE_HELP.viewers}</AudienceDefinition>,
+      },
+    );
+  }
+
   const confirmDelete = async () => {
     if (!deleting) return;
     setDeleteError(undefined);
@@ -86,7 +132,11 @@ export function CommunityInspirations() {
     <>
       <AdminSection
         title="Inspirações"
-        description="Fotos e reels verticais (9:16) da aba Conteúdos do app."
+        description={
+          measuring
+            ? `Fotos e reels verticais (9:16) da aba Conteúdos do app. ${measuring}.`
+            : "Fotos e reels verticais (9:16) da aba Conteúdos do app."
+        }
         flush
         actions={
           <button type="button" className="btn adm-btn-sm" onClick={() => setEditing("new")}>
@@ -97,7 +147,7 @@ export function CommunityInspirations() {
         <AdminTable
           caption="Inspirações"
           columns={columns}
-          rows={query.data}
+          rows={rows}
           rowKey={(item) => item.id}
           loading={query.isLoading}
           error={query.error}

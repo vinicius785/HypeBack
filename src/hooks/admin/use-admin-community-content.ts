@@ -4,8 +4,9 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { adminDelete, adminGet, adminPatchPlain, adminPostPlain } from "@/lib/admin/admin-client";
+import { adminDelete, adminGetEnvelope, adminPatchPlain, adminPostPlain } from "@/lib/admin/admin-client";
 import type {
+  CommunityContentMeta,
   CommunityInspiration,
   CommunityInspirationBody,
   CommunityLesson,
@@ -20,12 +21,24 @@ export const communityContentKeys = {
   inspirations: ["admin", "community-content", "inspirations"] as const,
 };
 
+/**
+ * As duas listas guardam o `meta` do envelope, e não só o `data`: é de lá que sai o `measuring_since`, o dia em
+ * que a medição de audiência começou. Sem ele a tela não escreve carimbo nenhum (o servidor ainda não publica).
+ */
 export function useCommunityLessons() {
-  return useQuery({ queryKey: communityContentKeys.lessons, queryFn: ({ signal }) => adminGet<CommunityLesson[]>(LESSONS, undefined, { signal }), staleTime: 15_000 });
+  return useQuery({
+    queryKey: communityContentKeys.lessons,
+    queryFn: ({ signal }) => adminGetEnvelope<CommunityLesson[], CommunityContentMeta>(LESSONS, undefined, { signal }),
+    staleTime: 15_000,
+  });
 }
 
 export function useCommunityInspirations() {
-  return useQuery({ queryKey: communityContentKeys.inspirations, queryFn: ({ signal }) => adminGet<CommunityInspiration[]>(INSPIRATIONS, undefined, { signal }), staleTime: 15_000 });
+  return useQuery({
+    queryKey: communityContentKeys.inspirations,
+    queryFn: ({ signal }) => adminGetEnvelope<CommunityInspiration[], CommunityContentMeta>(INSPIRATIONS, undefined, { signal }),
+    staleTime: 15_000,
+  });
 }
 
 function useContentMutations<TItem, TBody>(base: string, key: readonly string[]) {
