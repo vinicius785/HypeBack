@@ -13,7 +13,7 @@
  */
 
 .pv {
-  /* texto de etiqueta com contraste mínimo de 4.5:1 sobre o próprio fundo (o --muted do protótipo não chega) */
+  /* texto de etiqueta com contraste mínimo de 4.5:1 sobre o próprio fundo (cor própria, não o cinza geral) */
   --wst-bad: #c62027;
   --wst-bad-bg: #fdecec;
   --wst-muted-strong: #5c5c5c;
