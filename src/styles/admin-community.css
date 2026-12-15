@@ -682,16 +682,18 @@
 /* A capa no diálogo: a coluna da moldura tem 300px, e a linha do campo de mídia não cabe deitada. Vira coluna,
    como já fazem os outros dois usos do campo em espaço estreito (`.adm-persona-top`, `.adm-pop-img-f`). */
 .pv .adm-plist-cover .adm-media-row { flex-direction: column; }
-/* A contagem de aulas é o caminho para a trilha: texto, não botão desenhado — o cartão já tem o "⋯". */
-.pv .adm-plist-count { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.pv .adm-plist-count:hover { color: var(--ink); }
-.pv .adm-plist-count:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }
+/* A contagem de aulas é o caminho para a trilha. Usa `.adm-textbtn`, o idioma do kit para link quieto — é ele
+   que traz o sublinhado fraco, a tinta cheia só no hover e, sobretudo, o padding que dá alvo de toque. */
+.pv .adm-plist-count { font-size: 12.5px; font-weight: inherit; color: var(--adm-text-muted); margin: -8px -6px; }
 /* A trilha, no diálogo: duas seções, cada uma uma lista de linhas com capa, título e ações. */
 .pv .adm-plist-trilha { display: flex; flex-direction: column; gap: 18px; }
 .pv .adm-plist-h { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; letter-spacing: -.02em; }
 .pv .adm-plist-trilha-l { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pv .adm-plist-trilha-l[aria-busy="true"] { opacity: .55; }
 .pv .adm-plist-trilha-l li { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1.5px solid var(--line); border-radius: var(--adm-r-md); }
-.pv .adm-plist-trilha-l img { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--adm-r-sm); background: #050505; flex: none; }
+.pv .adm-plist-trilha-l img { width: 52px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--adm-r-sm); background: #050505; flex: none; }
 .pv .adm-plist-n { min-width: 20px; color: var(--adm-text-muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* A segunda lista não é numerada, mas as capas das duas se alinham: sem isto, uma começa 30px à frente da
+   outra e o diálogo parece dois produtos. O vão é o da coluna do número (padding + largura + gap). */
+.pv .adm-plist-trilha-l[data-plain="true"] li { padding-left: calc(8px + 20px + 10px); }
 .pv .adm-plist-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -249,6 +249,18 @@ describe("a trilha", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("continua na aba Aulas"), expect.anything()));
   });
 
+  it("a busca filtra as aulas que podem entrar, e o vazio fala da busca", async () => {
+    const dialog = await abrir();
+    await userEvent.type(within(dialog).getByLabelText("Buscar aulas"), "fora");
+    // "Aula de fora" é a única que não está na playlist e casa com o texto.
+    await waitFor(() => expect(within(dialog).getByText("Aula de fora")).toBeInTheDocument());
+
+    await userEvent.clear(within(dialog).getByLabelText("Buscar aulas"));
+    await userEvent.type(within(dialog).getByLabelText("Buscar aulas"), "xilofone");
+    expect(await within(dialog).findByText("Nenhuma aula com esse título")).toBeInTheDocument();
+    expect(within(dialog).getByText("Tente outra busca.")).toBeInTheDocument();
+  });
+
   it("playlist sem aula nenhuma convida a escolher a primeira", async () => {
     mocks.adminGetEnvelope.mockImplementation(async (path: string) =>
       path.includes("playlists") ? { data: [], meta: { playlist_id: "p1", total: 0 } } : { data: [AULA], meta: undefined },
