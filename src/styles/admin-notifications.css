@@ -3,7 +3,7 @@
  * A tabela, as abas, o diálogo de confirmação e a etiqueta de estado vêm do kit (`admin-platform.css`).
  *
  * Mesmas regras do kit: prefixo `adm-ntf-`, tudo sob `.pv`, nenhuma classe curta do protótipo usada nem redefinida.
- * Texto de apoio em `--adm-text-muted` (o `--muted` do protótipo não passa de 4,5:1).
+ * Texto de apoio em `--adm-text-muted`: código do Admin usa o token do Admin.
  */
 
 /* título em negrito e o começo do texto da mensagem: duas linhas no máximo (o texto inteiro está na linha expandida) */

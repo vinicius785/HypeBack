@@ -1,7 +1,9 @@
 /* Gerado do protótipo (escopo .pv). Não editar à mão: ajuste no componente. */
 .pv {
   color-scheme: light;
-  --bg: #efefef; --card: #fff; --ink: #050505; --muted: #7e7e7e; --line: #efefef; --brand: #9e2cfa; --danger: #dc2626;
+  /* --muted escurecido de #7e7e7e para #5c5c5c: em #7e7e7e o texto de apoio saía em 4,06:1 sobre o cartão
+     branco e 3,53:1 sobre o fundo da página, abaixo de 4,5:1. Se o protótipo for gerado de novo, manter. */
+  --bg: #efefef; --card: #fff; --ink: #050505; --muted: #5c5c5c; --line: #efefef; --brand: #9e2cfa; --danger: #dc2626;
   --ease: cubic-bezier(.32,.72,0,1); --dur: .46s;
   --dim: rgba(255,255,255,.62); --hair: rgba(5,5,5,.14); --tint: rgba(158,44,250,.07); --soft: rgba(5,5,5,.06);
 }

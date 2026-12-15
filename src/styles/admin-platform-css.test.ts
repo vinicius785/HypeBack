@@ -59,8 +59,9 @@ describe("contraste do texto secundário do Admin", () => {
     expect(contrast(muted, "#e4e4e4")).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("o --muted do protótipo continua não passando (por isso o Admin não o usa em texto)", () => {
-    expect(contrast(token(prototypeCss, "--muted"), token(prototypeCss, "--bg"))).toBeLessThan(4.5);
+  it("o --muted do protótipo também passa de 4.5:1 (foi escurecido; o Admin segue usando o nome dele)", () => {
+    expect(contrast(token(prototypeCss, "--muted"), token(prototypeCss, "--bg"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token(prototypeCss, "--muted"), "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 
   it("lê de fato os arquivos do Admin (o ?raw do Vitest viria vazio)", () => {

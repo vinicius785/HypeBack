@@ -18,7 +18,7 @@
 
 .pv {
   --adm-rule: rgba(5, 5, 5, .1);
-  /* texto de etiqueta de estado: contraste mínimo 4.5:1 sobre o próprio fundo (o --muted do protótipo não chega) */
+  /* texto de etiqueta de estado: contraste mínimo 4.5:1 sobre o próprio fundo (cor própria, não o cinza geral) */
   --adm-ok: #166534;
   --adm-ok-bg: #e3f6e9;
   --adm-warn: #92400e;
@@ -28,7 +28,8 @@
   /* alias do nome antigo (os CSS das telas ainda o usam): um só valor, o do --adm-text-muted */
   --adm-muted-strong: var(--adm-text-muted);
   /* texto pequeno secundário (cabeçalhos de tabela, dicas, linhas de apoio, legendas): 6,9:1 sobre #fff e 5,8:1 sobre o
-     fundo #efefef. O --muted do protótipo (#7e7e7e) dá 4,06:1 e 3,5:1: não passa de 4,5:1. --muted fica só para ícones e pontos. */
+     fundo #efefef. O --muted do protótipo foi escurecido para o mesmo #5c5c5c e hoje também passa de 4,5:1, mas o Admin
+     segue usando este nome: código do Admin usa token do Admin, e --muted serve também a ícones, pontos e bordas. */
   --adm-text-muted: #5c5c5c;
   --adm-radius: 28px;
   /* Tokens do kit (UX 2026-11): use estes em vez de literais. Raios: cartão 28, controle/popover 16, chip/campo pequeno 12. */
@@ -232,7 +233,7 @@
 .pv .adm-tab[aria-selected="true"] em { background: var(--brand); color: #fff; }
 /* o anel de foco da aba fica por dentro: `.adm-tabs` rola na horizontal (overflow-x:auto força overflow-y a cortar) e cortaria um anel de fora */
 .pv .adm-tab:focus-visible { outline-offset: -3px; }
-/* `.seg` do protótipo: o botão não selecionado também usa --muted; no Admin precisa de 4.5:1. O anel fica por dentro (`.seg.sm` rola e corta) */
+/* `.seg` do protótipo: o botão não selecionado usa --muted; no Admin a cor vem do token do Admin. O anel fica por dentro (`.seg.sm` rola e corta) */
 .pv .adm-page .seg button:not(.on), .pv .adm-dialog .seg button:not(.on) { color: var(--adm-text-muted); }
 .pv .adm-page .seg button:focus-visible, .pv .adm-dialog .seg button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
 .pv .adm-tabs-ind { position: absolute; left: 0; bottom: -1.5px; height: 3px; width: 0; border-radius: 3px 3px 0 0; background: var(--ink); pointer-events: none; transition: transform .45s var(--ease), width .45s var(--ease); }
