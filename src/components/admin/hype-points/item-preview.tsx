@@ -1,9 +1,12 @@
 import { I } from "@/components/prototype/ui";
 import { formatInt } from "@/lib/admin/format";
-import { ITEM_PLAN_LABEL, type MarketItemBody } from "@/shared/marketplace.types";
+import { ITEM_PLAN_ALL, itemPlanLabel, type MarketItemBody } from "@/shared/marketplace.types";
 
-/** Prévia do cartão do item como o criador vê no marketplace do app. */
-export function ItemPreview({ draft }: { draft: MarketItemBody }) {
+/**
+ * Prévia do cartão do item como o criador vê no marketplace do app.
+ * `plans` é o catálogo, só para dar nome ao plano mínimo; sem ele a prévia mostra o código, nunca `undefined`.
+ */
+export function ItemPreview({ draft, plans }: { draft: MarketItemBody; plans?: readonly { code: string; name: string }[] }) {
   const cover = draft.images[0]?.url;
   const soldOut = draft.stock === 0;
   return (
@@ -23,7 +26,7 @@ export function ItemPreview({ draft }: { draft: MarketItemBody }) {
         <p>{draft.short_description.trim() || "A descrição curta aparece aqui."}</p>
         <div className="adm-hp-card-row">
           <span>{draft.kind === "digital" ? "Benefício digital" : "Produto físico"}</span>
-          {draft.min_plan !== "free" ? <span>Plano {ITEM_PLAN_LABEL[draft.min_plan]}+</span> : null}
+          {draft.min_plan !== ITEM_PLAN_ALL ? <span>Plano {itemPlanLabel(draft.min_plan, plans)}+</span> : null}
         </div>
         <div className="adm-hp-item-buy" data-off={soldOut ? "true" : undefined}>
           {soldOut ? "Esgotado" : `${formatInt(draft.cost_points || 0)} HP`}

@@ -3,11 +3,11 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AdminDialog, adminErrorMessage, adminToast } from "@/components/admin/platform";
 import { I } from "@/components/prototype/ui";
 import { useMarketItemMutations } from "@/hooks/admin/use-admin-marketplace";
+import { useAdminPlans } from "@/hooks/admin/use-admin-plans";
 import {
   DIGITAL_ACTIONS,
-  ITEM_PLAN_LABEL,
+  itemPlanLabel,
   type DigitalAction,
-  type ItemPlan,
   type MarketItem,
   type MarketItemBody,
 } from "@/shared/marketplace.types";
@@ -27,8 +27,6 @@ const STEPS: [string, string][] = [
 
 /** Campos que cada passo valida antes de deixar continuar. */
 const STEP_FIELDS: ItemField[][] = [["title", "short_description", "cost"], ["details"], ["action", "stock", "limit"]];
-
-const PLANS: ItemPlan[] = ["free", "basic", "pro"];
 
 const KINDS = [
   { key: "digital", label: "Benefício digital", hint: "Entregue sozinho no resgate." },
@@ -53,6 +51,9 @@ const onlyDigits = (text: string) => Number.parseInt(text.replace(/\D/g, ""), 10
  */
 export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () => void }) {
   const { create, update } = useMarketItemMutations();
+  /* Os planos saem do catálogo (`/admin/plans?audience=user`), já filtrados pelos ativos e na ordem dele:
+     um plano novo aparece aqui sozinho, sem lista escrita à mão nesta tela. */
+  const plans = useAdminPlans("user");
   const saving = create.isPending || update.isPending;
 
   const ids = { title: useId(), short: useId(), cost: useId(), about: useId(), stock: useId(), limit: useId(), group: useId(), details: useId() };
@@ -157,6 +158,13 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
   const last = step === STEPS.length - 1;
 
   // O rodapé é propriedade da peça do kit: a secundária primeiro, a ação principal por último.
+  /* O plano já gravado no item entra na lista mesmo que o catálogo não o traga — plano desativado, ou catálogo
+     que não carregou. Sem isso a escolha atual sumiria da tela e o primeiro clique a trocaria sem querer. */
+  const planOptions = useMemo(() => {
+    const rows = (plans.data ?? []).map((plan) => ({ code: plan.code, name: plan.name }));
+    return rows.some((plan) => plan.code === v.min_plan) ? rows : [{ code: v.min_plan, name: itemPlanLabel(v.min_plan, rows) }, ...rows];
+  }, [plans.data, v.min_plan]);
+
   const footer = (
     <>
       {step ? (
@@ -532,18 +540,30 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                         aria-labelledby={`${ids.stock}-plan`}
                         style={{ gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" }}
                       >
-                        {PLANS.map((plan) => (
+                        {/* Enquanto o catálogo não chega, nenhum chip: o nome do plano mora nele, e mostrar o código
+                            cru por um instante ("free" no lugar de "Free") seria feio sem ser mais verdadeiro. */}
+                        {plans.isPending ? null : planOptions.map((plan) => (
                           <button
-                            key={plan}
+                            key={plan.code}
                             type="button"
-                            className={`n4oc ${v.min_plan === plan ? "on" : ""}`}
-                            aria-pressed={v.min_plan === plan}
-                            onClick={() => patch({ min_plan: plan })}
+                            className={`n4oc ${v.min_plan === plan.code ? "on" : ""}`}
+                            aria-pressed={v.min_plan === plan.code}
+                            onClick={() => patch({ min_plan: plan.code })}
                           >
-                            {ITEM_PLAN_LABEL[plan]}
+                            {plan.name}
                           </button>
                         ))}
                       </div>
+                      {plans.isPending ? (
+                        <div className="adm-field-foot">
+                          <span>Carregando os planos…</span>
+                        </div>
+                      ) : null}
+                      {plans.isError ? (
+                        <div className="adm-field-foot">
+                          <span data-error="true">Não foi possível carregar os planos. Tente novamente.</span>
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className="sh-c lvt-op">
@@ -588,7 +608,7 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
 
           <aside className="adm-hp-itemdlg-pv" aria-label="Prévia do item">
             <small className="adm-hp-itemdlg-pl">Prévia no app</small>
-            <ItemPreview draft={v} />
+            <ItemPreview draft={v} plans={plans.data} />
           </aside>
         </div>
       </div>

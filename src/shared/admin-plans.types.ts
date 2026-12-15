@@ -98,3 +98,16 @@ export interface AdminPlanFeatureCatalog {
   in_code: Array<{ key: string; audience: AdminPlanAudience; enforced_by: string | null; registered: boolean; feature_id: number | null; name: string | null; description: string | null }>;
   registered_not_in_code: Array<{ key: string; audience: AdminPlanAudience; feature_id: number; name: string }>;
 }
+
+/**
+ * As vagas de um plano com número limitado de assinantes — hoje só o Founder, 100 vagas compartilhadas entre
+ * o mensal e o anual. Vem de `GET /billing/founders`.
+ *
+ * Os três campos são nulos quando o plano NÃO tem limite. Nulo quer dizer "não há limite", e a tela esconde a
+ * faixa: "0 de 0 vagas" seria uma mentira com cara de número.
+ */
+export interface AdminFounderSeats {
+  total: number | null;
+  used: number | null;
+  remaining: number | null;
+}

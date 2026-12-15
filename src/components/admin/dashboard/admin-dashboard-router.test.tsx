@@ -73,7 +73,10 @@ function renderAt(initialUrl: string) {
   return router;
 }
 
-const overviewParams = () => api.adminGet.mock.calls.map((call) => call[1] as { from: string; to: string });
+/* Filtra pelo caminho: a página consulta mais de uma rota com `adminGet`, e sem isto os parâmetros de outra
+   entrariam na conta do Resumo. */
+const overviewParams = () =>
+  api.adminGet.mock.calls.filter((call) => call[0] === "/admin/overview").map((call) => call[1] as { from: string; to: string });
 
 beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(NOW);

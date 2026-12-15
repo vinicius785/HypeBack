@@ -7,6 +7,7 @@ import {
   type AdminPeriodChange,
   type AdminPeriodPresetOption,
 } from "@/components/admin/platform";
+import { useAdminFounderSeats } from "@/hooks/admin/use-admin-plans";
 import {
   useAdminDashboardAlerts,
   useAdminOverview,
@@ -45,6 +46,8 @@ const PERIOD_PRESET_OPTIONS: readonly AdminPeriodPresetOption[] = PERIOD_PRESETS
 export function AdminDashboardPage() {
   const { period, today, selectPreset, setCustomRange } = useDashboardPeriod();
   const overview = useAdminOverview(period);
+  /* As vagas do Founder: rota própria, consulta própria. A seção só desenha. */
+  const founderSeats = useAdminFounderSeats();
   const alerts = useAdminDashboardAlerts();
   const activity = useAdminRecentActivity();
 
@@ -104,7 +107,7 @@ export function AdminDashboardPage() {
       </div>
 
       <LazyMount>
-        <DashboardSubscriptions query={overview} />
+        <DashboardSubscriptions query={overview} seats={founderSeats} />
         <TimelineSection period={period} />
         <ActiveSection />
         <ProfileSection />

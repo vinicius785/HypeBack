@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { newIdempotencyKey, adminDelete, adminDeleteWithBody, adminGet, adminPostForm, adminList, adminPatch, adminPost, adminPut } from "@/lib/admin/admin-client";
-import type { AdminPlanFeatureCatalog, AdminPlanAuditEntry, AdminPlanRuleBody, AdminPlan, AdminPlanAudience, AdminPlanFeature, AdminPlanGrantBody, AdminPlanRevokeBody, AdminSubjectPlan } from "@/shared/admin-plans.types";
+import type { AdminFounderSeats, AdminPlanFeatureCatalog, AdminPlanAuditEntry, AdminPlanRuleBody, AdminPlan, AdminPlanAudience, AdminPlanFeature, AdminPlanGrantBody, AdminPlanRevokeBody, AdminSubjectPlan } from "@/shared/admin-plans.types";
 
 import { adminKeys } from "./admin-query-keys";
 import { adminRetry } from "./use-admin-queries";
@@ -20,6 +20,20 @@ export function useAdminSubjectPlan(type: AdminPlanAudience, id: string) {
     queryKey: subjectKey(type, id),
     queryFn: ({ signal }) => adminGet<AdminSubjectPlan>("/admin/plans/subject", { subject_type: type, subject_id: id }, { signal }),
     retry: adminRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * As vagas do Founder. A rota é nova: enquanto a API não a publicar, a consulta falha e a tela esconde a faixa,
+ * em vez de mostrar número nenhum inventado. Por isso NÃO repete a tentativa — uma rota que não existe não passa
+ * a existir na segunda tentativa, e o Dashboard não deve gastar três pedidos por carregamento com isso.
+ */
+export function useAdminFounderSeats() {
+  return useQuery({
+    queryKey: adminKeys.of(PLANS_RESOURCE, "founder-seats"),
+    queryFn: ({ signal }) => adminGet<AdminFounderSeats>("/billing/founders", undefined, { signal }),
+    retry: false,
     refetchOnWindowFocus: false,
   });
 }
