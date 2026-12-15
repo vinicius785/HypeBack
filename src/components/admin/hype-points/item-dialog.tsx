@@ -1,9 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 
-import { adminErrorMessage, adminToast } from "@/components/admin/platform";
+import { AdminDialog, adminErrorMessage, adminToast } from "@/components/admin/platform";
 import { I } from "@/components/prototype/ui";
-import { useModalBehavior } from "@/hooks/admin/use-modal-behavior";
 import { useMarketItemMutations } from "@/hooks/admin/use-admin-marketplace";
 import {
   DIGITAL_ACTIONS,
@@ -57,8 +55,6 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
   const { create, update } = useMarketItemMutations();
   const saving = create.isPending || update.isPending;
 
-  const dialogRef = useRef<HTMLElement>(null);
-  const titleDomId = useId();
   const ids = { title: useId(), short: useId(), cost: useId(), about: useId(), stock: useId(), limit: useId(), group: useId(), details: useId() };
 
   const base = bodyOf(item);
@@ -96,15 +92,6 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
     if (node) (node.matches("input, textarea, select, button") ? node : node.querySelector<HTMLElement>("input, textarea, select, button"))?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só a tentativa barrada dispara; o resto é lido no render em que ela aconteceu
   }, [alert]);
-
-  useModalBehavior({ open: true, containerRef: dialogRef, onEscape: saving ? undefined : onClose });
-  // O botão acionado fica desabilitado e o navegador larga o foco no `<body>`: traz de volta para o diálogo.
-  useEffect(() => {
-    if (!saving) return;
-    const dialog = dialogRef.current;
-    const active = document.activeElement;
-    if (dialog && (!active || active === document.body || !dialog.contains(active) || (active as HTMLElement).matches?.(":disabled"))) dialog.focus();
-  }, [saving]);
 
   const patch = (next: Partial<MarketItemBody>) => setV((cur) => ({ ...cur, ...next }));
   const patchAction = (next: Partial<DigitalAction>) =>
@@ -169,66 +156,76 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
 
   const last = step === STEPS.length - 1;
 
-  return createPortal(
-    <div className="pv">
-      <div className="ovb on" aria-hidden="true" onClick={() => !saving && !dirty && onClose()} />
-      <div className="ovw">
-        <section
-          ref={dialogRef}
-          // `ntm ntw`: a receita dos dois diálogos em passos do Admin que já têm painel de prévia
-          // (pop-up e notificação) — 1020px, corpo e painel de 320px lado a lado, que some abaixo de 960.
-          className="ovd on wide lvfm ntm ntw adm-hp-dlg"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleDomId}
-          aria-busy={saving ? true : undefined}
-          tabIndex={-1}
+  // O rodapé é propriedade da peça do kit: a secundária primeiro, a ação principal por último.
+  const footer = (
+    <>
+      {step ? (
+        <button type="button" className="btn out" onClick={() => go(step - 1)} disabled={saving}>
+          <I n="back" cls="sm" />
+          Voltar
+        </button>
+      ) : null}
+      {last ? (
+        <button type="button" className="btn" onClick={() => void save()} disabled={saving}>
+          <I n="check" cls="sm" />
+          {saving ? "Salvando…" : item ? "Salvar alterações" : "Criar item"}
+        </button>
+      ) : (
+        <button type="button" className="btn" onClick={() => go(step + 1)} disabled={saving}>
+          Continuar
+          <I n="chev" cls="sm" />
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <AdminDialog
+      open
+      onClose={onClose}
+      title={item ? "Editar item" : "Novo item"}
+      // A frase do passo era um `<small>` no rodapé, longe do título que ela explica. Aqui ela é a descrição do
+      // diálogo, que a peça do kit liga ao painel por `aria-describedby`.
+      description={STEPS[step][1]}
+      size="lg"
+      busy={saving}
+      dirty={dirty}
+      footer={footer}
+    >
+      <div className="adm-hp-itemdlg">
+        {/* A faixa de passos fica como os 5 irmãos em passos do Admin a escrevem: o kit não tem uma. */}
+        <div
+          className="sh-seg lvf-sg"
+          role="group"
+          aria-label="Passos do item"
+          style={{ gridTemplateColumns: `repeat(${STEPS.length}, 1fr)` }}
         >
-          <div className="sh-h cm-h">
-            <div>
-              <small>Marketplace</small>
-              <h2 id={titleDomId}>{item ? "Editar item" : "Novo item"}</h2>
-            </div>
-            <button type="button" className="round" onClick={onClose} disabled={saving} aria-label="Fechar">
-              <I n="x" cls="sm" />
-            </button>
-          </div>
-
-          {/* `ntw-w` é a camada do meio da receita: os 3 irmãos que usam `ntw` a têm. Hoje o
-              `.ovd.lvfm` faz o mesmo por ser flex-column, mas por coincidência de outro CSS. */}
-          <div className="ntw-w">
-            <div
-              className="sh-seg lvf-sg"
-              role="group"
-              aria-label="Passos do item"
-              style={{ gridTemplateColumns: `repeat(${STEPS.length}, 1fr)` }}
+          {STEPS.map(([title], k) => (
+            <button
+              key={title}
+              type="button"
+              className={`${step === k ? "on" : ""} ${k < step ? "dn" : ""}`}
+              aria-current={step === k ? "step" : undefined}
+              disabled={saving}
+              onClick={() => go(k)}
             >
-              {STEPS.map(([title], k) => (
-                <button
-                  key={title}
-                  type="button"
-                  className={`${step === k ? "on" : ""} ${k < step ? "dn" : ""}`}
-                  aria-current={step === k ? "step" : undefined}
-                  disabled={saving}
-                  onClick={() => go(k)}
-                >
-                  <span>{k < step ? <I n="check" cls="sm" /> : k + 1}</span>
-                  {title}
-                </button>
-              ))}
-            </div>
+              <span>{k < step ? <I n="check" cls="sm" /> : k + 1}</span>
+              {title}
+            </button>
+          ))}
+        </div>
 
-            <div className="ntw-m">
-              <div className="lvf-bd swp" key={step}>
+        <div className="adm-hp-itemdlg-m">
+          <div className="adm-hp-itemdlg-f swp" key={step}>
                 {step === 0 ? (
                   <>
-                    <div className={`n4c ${shown("title") ? "bad" : ""}`}>
-                      <label className="n4l" htmlFor={ids.title}>
+                    <div className="adm-field">
+                      <label htmlFor={ids.title}>
                         Título
                       </label>
                       <input
                         id={ids.title}
-                        className="cm-in"
+                        className="adm-input"
                         placeholder="Ex.: Camiseta Hype"
                         value={v.title}
                         maxLength={80}
@@ -239,19 +236,21 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                         onChange={(event) => patch({ title: event.target.value })}
                       />
                       {shown("title") ? (
-                        <small className="nfe" id={`${ids.title}-err`}>
-                          {shown("title")}
-                        </small>
+                        <div className="adm-field-foot">
+                          <span id={`${ids.title}-err`} data-error="true">
+                            {shown("title")}
+                          </span>
+                        </div>
                       ) : null}
                     </div>
 
-                    <div className={`n4c ${shown("short_description") ? "bad" : ""}`}>
-                      <label className="n4l" htmlFor={ids.short}>
+                    <div className="adm-field">
+                      <label htmlFor={ids.short}>
                         Descrição curta
                       </label>
                       <input
                         id={ids.short}
-                        className="cm-in"
+                        className="adm-input"
                         placeholder="Uma frase que explica o item"
                         value={v.short_description}
                         maxLength={140}
@@ -261,14 +260,16 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                         onChange={(event) => patch({ short_description: event.target.value })}
                       />
                       {shown("short_description") ? (
-                        <small className="nfe" id={`${ids.short}-err`}>
-                          {shown("short_description")}
-                        </small>
+                        <div className="adm-field-foot">
+                          <span id={`${ids.short}-err`} data-error="true">
+                            {shown("short_description")}
+                          </span>
+                        </div>
                       ) : null}
                     </div>
 
-                    <div className="n4c">
-                      <span className="n4l" id={`${ids.title}-kind`}>
+                    <div className="adm-field">
+                      <span className="adm-hp-field-lab" id={`${ids.title}-kind`}>
                         Tipo do item
                       </span>
                       <div
@@ -289,17 +290,19 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                           </button>
                         ))}
                       </div>
-                      <small className="nfh">{KINDS.find((option) => option.key === v.kind)?.hint}</small>
+                      <div className="adm-field-foot">
+                          <span>{KINDS.find((option) => option.key === v.kind)?.hint}</span>
+                        </div>
                     </div>
 
                     {/* O custo é um número de até 4 dígitos: esticado na coluna inteira lê como barra, não campo. */}
-                    <div className={`n4c adm-hp-short ${shown("cost") ? "bad" : ""}`}>
-                      <label className="n4l" htmlFor={ids.cost}>
+                    <div className="adm-field adm-hp-short">
+                      <label htmlFor={ids.cost}>
                         Custo em Hype Points
                       </label>
                       <input
                         id={ids.cost}
-                        className="cm-in"
+                        className="adm-input"
                         inputMode="numeric"
                         value={v.cost_points}
                         autoComplete="off"
@@ -308,13 +311,15 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                         onChange={(event) => patch({ cost_points: onlyDigits(event.target.value) })}
                       />
                       {shown("cost") ? (
-                        <small className="nfe" id={`${ids.cost}-err`}>
-                          {shown("cost")}
-                        </small>
+                        <div className="adm-field-foot">
+                          <span id={`${ids.cost}-err`} data-error="true">
+                            {shown("cost")}
+                          </span>
+                        </div>
                       ) : (
-                        <small className="nfh" id={`${ids.cost}-hint`}>
-                          {v.kind === "physical" ? "O frete já está incluso nos pontos." : "Quantos pontos o criador gasta para resgatar."}
-                        </small>
+                        <div className="adm-field-foot">
+                          <span id={`${ids.cost}-hint`}>{v.kind === "physical" ? "O frete já está incluso nos pontos." : "Quantos pontos o criador gasta para resgatar."}</span>
+                        </div>
                       )}
                     </div>
                   </>
@@ -322,18 +327,18 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
 
                 {step === 1 ? (
                   <>
-                    <div className="n4c">
-                      <span className="n4l">Fotos</span>
+                    <div className="adm-field">
+                      <span className="adm-hp-field-lab">Fotos</span>
                       <PhotoStrip images={v.images} onChange={(images) => patch({ images })} disabled={saving} />
                     </div>
 
-                    <div className="n4c">
-                      <label className="n4l" htmlFor={ids.about}>
+                    <div className="adm-field">
+                      <label htmlFor={ids.about}>
                         Sobre
                       </label>
                       <textarea
                         id={ids.about}
-                        className="cm-ta"
+                        className="adm-input"
                         rows={3}
                         placeholder="Texto completo que aparece na tela do item."
                         value={v.about}
@@ -342,20 +347,22 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                     </div>
 
                     <div
-                      className={`n4c ${shown("details") ? "bad" : ""}`}
+                      className="adm-field"
                       id={ids.details}
                       role="group"
                       aria-labelledby={`${ids.details}-label`}
                       aria-describedby={shown("details") ? `${ids.details}-err` : undefined}
                     >
-                      <span className="n4l" id={`${ids.details}-label`}>
+                      <span className="adm-hp-field-lab" id={`${ids.details}-label`}>
                         Informações
                       </span>
                       <DetailRows rows={v.details} kind={v.kind} onChange={(details) => patch({ details })} />
                       {shown("details") ? (
-                        <small className="nfe" id={`${ids.details}-err`}>
-                          {shown("details")}
-                        </small>
+                        <div className="adm-field-foot">
+                          <span id={`${ids.details}-err`} data-error="true">
+                            {shown("details")}
+                          </span>
+                        </div>
                       ) : null}
                     </div>
                   </>
@@ -364,11 +371,11 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                 {step === 2 ? (
                   <>
                     {v.kind === "digital" ? (
-                      /* `e.action` tem dois textos. "Informe o grupo exclusivo" é do campo de texto, e quem pinta é
-                         `.pv .n4c.bad .cm-in`: o `bad` fica no `n4c`. "Escolha o benefício" é da escolha, e aí não
-                         existe campo nenhum: o `bad` vai para o `n4o`, como no grupo de opções do desafio. */
-                      <div className={`n4c ${shown("action") && groupPicked ? "bad" : ""}`}>
-                        <span className="n4l" id={`${ids.group}-label`}>
+                      /* `e.action` tem dois textos. "Informe o grupo exclusivo" é do campo de texto, e quem o pinta é
+                         `.adm-input[aria-invalid]`, do kit. "Escolha o benefício" é da escolha, e aí não existe campo
+                         nenhum: o `bad` vai para o `n4o`, como no grupo de opções do desafio. */
+                      <div className="adm-field">
+                        <span className="adm-hp-field-lab" id={`${ids.group}-label`}>
                           O que o criador recebe
                         </span>
                         <div
@@ -396,7 +403,7 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                         {v.digital_action?.kind === "exclusive_group" ? (
                           <input
                             id={ids.group}
-                            className="cm-in"
+                            className="adm-input"
                             placeholder="Identificador do grupo"
                             value={v.digital_action.group_id}
                             autoComplete="off"
@@ -406,34 +413,36 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                             onChange={(event) => patchAction({ group_id: event.target.value })}
                           />
                         ) : (
-                          <small className="nfh">
-                            Os códigos ficam no estoque do item: salve e use <b>Códigos</b>, no menu do item, para colar a
-                            lista. Cada resgate consome um código.
-                          </small>
+                          <div className="adm-field-foot">
+                          <span>Os códigos ficam no estoque do item: salve e use <b>Códigos</b>, no menu do item, para colar a
+                            lista. Cada resgate consome um código.</span>
+                        </div>
                         )}
                         {shown("action") ? (
-                          <small className="nfe" id={`${ids.group}-err`}>
-                            {shown("action")}
-                          </small>
+                          <div className="adm-field-foot">
+                            <span id={`${ids.group}-err`} data-error="true">
+                              {shown("action")}
+                            </span>
+                          </div>
                         ) : null}
                       </div>
                     ) : null}
 
                     <div className="adm-2col">
-                      <div className={`n4c ${shown("stock") ? "bad" : ""}`}>
+                      <div className="adm-field">
                         {/* Ligado o "ilimitado", o campo some: aí o rótulo é só um título, não um `label` apontando
                             para um id que não está na página. */}
                         {v.stock !== null ? (
-                          <label className="n4l" htmlFor={ids.stock}>
+                          <label htmlFor={ids.stock}>
                             Estoque
                           </label>
                         ) : (
-                          <span className="n4l">Estoque</span>
+                          <span className="adm-hp-field-lab">Estoque</span>
                         )}
                         {v.stock !== null ? (
                           <input
                             id={ids.stock}
-                            className="cm-in"
+                            className="adm-input"
                             inputMode="numeric"
                             value={v.stock}
                             autoComplete="off"
@@ -459,24 +468,26 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                           </button>
                         </div>
                         {shown("stock") ? (
-                          <small className="nfe" id={`${ids.stock}-err`}>
-                            {shown("stock")}
-                          </small>
+                          <div className="adm-field-foot">
+                            <span id={`${ids.stock}-err`} data-error="true">
+                              {shown("stock")}
+                            </span>
+                          </div>
                         ) : null}
                       </div>
 
-                      <div className={`n4c ${shown("limit") ? "bad" : ""}`}>
+                      <div className="adm-field">
                         {v.per_creator_limit !== null ? (
-                          <label className="n4l" htmlFor={ids.limit}>
+                          <label htmlFor={ids.limit}>
                             Limite por criador
                           </label>
                         ) : (
-                          <span className="n4l">Limite por criador</span>
+                          <span className="adm-hp-field-lab">Limite por criador</span>
                         )}
                         {v.per_creator_limit !== null ? (
                           <input
                             id={ids.limit}
-                            className="cm-in"
+                            className="adm-input"
                             inputMode="numeric"
                             value={v.per_creator_limit}
                             autoComplete="off"
@@ -502,15 +513,17 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                           </button>
                         </div>
                         {shown("limit") ? (
-                          <small className="nfe" id={`${ids.limit}-err`}>
-                            {shown("limit")}
-                          </small>
+                          <div className="adm-field-foot">
+                            <span id={`${ids.limit}-err`} data-error="true">
+                              {shown("limit")}
+                            </span>
+                          </div>
                         ) : null}
                       </div>
                     </div>
 
-                    <div className="n4c">
-                      <span className="n4l" id={`${ids.stock}-plan`}>
+                    <div className="adm-field">
+                      <span className="adm-hp-field-lab" id={`${ids.stock}-plan`}>
                         Plano mínimo
                       </span>
                       <div
@@ -573,38 +586,12 @@ export function ItemDialog({ item, onClose }: { item?: MarketItem; onClose: () =
                 ) : null}
               </div>
 
-              <aside className="ntw-pv" aria-label="Prévia do item">
-                <small className="ntw-pl">Prévia no app</small>
-                <ItemPreview draft={v} />
-              </aside>
-            </div>
-          </div>
-
-          <div className="cm-f">
-            {step ? (
-              <button type="button" className="btn out" onClick={() => go(step - 1)} disabled={saving}>
-                <I n="back" cls="sm" />
-                Voltar
-              </button>
-            ) : (
-              <small>{STEPS[0][1]}</small>
-            )}
-            <span style={{ flex: 1 }} />
-            {last ? (
-              <button type="button" className="btn" onClick={() => void save()} disabled={saving}>
-                <I n="check" cls="sm" />
-                {saving ? "Salvando…" : item ? "Salvar alterações" : "Criar item"}
-              </button>
-            ) : (
-              <button type="button" className="btn" onClick={() => go(step + 1)} disabled={saving}>
-                Continuar
-                <I n="chev" cls="sm" />
-              </button>
-            )}
-          </div>
-        </section>
+          <aside className="adm-hp-itemdlg-pv" aria-label="Prévia do item">
+            <small className="adm-hp-itemdlg-pl">Prévia no app</small>
+            <ItemPreview draft={v} />
+          </aside>
+        </div>
       </div>
-    </div>,
-    document.body,
+    </AdminDialog>
   );
 }

@@ -107,8 +107,28 @@
 /* O corpo e a prévia rolam cada um por si. Sem a linha de altura fixa, a linha da grade é `auto`, cresce com o
    conteúdo e o `overflow-y` do corpo nunca entra em ação — o que passa é cortado pelo `overflow: hidden` do
    diálogo, sem barra de rolagem. É o mesmo conserto que o pop-up fez, e o passo 3 do item é mais alto que o dele. */
-.pv .ovd.adm-hp-dlg .ntw-m { grid-template-rows: minmax(0, 1fr); }
-.pv .ovd.adm-hp-dlg .ntw-pv { overflow-y: auto; scrollbar-width: thin; }
+/* O diálogo do item dentro da peça de diálogo do kit (`AdminDialog`): a moldura, o cabeçalho, o rodapé, o foco
+   preso e o Escape são dela. Aqui fica só o que o kit não tem — o corpo em duas colunas e o painel de prévia.
+   A prévia mostra o item DENTRO de uma moldura de celular (`.adm-phone`, 18px de recheio de cada lado), não o
+   cartão do Backoffice: ela representa a tela do app. O painel antigo vivia num diálogo de 1080px e tinha 320px,
+   com o celular em ~284. O maior tamanho da peça do kit é 720, então aqui o painel tem 260 e o celular fica em
+   ~224: a prévia diz a mesma coisa, menor. Foi o preço de usar a moldura do kit, e está anotado de propósito. */
+.pv .adm-hp-itemdlg { display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; }
+/* O corpo do kit rola inteiro; sem isto a trilha de passos sumiria ao rolar o formulário. */
+.pv .adm-hp-itemdlg > .sh-seg { position: sticky; top: 0; z-index: 1; background: var(--adm-surface); }
+.pv .adm-hp-itemdlg-m { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
+.pv .adm-hp-itemdlg-f { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pv .adm-hp-itemdlg-pv { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-left: 20px; border-left: 1.5px solid var(--line); }
+.pv .adm-hp-itemdlg-pl { color: var(--adm-text-muted); font-size: 12.5px; font-weight: 600; }
+/* Estreito, a prévia sai: 240px de cartão ao lado de um formulário espremido não mostra nem um nem outro. */
+@media (max-width: 720px) {
+  .pv .adm-hp-itemdlg-m { grid-template-columns: minmax(0, 1fr); }
+  .pv .adm-hp-itemdlg-pv { display: none; }
+}
+/* O kit estiliza `label` dentro de `.adm-field`. Estes são títulos de grupo: apontam para um conjunto por
+   `aria-labelledby`, não para um controle, então não podem ser `label`. Mesmos valores da regra do kit
+   (`.adm-field label`) — o kit não tem variante de título, e acrescentar uma mexeria em folha compartilhada. */
+.pv .adm-hp-itemdlg .adm-hp-field-lab { font-size: 13px; font-weight: 600; }
 
 /* Campo curto sozinho na coluna: o projeto escreve largura de campo em classe, como `.ntf-wh` faz com a hora. */
 .pv .adm-hp-short { max-width: 260px; }
