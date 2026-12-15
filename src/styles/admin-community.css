@@ -356,7 +356,7 @@
 .pv .adm-lesson-cover { position: relative; aspect-ratio: 16 / 9; background: #050505; display: grid; place-items: center; overflow: hidden; }
 .pv .adm-lesson-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .pv .adm-lesson-ph { width: 30px; height: 30px; color: rgba(255,255,255,.5); }
-.pv .adm-lesson-cost, .pv .adm-lesson-dur { position: absolute; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: rgba(5,5,5,.72); color: #fff; backdrop-filter: blur(6px); }
+.pv .adm-lesson-cost, .pv .adm-lesson-dur, .pv .adm-plist-off { position: absolute; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: rgba(5,5,5,.72); color: #fff; backdrop-filter: blur(6px); }
 .pv .adm-lesson-cost { left: 10px; top: 10px; background: #fff; color: #050505; }
 .pv .adm-lesson-cost[data-free="true"] { background: var(--brand); color: #fff; }
 .pv .adm-lesson-dur { right: 10px; bottom: 10px; font-variant-numeric: tabular-nums; }
@@ -669,3 +669,29 @@
 .pv .adm-com-who-nome { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pv .adm-com-who-nome b { min-width: 0; }
 .pv .adm-com-who-nome .adm-com-chip { flex: none; height: 18px; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Playlists. O cartão é o das aulas (`.adm-lesson*`); só o que é da playlist tem regra própria.
+   O selo entra na lista de seletores da pílula da capa (acima), em vez de repetir os valores dela:
+   era exatamente isso que a decisão de reusar o cartão dizia querer evitar. */
+.pv .adm-plist-off { left: 10px; top: 10px; }
+.pv .adm-plist-ord { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1.5px solid var(--line); color: var(--adm-text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+/* Botão redondo do kit (`.adm-iconbtn`: preenchido, com hover e desabilitado prontos), no alvo mínimo de toque
+   que o kit escreve — o mesmo do "⋯" que fica a poucos pixels dele, neste mesmo cartão. */
+.pv .adm-plist-ord .adm-iconbtn { width: var(--adm-hit); height: var(--adm-hit); }
+.pv .adm-plist-ord .adm-iconbtn:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+/* A capa no diálogo: a coluna da moldura tem 300px, e a linha do campo de mídia não cabe deitada. Vira coluna,
+   como já fazem os outros dois usos do campo em espaço estreito (`.adm-persona-top`, `.adm-pop-img-f`). */
+.pv .adm-plist-cover .adm-media-row { flex-direction: column; }
+/* A contagem de aulas é o caminho para a trilha: texto, não botão desenhado — o cartão já tem o "⋯". */
+.pv .adm-plist-count { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.pv .adm-plist-count:hover { color: var(--ink); }
+.pv .adm-plist-count:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }
+/* A trilha, no diálogo: duas seções, cada uma uma lista de linhas com capa, título e ações. */
+.pv .adm-plist-trilha { display: flex; flex-direction: column; gap: 18px; }
+.pv .adm-plist-h { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; letter-spacing: -.02em; }
+.pv .adm-plist-trilha-l { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pv .adm-plist-trilha-l[aria-busy="true"] { opacity: .55; }
+.pv .adm-plist-trilha-l li { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1.5px solid var(--line); border-radius: var(--adm-r-md); }
+.pv .adm-plist-trilha-l img { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--adm-r-sm); background: #050505; flex: none; }
+.pv .adm-plist-n { min-width: 20px; color: var(--adm-text-muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pv .adm-plist-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
