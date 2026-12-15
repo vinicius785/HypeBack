@@ -41,6 +41,7 @@ import { Route as privateadminAdminActivityRouteImport } from './screens/(privat
 import { Route as privateadminAdminCampaignsRouteImport } from './screens/(private)/(admin)/admin.campaigns'
 import { Route as privateadminAdminCreatorsRouteImport } from './screens/(private)/(admin)/admin.creators'
 import { Route as privateadminAdminDashboardRouteImport } from './screens/(private)/(admin)/admin.dashboard'
+import { Route as privateadminAdminDenunciasRouteImport } from './screens/(private)/(admin)/admin.denuncias'
 import { Route as privateadminAdminDesafiosRouteImport } from './screens/(private)/(admin)/admin.desafios'
 import { Route as privateadminAdminFinancialRouteImport } from './screens/(private)/(admin)/admin.financial'
 import { Route as privateadminAdminGroupsRouteImport } from './screens/(private)/(admin)/admin.groups'
@@ -238,6 +239,12 @@ const privateadminAdminDashboardRoute =
   privateadminAdminDashboardRouteImport.update({
     id: '/admin/dashboard',
     path: '/admin/dashboard',
+    getParentRoute: () => privateadminLayoutRoute,
+  } as any)
+const privateadminAdminDenunciasRoute =
+  privateadminAdminDenunciasRouteImport.update({
+    id: '/admin/denuncias',
+    path: '/admin/denuncias',
     getParentRoute: () => privateadminLayoutRoute,
   } as any)
 const privateadminAdminDesafiosRoute =
@@ -459,6 +466,7 @@ export interface FileRoutesByFullPath {
   '/admin/campaigns': typeof privateadminAdminCampaignsRouteWithChildren
   '/admin/creators': typeof privateadminAdminCreatorsRoute
   '/admin/dashboard': typeof privateadminAdminDashboardRoute
+  '/admin/denuncias': typeof privateadminAdminDenunciasRoute
   '/admin/desafios': typeof privateadminAdminDesafiosRoute
   '/admin/financial': typeof privateadminAdminFinancialRoute
   '/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
@@ -520,6 +528,7 @@ export interface FileRoutesByTo {
   '/admin/activity': typeof privateadminAdminActivityRoute
   '/admin/creators': typeof privateadminAdminCreatorsRoute
   '/admin/dashboard': typeof privateadminAdminDashboardRoute
+  '/admin/denuncias': typeof privateadminAdminDenunciasRoute
   '/admin/desafios': typeof privateadminAdminDesafiosRoute
   '/admin/financial': typeof privateadminAdminFinancialRoute
   '/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
@@ -586,6 +595,7 @@ export interface FileRoutesById {
   '/(private)/(admin)/admin/campaigns': typeof privateadminAdminCampaignsRouteWithChildren
   '/(private)/(admin)/admin/creators': typeof privateadminAdminCreatorsRoute
   '/(private)/(admin)/admin/dashboard': typeof privateadminAdminDashboardRoute
+  '/(private)/(admin)/admin/denuncias': typeof privateadminAdminDenunciasRoute
   '/(private)/(admin)/admin/desafios': typeof privateadminAdminDesafiosRoute
   '/(private)/(admin)/admin/financial': typeof privateadminAdminFinancialRoute
   '/(private)/(admin)/admin/groups': typeof privateadminAdminGroupsRouteWithChildren
@@ -651,6 +661,7 @@ export interface FileRouteTypes {
     | '/admin/campaigns'
     | '/admin/creators'
     | '/admin/dashboard'
+    | '/admin/denuncias'
     | '/admin/desafios'
     | '/admin/financial'
     | '/admin/groups'
@@ -712,6 +723,7 @@ export interface FileRouteTypes {
     | '/admin/activity'
     | '/admin/creators'
     | '/admin/dashboard'
+    | '/admin/denuncias'
     | '/admin/desafios'
     | '/admin/financial'
     | '/admin/groups'
@@ -777,6 +789,7 @@ export interface FileRouteTypes {
     | '/(private)/(admin)/admin/campaigns'
     | '/(private)/(admin)/admin/creators'
     | '/(private)/(admin)/admin/dashboard'
+    | '/(private)/(admin)/admin/denuncias'
     | '/(private)/(admin)/admin/desafios'
     | '/(private)/(admin)/admin/financial'
     | '/(private)/(admin)/admin/groups'
@@ -1041,6 +1054,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/dashboard'
       fullPath: '/admin/dashboard'
       preLoaderRoute: typeof privateadminAdminDashboardRouteImport
+      parentRoute: typeof privateadminLayoutRoute
+    }
+    '/(private)/(admin)/admin/denuncias': {
+      id: '/(private)/(admin)/admin/denuncias'
+      path: '/admin/denuncias'
+      fullPath: '/admin/denuncias'
+      preLoaderRoute: typeof privateadminAdminDenunciasRouteImport
       parentRoute: typeof privateadminLayoutRoute
     }
     '/(private)/(admin)/admin/desafios': {
@@ -1350,6 +1370,7 @@ interface privateadminLayoutRouteChildren {
   privateadminAdminCampaignsRoute: typeof privateadminAdminCampaignsRouteWithChildren
   privateadminAdminCreatorsRoute: typeof privateadminAdminCreatorsRoute
   privateadminAdminDashboardRoute: typeof privateadminAdminDashboardRoute
+  privateadminAdminDenunciasRoute: typeof privateadminAdminDenunciasRoute
   privateadminAdminDesafiosRoute: typeof privateadminAdminDesafiosRoute
   privateadminAdminFinancialRoute: typeof privateadminAdminFinancialRoute
   privateadminAdminGroupsRoute: typeof privateadminAdminGroupsRouteWithChildren
@@ -1373,6 +1394,7 @@ const privateadminLayoutRouteChildren: privateadminLayoutRouteChildren = {
   privateadminAdminCampaignsRoute: privateadminAdminCampaignsRouteWithChildren,
   privateadminAdminCreatorsRoute: privateadminAdminCreatorsRoute,
   privateadminAdminDashboardRoute: privateadminAdminDashboardRoute,
+  privateadminAdminDenunciasRoute: privateadminAdminDenunciasRoute,
   privateadminAdminDesafiosRoute: privateadminAdminDesafiosRoute,
   privateadminAdminFinancialRoute: privateadminAdminFinancialRoute,
   privateadminAdminGroupsRoute: privateadminAdminGroupsRouteWithChildren,

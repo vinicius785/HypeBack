@@ -131,6 +131,9 @@ export const PLATFORM_NAV: readonly NavSection[] = [
     label: "Operação",
     items: [
       { id: "support", label: "Atendimento", icon: "navsupport", href: "/admin/support" },
+      // Fila de trabalho, como o Atendimento: a equipe entra, resolve e sai. Por isso em Operação, e não como
+      // aba da Comunidade — a denúncia alcança live, mensagem e aula, que não são abas de lá.
+      { id: "reports", label: "Denúncias", icon: "flag", href: "/admin/denuncias" },
       { id: "notifications", label: "Notificações", icon: "bell", href: "/admin/notifications" },
       { id: "popups", label: "Pop-ups", icon: "navpopup", href: "/admin/popups" },
       { id: "monitoring", label: "Monitoramento", icon: "navmonitor", href: "/admin/activity" },

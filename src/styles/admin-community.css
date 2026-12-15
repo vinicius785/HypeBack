@@ -697,3 +697,13 @@
    outra e o diálogo parece dois produtos. O vão é o da coluna do número (padding + largura + gap). */
 .pv .adm-plist-trilha-l[data-plain="true"] li { padding-left: calc(8px + 20px + 10px); }
 .pv .adm-plist-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Denúncias. A fila usa a tabela e a gaveta do kit; os valores seguem a gaveta de Pedidos, que é a outra fila
+   de trabalho do Admin — as duas ficam lado a lado e não podem parecer de telas diferentes. */
+.pv .adm-rep-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--adm-text-muted); font-size: 13px; line-height: 1.45; }
+.pv .adm-rep-note .ico { flex: none; margin-top: 1px; }
+.pv .adm-rep-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pv .adm-rep-cell small { color: var(--adm-text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .adm-rep-none { margin: 0; color: var(--adm-text-muted); font-size: 13px; line-height: 1.5; }
+.pv .adm-rep-detail { display: flex; flex-direction: column; gap: 20px; }
+.pv .adm-rep-detail h4 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.pv .adm-rep-preview { margin: 0; padding: 14px 16px; background: var(--bg); border-radius: var(--adm-r-md); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
