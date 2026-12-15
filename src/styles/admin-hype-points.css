@@ -114,8 +114,11 @@
    com o celular em ~284. O maior tamanho da peça do kit é 720, então aqui o painel tem 260 e o celular fica em
    ~224: a prévia diz a mesma coisa, menor. Foi o preço de usar a moldura do kit, e está anotado de propósito. */
 .pv .adm-hp-itemdlg { display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; }
-/* O corpo do kit rola inteiro; sem isto a trilha de passos sumiria ao rolar o formulário. */
-.pv .adm-hp-itemdlg > .sh-seg { position: sticky; top: 0; z-index: 1; background: var(--adm-surface); }
+/* O corpo do kit rola inteiro; sem isto a trilha de passos sumiria ao rolar o formulário. O fundo NÃO entra
+   aqui: `.sh-seg` já tem o seu, opaco (`--bg`), e pintá-lo de branco apagava a pílula cinza que os 5 irmãos
+   mostram. A margem lateral de 26px era para a moldura antiga; o corpo do kit já traz o recheio, e somadas as
+   duas a trilha ficava mais estreita que os campos. */
+.pv .adm-hp-itemdlg > .sh-seg { position: sticky; top: 0; z-index: 1; margin-inline: 0; }
 .pv .adm-hp-itemdlg-m { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
 .pv .adm-hp-itemdlg-f { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .pv .adm-hp-itemdlg-pv { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-left: 20px; border-left: 1.5px solid var(--line); }
