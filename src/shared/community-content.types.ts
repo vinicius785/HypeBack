@@ -97,3 +97,54 @@ export const LESSON_TITLE_MAX = 150;
 export const LESSON_DESCRIPTION_MAX = 4000;
 export const LESSON_CATEGORY_MAX = 60;
 export const LESSON_POINTS_MAX = 1_000_000;
+
+/**
+ * Playlist de aulas: a trilha montada no Backoffice. A MESMA aula pode estar em várias playlists, e a ordem dela
+ * mora na ligação, não na aula — mudar a ordem numa playlist não mexe nas outras.
+ *
+ * `id` é o `public_id` (uuid) da API, nunca o número interno: é ele que vai em toda rota.
+ */
+export interface CommunityPlaylist {
+  id: string;
+  title: string;
+  description: string | null;
+  cover_url: string | null;
+  /** Ordem na fileira. Empate é desempatado pelo id, no servidor. */
+  position: number;
+  /** `false` = montada, mas fora do app. Continua aparecendo aqui: quem arquiva precisa achar para voltar. */
+  active: boolean;
+  /** Vem sempre, 0 inclusive. */
+  lessons_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** O que se manda ao criar ou editar. Editar aceita um pedaço: o que não vai, não muda. */
+export interface CommunityPlaylistBody {
+  title: string;
+  description?: string | null;
+  cover_url?: string | null;
+  position?: number;
+  active?: boolean;
+}
+
+/** Limites do contrato (`community-playlist.dto.ts` da API). A descrição é a mesma da aula. */
+export const PLAYLIST_TITLE_MAX = 150;
+export const PLAYLIST_DESCRIPTION_MAX = LESSON_DESCRIPTION_MAX;
+
+/**
+ * Aula dentro de uma playlist: a aula como o Admin já a conhece, mais a POSIÇÃO, que mora na ligação e não na
+ * aula — a mesma aula tem posições diferentes em playlists diferentes.
+ *
+ * Audiência e `unlocks_count` não vêm nesta rota (custariam três consultas por abertura): a trilha mostra capa,
+ * título e ordem. Para os números, a aba Aulas.
+ */
+export interface CommunityPlaylistLesson extends CommunityLesson {
+  position: number;
+}
+
+/** O `meta` da trilha. `total` é quantas aulas a playlist tem, já sem as excluídas. */
+export interface CommunityPlaylistLessonsMeta {
+  playlist_id: string;
+  total: number;
+}

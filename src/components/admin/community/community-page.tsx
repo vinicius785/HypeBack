@@ -11,6 +11,7 @@ import { PersonaDialog } from "./persona-dialog";
 import { CommunityGroups } from "./community-groups";
 import { CommunityLessons } from "./content/lessons-tab";
 import { CommunityInspirations } from "./content/inspirations-tab";
+import { CommunityPlaylists } from "./content/playlists-tab";
 import { CommunityTeam } from "./community-team";
 import { COMMUNITY_TAB_IDS, DEFAULT_COMMUNITY_TAB, resolveCommunityTab, type CommunityTabId } from "./community-search";
 
@@ -20,6 +21,7 @@ const TABS: readonly AdminTabItem<CommunityTabId>[] = [
   { id: "feed", label: "Feed" },
   { id: "groups", label: "Grupos" },
   { id: "lessons", label: "Aulas" },
+  { id: "playlists", label: "Playlists" },
   { id: "inspirations", label: "Inspirações" },
   { id: "team", label: "Equipe" },
 ];
@@ -85,6 +87,7 @@ export function CommunityPage() {
       {tab === "feed" ? <CommunityFeed tools={tools} /> : null}
       {tab === "groups" ? <CommunityGroups tools={tools} /> : null}
       {tab === "lessons" ? <CommunityLessons /> : null}
+      {tab === "playlists" ? <CommunityPlaylists /> : null}
       {tab === "inspirations" ? <CommunityInspirations /> : null}
       {tab === "team" ? <CommunityTeam tools={tools} /> : null}
 
