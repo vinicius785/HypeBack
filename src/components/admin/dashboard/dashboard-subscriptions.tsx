@@ -1,7 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import { AdminEmptyState, AdminInfoPopover, AdminSection, AdminSkeleton } from "@/components/admin/platform";
-import { figureText } from "@/lib/admin/format";
+import { figureText, formatInt } from "@/lib/admin/format";
+import type { AdminFounderSeats } from "@/shared/admin-plans.types";
 import type { AdminOverview, AdminSubscriptionFigures } from "@/shared/admin-platform.types";
 
 import "@/styles/admin-growth.css";
@@ -25,7 +26,15 @@ import "@/styles/admin-growth.css";
  * `GrowthBlock` faz nas outras seções. Falha não repete o erro: é a MESMA consulta do Resumo, que já mostra um
  * aviso com "Tentar de novo" no alto da página; um segundo aviso da mesma falha é barulho.
  */
-export function DashboardSubscriptions({ query }: { query: UseQueryResult<AdminOverview, unknown> }) {
+export function DashboardSubscriptions({
+  query,
+  seats,
+}: {
+  query: UseQueryResult<AdminOverview, unknown>;
+  /* As vagas vêm de OUTRA rota, então de outra consulta — e chegam prontas, como `query`: esta seção lê e desenha,
+     quem busca é a página. Opcional porque a faixa só existe onde há plano com limite. */
+  seats?: UseQueryResult<AdminFounderSeats, unknown>;
+}) {
   const { data, isPending, isError } = query;
   if (isError && !data) return null;
   const subs = data?.subscriptions;
@@ -51,7 +60,45 @@ export function DashboardSubscriptions({ query }: { query: UseQueryResult<AdminO
           description="O servidor ainda não envia estes números, nem das marcas nem dos criadores. Assim que enviar, eles aparecem aqui."
         />
       )}
+      {seats ? <Vagas seats={seats} /> : null}
     </AdminSection>
+  );
+}
+
+/**
+ * As vagas de um plano com limite — hoje o Founder, 100 compartilhadas entre o mensal e o anual.
+ *
+ * Fica calada em três casos, e cada silêncio tem motivo:
+ * 1. a consulta falhou — inclusive porque a rota ainda não existe: a seção não acusa uma falha que não é do
+ *    usuário nem dá para ele resolver, do mesmo jeito que a seção toda não repete o erro do Resumo;
+ * 2. o plano não tem limite, e a API manda tudo nulo: "0 de 0 vagas" seria um número inventado;
+ * 3. ainda carregando: nada. Um esqueleto aqui apareceria e sumiria em TODA carga enquanto a rota não existe,
+ *    dando um salto de layout a cada visita por um número que não vem; e quando ela existir, piscaria embaixo do
+ *    esqueleto que a seção inteira já mostra. A faixa simplesmente entra quando o número chega.
+ */
+function Vagas({ seats }: { seats: UseQueryResult<AdminFounderSeats, unknown> }) {
+  const { data, isPending, isError } = seats;
+  if (isError || isPending) return null;
+  if (data?.total == null || data.used == null) return null;
+
+  return (
+    <div className="adm-gr-kpi">
+      <p className="adm-gr-kpi-lab">Vagas do Founder</p>
+      <div className="adm-gr-kpi-strip">
+        <div className="adm-gr-kpi-cell">
+          <span className="adm-gr-kpi-k">Ocupadas</span>
+          <b>
+            {formatInt(data.used)} de {formatInt(data.total)}
+          </b>
+          <small>mensal e anual juntos</small>
+        </div>
+        <div className="adm-gr-kpi-cell">
+          <span className="adm-gr-kpi-k">Livres</span>
+          <b>{data.remaining == null ? "Não apurado" : formatInt(data.remaining)}</b>
+          <small>ainda à venda</small>
+        </div>
+      </div>
+    </div>
   );
 }
 

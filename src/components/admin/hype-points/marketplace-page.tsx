@@ -16,8 +16,9 @@ import {
 import { I } from "@/components/prototype/ui";
 import { useAdminCapabilities } from "@/hooks/admin/use-admin-team";
 import { useMarketItemMutations, useMarketItems } from "@/hooks/admin/use-admin-marketplace";
+import { useAdminPlans } from "@/hooks/admin/use-admin-plans";
 import { formatInt } from "@/lib/admin/format";
-import { ITEM_PLAN_LABEL, type MarketItem } from "@/shared/marketplace.types";
+import { ITEM_PLAN_ALL, itemPlanLabel, type MarketItem } from "@/shared/marketplace.types";
 
 import { CouponDrawer } from "./coupon-drawer";
 import { ItemDialog } from "./item-dialog";
@@ -45,6 +46,8 @@ export function AdminMarketplacePage() {
   // Quem lê um código de cupom pode usá-lo: o estoque é só do administrador da plataforma.
   const canSeeCoupons = !capabilities.loading && capabilities.isAdmin;
   const query = useMarketItems();
+  /* Só para dar nome ao plano mínimo no cartão. Sem o catálogo o cartão mostra o código do plano, nunca `undefined`. */
+  const plans = useAdminPlans("user");
   const { remove, update } = useMarketItemMutations();
   const [form, setForm] = useState<{ item?: MarketItem } | null>(null);
   const [deleting, setDeleting] = useState<MarketItem | null>(null);
@@ -130,7 +133,7 @@ export function AdminMarketplacePage() {
                     <AdminBadge tone={stock.tone}>{stock.text}</AdminBadge>
                   </div>
                   <small>
-                    {item.min_plan === "free" ? "Todos os planos" : `Plano ${ITEM_PLAN_LABEL[item.min_plan]}+`} · {formatInt(item.redeemed)} {item.redeemed === 1 ? "resgate" : "resgates"}
+                    {item.min_plan === ITEM_PLAN_ALL ? "Todos os planos" : `Plano ${itemPlanLabel(item.min_plan, plans.data)}+`} · {formatInt(item.redeemed)} {item.redeemed === 1 ? "resgate" : "resgates"}
                   </small>
                 </div>
                 <button type="button" className="adm-hp-itemcard-open" aria-label={`Editar “${item.title}”`} onClick={() => setForm({ item })} />

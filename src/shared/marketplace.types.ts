@@ -4,9 +4,25 @@
  */
 
 export type ItemKind = "digital" | "physical";
-export type ItemPlan = "free" | "basic" | "pro";
+/**
+ * O plano mínimo de um item é o CÓDIGO de um plano do catálogo (`GET /admin/plans?audience=user`),
+ * e não uma lista fechada. Era `"free" | "basic" | "pro"`: um plano novo — o Founder, por exemplo —
+ * não podia ser escolhido, e se a API devolvesse o código dele a tela escrevia "Plano undefined+",
+ * porque o mapa de rótulos não tinha a chave.
+ */
+export type ItemPlan = string;
 
-export const ITEM_PLAN_LABEL: Record<ItemPlan, string> = { free: "Free", basic: "Basic", pro: "Pro" };
+/** O código do plano de entrada: num item, quer dizer "todos os planos". Vem do contrato proposto da API. */
+export const ITEM_PLAN_ALL = "free";
+
+/**
+ * O nome que a pessoa lê, tirado do catálogo. Sem catálogo — carregando, falhou, ou um plano que saiu
+ * do ar e ainda está gravado num item — devolve o próprio código, que é verdade e é rastreável.
+ * Nunca `undefined`.
+ */
+export function itemPlanLabel(code: ItemPlan, plans?: readonly { code: string; name: string }[]): string {
+  return plans?.find((plan) => plan.code === code)?.name ?? code;
+}
 
 /** Benefícios digitais da v1: cupom e grupo exclusivo. A API entrega a ação no resgate. */
 export type DigitalActionKind = "coupon" | "exclusive_group";

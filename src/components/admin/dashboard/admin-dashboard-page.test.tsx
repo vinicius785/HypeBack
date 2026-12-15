@@ -269,7 +269,7 @@ describe("cabeçalho", () => {
   it("só consulta as rotas novas do contrato (nada de /admin/dashboard/*)", async () => {
     renderPage();
     await loaded();
-    expect(api.adminGet.mock.calls.map((call) => call[0])).toEqual(["/admin/overview"]);
+    expect(api.adminGet.mock.calls.map((call) => call[0])).toEqual(["/admin/overview", "/billing/founders"]);
     expect(api.adminGetEnvelope.mock.calls.map((call) => call[0])).toEqual(["/admin/health/alerts"]);
     expect(api.adminFeed.mock.calls.map((call) => call[0])).toEqual(["/admin/activity"]);
   });
@@ -686,7 +686,8 @@ describe("falhas nos números", () => {
     await userEvent.click(within(panel).getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(moreOf(region("Marcas"), "Ativos")).toBe("27"));
     expect(within(screen.getByRole("region", { name: "Resumo" })).queryByRole("alert")).not.toBeInTheDocument();
-    expect(api.adminGet).toHaveBeenCalledTimes(2);
+    // Só os pedidos do Resumo: um que falhou e o do "Tentar de novo". A página também consulta as vagas do Founder.
+    expect(api.adminGet.mock.calls.filter((call) => call[0] === "/admin/overview")).toHaveLength(2);
   });
 
   it("rota ainda não publicada: 'recurso ainda não disponível'", async () => {
@@ -727,7 +728,9 @@ describe("falhas nos números", () => {
 });
 
 describe("período", () => {
-  const overviewCalls = () => api.adminGet.mock.calls.map((call) => call[1] as { from: string; to: string });
+  /* Só as do Resumo: a página também consulta as vagas do Founder, que não têm período. */
+  const overviewCalls = () =>
+    api.adminGet.mock.calls.filter((call) => call[0] === "/admin/overview").map((call) => call[1] as { from: string; to: string });
 
   it("padrão: este mês, em dias de São Paulo, e a linha de apoio diz isso", async () => {
     renderPage();
