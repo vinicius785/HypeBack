@@ -289,3 +289,66 @@ describe("Plano da marca no Admin", () => {
     expect(container.querySelector(".adm-plan-actions")).toBeNull();
   });
 });
+
+/* O detalhe da assinatura só a ficha da pessoa pede (`detailed`). Os campos são opcionais no contrato: ausente
+   quer dizer "a API não sabe", então a linha some em vez de virar "—" ou um zero com cara de dado. */
+describe("detalhe da assinatura (detailed)", () => {
+  const pago = (over = {}) =>
+    subject({
+      plan: { code: "pro", name: "Pro" },
+      source: "site",
+      cycle: "monthly",
+      billing_status: "active",
+      current_period_end: "2027-01-09T03:00:00.000Z",
+      ...over,
+    });
+
+  it("sem `detailed`, o cartão segue curto: a aba do workspace não muda", async () => {
+    api.get.mockImplementation(async (path: string) => (path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : pago()));
+    setup();
+    expect(await screen.findByText("Pro")).toBeInTheDocument();
+    expect(screen.queryByText("Ciclo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cobrança")).not.toBeInTheDocument();
+  });
+
+  it("com `detailed`, mostra ciclo, cobrança e o fim do período", async () => {
+    api.get.mockImplementation(async (path: string) => (path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : pago()));
+    setup({ detailed: true });
+    expect(await screen.findByText("Mensal")).toBeInTheDocument();
+    expect(screen.getByText("Em dia")).toBeInTheDocument();
+    expect(screen.getByText("09/01/2027")).toBeInTheDocument();
+  });
+
+  it("cobrança em atraso aparece com essas palavras", async () => {
+    api.get.mockImplementation(async (path: string) => (path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : pago({ billing_status: "past_due" })));
+    setup({ detailed: true });
+    expect(await screen.findByText("Em atraso")).toBeInTheDocument();
+  });
+
+  it("concessão do Admin não finge período pago: os campos vêm nulos e nenhuma linha aparece", async () => {
+    const cortesia = subject({ plan: { code: "pro", name: "Pro" }, source: "manual", cycle: null, billing_status: null, current_period_end: null });
+    api.get.mockImplementation(async (path: string) => (path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : cortesia));
+    setup({ detailed: true });
+    expect(await screen.findByText("Pro")).toBeInTheDocument();
+    expect(screen.queryByText("Ciclo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Período atual até")).not.toBeInTheDocument();
+  });
+
+  it("API antiga, sem os campos: nada é inventado", async () => {
+    const antiga = subject({ plan: { code: "pro", name: "Pro" }, source: "site" });
+    api.get.mockImplementation(async (path: string) => (path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : antiga));
+    setup({ detailed: true });
+    expect(await screen.findByText("Pro")).toBeInTheDocument();
+    expect(screen.queryByText("Ciclo")).not.toBeInTheDocument();
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
+  });
+
+  it("a data da concessão aparece uma vez só, na linha de origem", async () => {
+    const ate = subject({ plan: { code: "pro", name: "Pro" }, source: "manual", ends_at: "2027-03-01T03:00:00.000Z" });
+    api.get.mockImplementation(async (path: string) => (path === "/admin/plans" ? PLANS : path === "/admin/plans/features" ? [] : ate));
+    setup({ detailed: true });
+    expect(await screen.findByText(/Concedido pelo Admin, até 01\/03\/2027/)).toBeInTheDocument();
+    // a mesma data não se repete numa linha de fatos, em outro formato
+    expect(screen.queryByText("Concessão até")).not.toBeInTheDocument();
+  });
+});

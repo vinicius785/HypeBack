@@ -2,6 +2,7 @@ import {
   AdminBadge,
   AdminEntityCell,
   AdminInfoPopover,
+  AdminSection,
   AdminStatusBadge,
   AdminTable,
   type AdminTableColumn,
@@ -63,22 +64,30 @@ function linkColumns(userName: string): AdminTableColumn<AdminUserWorkspaceLink>
 }
 
 /**
- * Aba Vínculos: todos os workspaces em que a conta tem acesso, com o estado do workspace sob o nome e o papel; cada
- * linha abre o workspace. A contagem fica só na aba.
+ * Vínculos (na aba Conta): todos os workspaces em que a conta tem acesso, com o estado do workspace sob o nome e o
+ * papel; cada linha abre o workspace. Traz o próprio cartão, como os blocos vizinhos da aba, e a contagem vive na
+ * descrição dele — antes ela ficava na aba, que deixou de existir sozinha.
  */
 export function AdminUserLinksTab({ user }: { user: AdminUserDetail }) {
+  const quantos = user.workspaces.length;
   return (
-    <AdminTable
-      caption="Workspaces vinculados"
-      columns={linkColumns(user.name)}
-      rows={user.workspaces}
-      rowKey={(link) => link.workspace.id}
-      rowLink={(link) => workspaceDetailLink(link.workspace.id)}
-      stickyHeader={false}
-      empty={{
-        title: "Sem vínculo com workspaces",
-        description: "Esta conta não pertence a nenhum workspace.",
-      }}
-    />
+    <AdminSection
+      title="Vínculos"
+      description={quantos > 0 ? `${quantos} workspace${quantos > 1 ? "s" : ""} a que esta conta pertence.` : "Workspaces a que esta conta pertence."}
+      flush
+    >
+      <AdminTable
+        caption="Workspaces vinculados"
+        columns={linkColumns(user.name)}
+        rows={user.workspaces}
+        rowKey={(link) => link.workspace.id}
+        rowLink={(link) => workspaceDetailLink(link.workspace.id)}
+        stickyHeader={false}
+        empty={{
+          title: "Sem vínculo com workspaces",
+          description: "Esta conta não pertence a nenhum workspace.",
+        }}
+      />
+    </AdminSection>
   );
 }

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import {
   AdminAvatar,
   AdminBadge,
@@ -23,7 +25,6 @@ import type { AdminUserDetail } from "@/shared/admin-platform.types";
 import { AdminUserActionNotice, AdminUserActions } from "./admin-user-actions";
 import { AdminUserActivityTab } from "./admin-user-activity-tab";
 import { PlanCard } from "@/components/admin/plans/plan-card";
-import { UserHypePointsCard } from "./user-hype-points-card";
 import { AdminUserData, AdminUserSituation, AdminUserSuspension } from "./admin-user-info";
 import { AccountSituationBadge } from "./account-situation";
 import { AdminUserNetworks } from "./admin-user-networks";
@@ -36,8 +37,14 @@ import { usersListLabel, usersListLink } from "./admin-users-links";
 
 import "@/styles/admin-users.css";
 
-/** `summary` (Resumo) é a primeira e a padrão; `links`, `sessions` e `activity` são os valores que já existiam na URL. */
-export const ADMIN_USER_TABS = ["summary", "links", "sessions", "activity"] as const;
+/**
+ * Três abas: `summary` (Resumo, a padrão), `account` (Conta) e `activity`.
+ *
+ * `links` e `sessions` continuam aceitas e caem em `account`: eram abas de verdade, e a tela de alertas de
+ * segurança liga para `?tab=sessions`. Um link guardado por alguém não pode parar de funcionar porque as abas
+ * se juntaram — chegando por ele, a ficha ainda rola até as sessões.
+ */
+export const ADMIN_USER_TABS = ["summary", "account", "activity", "links", "sessions"] as const;
 export type AdminUserTab = (typeof ADMIN_USER_TABS)[number];
 
 /** `validateSearch` da rota do detalhe: só `tab`, e só um valor conhecido (a barra de endereço é entrada de usuário). */
@@ -93,10 +100,26 @@ function AdminUserDetailView({ user }: { user: AdminUserDetail }) {
   const { user: me } = useAuth();
   const [tab, setTab] = useAdminSearchParam<AdminUserTab>("tab", "summary", ADMIN_USER_TABS);
 
+  /* O Resumo do criador abre por quem ele é (redes, alcance, plano). Marca, agência e administrador não têm rede
+     nenhuma para abrir, então nessas fichas o cadastro segue sendo o que o Resumo mostra. */
+  const isCreator = user.kind === "creator";
+  // as duas antigas caem na aba "Conta"
+  const activeTab: AdminUserTab = tab === "links" || tab === "sessions" ? "account" : tab;
+
+  /* Quem chega por `?tab=sessions` (o botão do alerta de segurança) quer as sessões, não o topo da aba: antes
+     elas eram a aba inteira. Rola até elas uma vez, na chegada — nunca quando a pessoa troca de aba na mão. */
+  const sessionsRef = useRef<HTMLDivElement>(null);
+  const chegouPelasSessoes = useRef(tab === "sessions");
+  useEffect(() => {
+    if (!chegouPelasSessoes.current) return;
+    chegouPelasSessoes.current = false;
+    // o jsdom dos testes não implementa `scrollIntoView`; rolar é melhoria, nunca motivo de a tela quebrar
+    sessionsRef.current?.scrollIntoView?.({ block: "start" });
+  }, []);
+
   const tabs: AdminTabItem<AdminUserTab>[] = [
     { id: "summary", label: "Resumo" },
-    { id: "links", label: "Vínculos", count: user.workspaces.length },
-    { id: "sessions", label: "Sessões", count: user.sessions.active_count },
+    { id: "account", label: "Conta" },
     { id: "activity", label: "Atividade" },
   ];
 
@@ -141,32 +164,32 @@ function AdminUserDetailView({ user }: { user: AdminUserDetail }) {
       <AdminUserSituation user={user} />
       <AdminUserSuspension user={user} />
 
-      <AdminTabs tabs={tabs} value={tab} onChange={setTab} ariaLabel="Seções do usuário" idPrefix="admin-user" />
-      <AdminTabPanel idPrefix="admin-user" id="summary" active={tab === "summary"}>
-        {/* Dados da conta e plano lado a lado no alto; embaixo, a confiança e as redes. As duas colunas terminam na mesma linha. */}
+      <AdminTabs tabs={tabs} value={activeTab} onChange={setTab} ariaLabel="Seções do usuário" idPrefix="admin-user" />
+      <AdminTabPanel idPrefix="admin-user" id="summary" active={activeTab === "summary"}>
+        {/* A ficha de um criador abre por quem ele é — as redes e o alcance, na linha inteira — e só depois pelo
+            que decidimos sobre a conta (plano e confiança). O que o sistema guarda do cadastro mudou de aba. */}
         <div className="adm-users-summary">
-          <AdminUserData user={user} />
-          {user.kind === "creator" ? <PlanCard type="user" id={String(user.id)} name={user.name} /> : null}
-          {/* Hype Points são de qualquer conta de pessoa (`users.hype_points`), não só de criador: quem pode
-              enviar é a permissão que decide. Suspensa a API recusa com 409; excluída zera o saldo e daria 404,
-              então as duas são barradas aqui, como as outras ações da ficha fazem. */}
-          <UserHypePointsCard
-            userId={user.id}
-            name={user.name}
-            kind={user.kind}
-            blocked={user.status === "suspended" ? "suspended" : user.status === "deleted" ? "deleted" : null}
-          />
+          {isCreator ? (
+            <>
+              <AdminUserNetworks user={user} className="adm-users-presence" />
+              <PlanCard type="user" id={String(user.id)} name={user.name} detailed />
+            </>
+          ) : (
+            <AdminUserData user={user} />
+          )}
           <AdminUserTrustSection trust={user.trust} />
-          <AdminUserNetworks user={user} />
         </div>
       </AdminTabPanel>
-      <AdminTabPanel idPrefix="admin-user" id="links" active={tab === "links"}>
+      {/* Uma aba só para o que o sistema guarda da conta: o cadastro (quando saiu do Resumo), os workspaces e os
+          logins que ainda valem. Eram três abas de um bloco cada — juntas cabem numa tela e poupam dois cliques. */}
+      <AdminTabPanel idPrefix="admin-user" id="account" active={activeTab === "account"} className="adm-users-stack">
+        {isCreator ? <AdminUserData user={user} /> : null}
         <AdminUserLinksTab user={user} />
+        <div ref={sessionsRef}>
+          <AdminUserSessionsTab user={user} />
+        </div>
       </AdminTabPanel>
-      <AdminTabPanel idPrefix="admin-user" id="sessions" active={tab === "sessions"}>
-        <AdminUserSessionsTab user={user} />
-      </AdminTabPanel>
-      <AdminTabPanel idPrefix="admin-user" id="activity" active={tab === "activity"}>
+      <AdminTabPanel idPrefix="admin-user" id="activity" active={activeTab === "activity"}>
         <AdminUserActivityTab userId={user.id} />
       </AdminTabPanel>
     </AdminPage>
@@ -175,8 +198,8 @@ function AdminUserDetailView({ user }: { user: AdminUserDetail }) {
 
 /**
  * Detalhe do usuário (`/admin/users/:userId`): cabeçalho com foto, nome, e-mail, estado, tipo e as ações; o aviso de
- * por que não há ação (quando é o caso) e o bloco da suspensão (quando há); e as abas Resumo (dados da conta),
- * Vínculos, Sessões e Atividade (na URL: `?tab=`).
+ * por que não há ação (quando é o caso) e o bloco da suspensão (quando há); e as abas Resumo, Conta e Atividade
+ * (na URL: `?tab=`).
  */
 export function AdminUserDetailScreen({ userId }: { userId: string }) {
   const validId = VALID_USER_ID.test(userId);

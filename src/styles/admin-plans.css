@@ -2,6 +2,17 @@
 .pv .adm-plan > span { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .pv .adm-plan small { color: var(--adm-text-muted); font-size: 12.5px; }
 .pv .adm-plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* o selo do plano ao lado da palavra "Plano", no título do cartão */
+.pv .adm-plan-title { display: inline-flex; align-items: center; gap: 10px; }
+
+/* Ficha da pessoa (cartão detalhado). O que já está marcado para mudar sai da pilha de linhas miúdas e ganha uma
+   faixa própria: é o único item do cartão que fala do futuro, e some sozinho quando não há troca marcada.
+   Escrita como a nota de borda esquerda que o Admin já tem (`.adm-sec-note`), trocando só a cor da borda:
+   ali ela é neutra, aqui avisa que algo vai mudar. */
+.pv .adm-plan-pending { margin: 14px 0 0; padding: 8px 12px; border-left: 3px solid var(--adm-warn); border-radius: 0 var(--adm-r-sm) var(--adm-r-sm) 0; background: var(--bg); font-size: 13px; line-height: 1.5; color: var(--ink); }
+/* os fatos da assinatura, separados do selo por uma linha */
+.pv .adm-plan-facts { margin-top: 14px; padding-top: 10px; border-top: 1.5px solid var(--line); }
+
 .pv .adm-plan-list { display: flex; flex-direction: column; border: 1.5px solid var(--line); border-radius: 16px; overflow: hidden; }
 .pv .adm-plan-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; text-align: left; background: #fff; cursor: pointer; transition: background .15s; }
 .pv .adm-plan-row + .adm-plan-row { border-top: 1.5px solid var(--line); }

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 
-import { AdminBadge, AdminConfirmDialog, AdminSection, adminErrorMessage, adminToast, type AdminConfirmValues } from "@/components/admin/platform";
+import { AdminBadge, AdminConfirmDialog, AdminKeyValueList, AdminSection, adminErrorMessage, adminToast, type AdminConfirmValues, type AdminKeyValueItem } from "@/components/admin/platform";
 import { useAdminPlanFeatures, useAdminPlans, useAdminSubjectPlan, useGrantPlan, useRevokePlan } from "@/hooks/admin/use-admin-plans";
 import { formatDate, formatDateTime } from "@/lib/admin/format";
 import type { AdminPlanAudience, AdminSubjectPlan, AdminSubjectPlanPending } from "@/shared/admin-plans.types";
@@ -16,6 +16,8 @@ interface PlanCardProps {
   name: string;
   /** Sem permissão de editar, o bloco só mostra o plano. */
   canEdit?: boolean;
+  /** Mostra o que a assinatura tem além do nome do plano (ciclo, cobrança, período). Só a ficha da pessoa pede. */
+  detailed?: boolean;
 }
 
 const WHO: Record<AdminPlanAudience, string> = { workspace: "Marca", user: "Criador" };
@@ -31,6 +33,32 @@ function sourceText(data: AdminSubjectPlan | undefined): string {
   }
   if (data?.source === "site") return "Assinatura paga no site; o plano é alterado por lá.";
   return "Plano padrão: ninguém concedeu outro.";
+}
+
+/* Tipados pelo contrato, e não por uma união escrita à mão: se a API ganhar um ciclo ou um estado de cobrança,
+   o TypeScript cobra o rótulo novo aqui em vez de a tela mostrar o código cru. */
+const PLAN_CYCLE_LABEL: Record<NonNullable<AdminSubjectPlan["cycle"]>, string> = { monthly: "Mensal", yearly: "Anual" };
+const PLAN_BILLING_LABEL: Record<NonNullable<AdminSubjectPlan["billing_status"]>, string> = {
+  active: "Em dia",
+  past_due: "Em atraso",
+  canceled: "Cancelada",
+  ended: "Encerrada",
+};
+
+/**
+ * O que a assinatura tem além do nome do plano. Cada linha só aparece com valor: estes campos são opcionais no
+ * contrato, e ausente quer dizer "a API não sabe", nunca "não tem" — então nada de "—" no lugar deles. Numa
+ * concessão do Admin e no plano padrão eles vêm nulos de propósito (cortesia não tem período pago), e aí o
+ * detalhe some em vez de fingir uma cobrança que não existe.
+ */
+function planDetail(data: AdminSubjectPlan | undefined): AdminKeyValueItem[] {
+  if (!data) return [];
+  const items: AdminKeyValueItem[] = [];
+  if (data.cycle) items.push({ label: "Ciclo", value: PLAN_CYCLE_LABEL[data.cycle] });
+  if (data.billing_status) items.push({ label: "Cobrança", value: PLAN_BILLING_LABEL[data.billing_status] });
+  if (data.current_period_end) items.push({ label: "Período atual até", value: formatDate(data.current_period_end) });
+  // `ends_at` não vira linha: a linha de origem logo acima já diz "Concedido pelo Admin, até tal dia".
+  return items;
 }
 
 /**
@@ -60,7 +88,7 @@ const endOfDayIso = (day: string) => new Date(`${day}T23:59:59`).toISOString();
  * O plano de uma marca ou de um criador (Free, Basic ou Pro), com a troca feita pelo Admin: escolhe o plano, uma data de
  * término opcional e o motivo (a API exige e guarda na auditoria). "Voltar ao Free" encerra a concessão.
  */
-export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
+export function PlanCard({ type, id, name, canEdit = true, detailed = false }: PlanCardProps) {
   const query = useAdminSubjectPlan(type, id);
   const [open, setOpen] = useState(false);
   const [revoking, setRevoking] = useState(false);
@@ -94,19 +122,32 @@ export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
    */
   const pendingLine =
     pendingCode !== null && planList.isLoading ? null : pendingText(data?.pending, pendingName, pendingCode);
+  // Só a ficha da pessoa pede o detalhe; a aba do workspace segue com o cartão curto que já tinha.
+  const detail = detailed && !query.isLoading ? planDetail(data) : [];
+
+  /* No cartão detalhado o selo do plano sobe para junto da palavra "Plano", no título: é a identidade do cartão, e repetida
+     logo abaixo do título ela só ocupava uma linha. O cartão curto do workspace segue com o selo no corpo. */
+  const badge = (
+    <AdminBadge tone={changed ? "ok" : "muted"}>{query.isLoading ? "Carregando…" : (data?.plan?.name ?? "Sem plano")}</AdminBadge>
+  );
+  /* O título é o nome acessível do cartão (`AdminSection` aponta o `aria-labelledby` para ele). Enquanto a
+     consulta não volta o selo fica fora dele: o cartão se chamaria "Plano Carregando…" para quem usa leitor. */
+  const title = detailed && !query.isLoading ? <span className="adm-plan-title">Plano {badge}</span> : "Plano";
 
   return (
-    <AdminSection title="Plano">
+    <AdminSection title={title}>
       {query.isError ? (
         <p role="alert">Não foi possível carregar o plano.</p>
       ) : (
         <div className="adm-plan">
           <span>
-            <AdminBadge tone={changed ? "ok" : "muted"}>{query.isLoading ? "Carregando…" : (data?.plan?.name ?? "Sem plano")}</AdminBadge>
+            {/* o selo mora no título, exceto no cartão curto e enquanto a consulta não volta */}
+            {!detailed || query.isLoading ? badge : null}
             <small>
               {query.isLoading ? "" : sourceText(data)}
             </small>
-            {pendingLine ? <small>{pendingLine}</small> : null}
+            {/* No cartão curto a troca marcada segue sob o selo; no detalhado ela ganha faixa própria, abaixo. */}
+            {!detailed && pendingLine ? <small>{pendingLine}</small> : null}
           </span>
           {podeConceder || podeVoltar ? (
             <span className="adm-plan-actions">
@@ -124,6 +165,14 @@ export function PlanCard({ type, id, name, canEdit = true }: PlanCardProps) {
           ) : null}
         </div>
       )}
+      {/* Três camadas, nesta ordem: que plano é e o que dá para fazer; o que já está marcado para mudar; os fatos
+          da assinatura. Antes tudo isso era uma pilha de <small> dentro da coluna do selo. */}
+      {detailed && pendingLine ? <p className="adm-plan-pending">{pendingLine}</p> : null}
+      {detail.length > 0 ? (
+        <div className="adm-plan-facts">
+          <AdminKeyValueList items={detail} />
+        </div>
+      ) : null}
       {open ? <ChangeDialog type={type} id={id} name={name} currentCode={data?.plan?.code} onClose={() => setOpen(false)} /> : null}
       {revoking ? <RevokeDialog type={type} id={id} name={name} onClose={() => setRevoking(false)} /> : null}
     </AdminSection>

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { AdminConfirmDialog, AdminSection, adminErrorMessage, adminToast, type AdminConfirmValues } from "@/components/admin/platform";
+import { AdminConfirmDialog, AdminSection, adminErrorMessage, adminToast, type AdminActionMenuItem, type AdminConfirmValues } from "@/components/admin/platform";
 import { useGrantHypePoints } from "@/hooks/admin/use-admin-hype-points";
 import { useAdminCapabilities } from "@/hooks/admin/use-admin-team";
 import { formatInt } from "@/lib/admin/format";
@@ -118,6 +118,54 @@ export function UserHypePointsCard({ userId, name, kind, blocked = null, variant
       {dialog}
     </AdminSection>
   );
+}
+
+/**
+ * O mesmo envio, como item de um menu de ações já existente (o "Mais" da ficha) em vez de cartão próprio.
+ *
+ * É um gancho, e não um componente, por causa da `Idempotency-Key`: ela mora num `useRef` dentro de
+ * `useAdminMutation`, então precisa viver em quem NÃO desmonta ao fechar o diálogo. Chamado de dentro do
+ * componente das ações, a chave sobrevive a fechar e reabrir — e uma resposta perdida não vira um segundo
+ * crédito quando a pessoa tenta de novo.
+ *
+ * A conta bloqueada não some do menu: o item fica lá, desabilitado, com o motivo embaixo — que o leitor de
+ * tela alcança, ao contrário do `title` do botão.
+ */
+export function useHypePointsGrantAction({
+  userId,
+  name,
+  kind,
+  blocked = null,
+}: {
+  userId: number;
+  name: string;
+  kind?: string;
+  blocked?: HypePointsBlockedReason;
+}): { item: AdminActionMenuItem | null; dialog: ReactNode } {
+  const capabilities = useAdminCapabilities();
+  const canSend = capabilities.can("support.manage");
+  const grant = useGrantHypePoints(userId);
+  const [open, setOpen] = useState(false);
+
+  // mesma dupla do cartão: a conta bloqueada com o diálogo aberto não pode fazê-lo ressurgir ao reativar
+  useEffect(() => {
+    if (blocked) setOpen(false);
+  }, [blocked]);
+
+  if (!canSend) return { item: null, dialog: null };
+
+  return {
+    item: {
+      id: "hype-points",
+      label: "Enviar Hype Points",
+      // com ícone porque o vizinho ("Excluir conta") tem um: sem ele os dois rótulos ficam desalinhados
+      icon: "send",
+      onSelect: () => setOpen(true),
+      disabled: blocked !== null,
+      disabledReason: blocked ? BLOCKED_TEXT[blocked] : undefined,
+    },
+    dialog: open && !blocked ? <SendDialog grant={grant} name={name} kind={kind} onClose={() => setOpen(false)} /> : null,
+  };
 }
 
 function SendDialog({ grant, name, kind, onClose }: { grant: GrantMutation; name: string; kind?: string; onClose: () => void }) {

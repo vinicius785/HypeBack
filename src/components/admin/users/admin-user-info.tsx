@@ -19,13 +19,16 @@ const EMAIL_NOT_VERIFIED_BRAND_HINT =
   "A verificação de e-mail só é feita no cadastro de criadores; nesta conta, “Não” não indica problema.";
 
 /**
- * Dados da conta (aba Resumo): telefone, se o e-mail foi verificado, documento mascarado, cadastro e identificador.
- * O e-mail não entra: já é o subtítulo do cabeçalho. Cada dado aparece uma vez só.
+ * Dados da conta (na aba Conta, no criador; no Resumo das outras): telefone, se o e-mail foi verificado, documento mascarado, data do cadastro e
+ * o código da conta. O e-mail não entra: já é o subtítulo do cabeçalho. Cada dado aparece uma vez só.
+ *
+ * Mora fora do Resumo porque é o que o SISTEMA guarda da conta, não quem a pessoa é: na ficha de um criador o
+ * Resumo abre pelas redes e pelo alcance, e quem precisa do documento ou do código abre esta aba.
  */
 export function AdminUserData({ user }: { user: AdminUserDetail }) {
   const items: AdminKeyValueItem[] = [
     { label: "Telefone", value: formatPhone(user.phone) },
-    { label: "Sistema do celular", value: platformsText(user.platforms) },
+    { label: "Aparelho", value: platformsText(user.platforms) },
     {
       label: "E-mail verificado",
       value: user.email_verified ? "Sim" : "Não",
@@ -33,7 +36,7 @@ export function AdminUserData({ user }: { user: AdminUserDetail }) {
     },
     { label: "Documento", value: user.document_masked, hint: user.document_masked ? "Mascarado: só os 2 últimos dígitos." : undefined },
     { label: "Cadastrado em", value: formatDateTime(user.created_at) },
-    { label: "Identificador", value: <span className="adm-num">{user.id}</span> },
+    { label: "Código da conta", value: <span className="adm-num">{user.id}</span> },
   ];
   if (user.deleted_at) items.push({ label: "Excluída em", value: formatDateTime(user.deleted_at) });
 

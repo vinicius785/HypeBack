@@ -118,13 +118,21 @@
 .pv .adm-trust-list .adm-trust-reason[data-effect="positive"] b { background: var(--adm-ok-bg); color: var(--adm-ok); }
 .pv .adm-trust-list .adm-trust-reason[data-effect="negative"] b { background: var(--adm-bad-bg); color: var(--adm-bad); }
 
-/* resumo do usuário: confiança e dados lado a lado em tela larga; cada cartão com a altura do seu conteúdo */
+/* Resumo do criador: as redes ocupam a linha inteira, e plano e confiança dividem a de baixo. */
+/* Plano e Confiança dividem a linha em partes iguais e terminam na mesma altura (`stretch`): são dois cartões
+   lado a lado, e um mais alto que o outro deixava a linha torta. O cartão das redes ocupa a linha inteira acima. */
 .pv .adm-users-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: stretch; }
-@media (min-width: 1280px) { .pv .adm-users-summary { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+@media (min-width: 1280px) {
+  .pv .adm-users-summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* o cartão que abre o Resumo do criador ocupa a linha inteira: é quem a pessoa é, não um dado ao lado de outro */
+  .pv .adm-users-presence { grid-column: 1 / -1; }
+}
 .pv .adm-users-summary > * { min-width: 0; }
 
-/* cabeçalho: e-mail e etiquetas na mesma linha, abaixo do nome */
-.pv .adm-users-id { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+
+
+/* cabeçalho: o e-mail numa linha e as etiquetas na seguinte, para elas não disputarem a linha com ele */
+.pv .adm-users-id { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .pv .adm-users-id-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 /* aviso do filtro local da lista (só quando ligado): vale só para as linhas da página carregada */
@@ -141,8 +149,25 @@
 .pv .adm-users-session > span { font-size: 13.5px; }
 .pv .adm-users-session small { font-size: 12px; font-variant-numeric: tabular-nums; }
 
-/* coluna da direita do resumo: dados da conta e redes sociais, uma abaixo da outra */
-.pv .adm-users-summary-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* a aba Conta empilha o cadastro, os vínculos e as sessões, no mesmo respiro dos cartões do Resumo.
+   Os três ocupam a mesma largura: cartões de larguras diferentes numa pilha deixam a borda esquerda serrilhada.
+   O que afastava o valor do rótulo era a coluna de 38% do kit, não a largura — é ela que muda aqui, e só nesta aba. */
+.pv .adm-users-stack { display: grid; gap: 20px; }
+
+/* O rótulo ocupa o que o texto pede, em vez dos 38% do kit: num cartão largo o valor ficava a meio palmo do
+   rótulo, que era parte do ar de formulário de sistema. Escopado nesta ficha e no cartão detalhado de plano;
+   a lista `.adm-kv` do kit, usada em 13 telas, segue como está. */
+.pv .adm-users-summary .adm-kv-row,
+.pv .adm-users-stack .adm-kv-row,
+.pv .adm-plan-facts .adm-kv-row { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); }
+
+/* o alcance do criador, em número grande, no alto do cartão de redes (mesmo porte das contagens do workspace) */
+.pv .adm-users-reach { margin: 0 0 16px; }
+.pv .adm-users-reach dt { color: var(--adm-text-muted); font-size: 13px; font-weight: 500; }
+.pv .adm-users-reach dd { margin: 4px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; }
+
+
 
 /* redes sociais do criador: ícone, @usuário (link para o perfil), seguidores */
 .pv .adm-users-nets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

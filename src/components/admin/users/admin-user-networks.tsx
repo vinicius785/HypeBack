@@ -43,7 +43,7 @@ function NetworkRow({ network }: { network: AdminCreatorListItem["networks"][num
  * Redes sociais conectadas pelo criador (ícone, @usuário com link para o perfil, seguidores e o total das ativas). Só
  * aparece para conta de criador. UGC é tipo de conteúdo, não rede: nunca vira linha.
  */
-export function AdminUserNetworks({ user }: { user: AdminUserDetail }) {
+export function AdminUserNetworks({ user, className }: { user: AdminUserDetail; className?: string }) {
   const { creator, isLoading, error, refetch } = useAdminCreatorNetworks(user);
   if (user.kind !== "creator") return null;
 
@@ -51,8 +51,18 @@ export function AdminUserNetworks({ user }: { user: AdminUserDetail }) {
   return (
     <AdminSection
       title="Redes sociais"
-      description={creator && networks.length > 0 ? `${formatInt(creator.followers_total)} seguidores nas redes ativas.` : "Redes que o criador conectou ao perfil."}
+      className={className}
+      description="Redes que o criador conectou ao perfil."
     >
+      {/* O alcance é a primeira coisa que se quer saber de um criador: vira número à vista, e não uma frase
+          na descrição do cartão. Só aparece quando a API mandou — nunca uma soma feita aqui.
+          Escrito como as contagens da ficha do workspace: rótulo acima, número embaixo, em `dl`. */}
+      {creator && networks.length > 0 ? (
+        <dl className="adm-users-reach">
+          <dt>Seguidores nas redes ativas</dt>
+          <dd className="adm-num">{formatInt(creator.followers_total)}</dd>
+        </dl>
+      ) : null}
       {isLoading ? (
         <p className="adm-muted" role="status">
           Carregando as redes…
