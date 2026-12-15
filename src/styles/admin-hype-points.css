@@ -64,18 +64,35 @@
 
 /* Itens do marketplace em cartões */
 .pv .adm-hp-grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.pv .adm-hp-itemcard { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--adm-r-lg, 22px); background: var(--adm-surface); box-shadow: inset 0 0 0 1.5px var(--adm-rule); transition: box-shadow .2s, transform .2s; }
+/* Superfície, raio e recorte vêm de `.adm-card .adm-card-flush` do kit — o cartão de conteúdo que vai de borda
+   a borda. Aqui ficam só a coluna, o contorno (que o kit não põe, e a área usa também em `.adm-hp-cover`) e a
+   transição. Antes isto reescrevia fundo e raio à mão, com um `22px` de reserva que contradizia o raio do tema. */
+.pv .adm-hp-itemcard { position: relative; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1.5px var(--adm-rule); transition: box-shadow .2s, transform .2s; }
 .pv .adm-hp-itemcard:hover { box-shadow: inset 0 0 0 2px var(--ink); }
 .pv .adm-hp-itemcard[data-off="true"] .adm-hp-itemcard-img img, .pv .adm-hp-itemcard[data-off="true"] .adm-hp-itemcard-body { opacity: .55; }
 .pv .adm-hp-itemcard-img { position: relative; display: grid; place-items: center; aspect-ratio: 1; background: color-mix(in srgb, var(--ink) 7%, #fff); color: var(--adm-text-muted); }
 .pv .adm-hp-itemcard-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pv .adm-hp-itemcard-tags { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 2; }
+/* Estas etiquetas ficam SOBRE a foto do item, e os tons do kit são feitos para superfície sólida: `brand` é um
+   tinte de 7% de opacidade (`--tint`) e `muted` é `--bg`, a cor do fundo da PÁGINA. Medido no cartão renderizado,
+   contra a área da foto: "Destaque" dava 2,8:1 e "Físico" 3,12:1 — abaixo de 4,5:1 já sobre o cinza do
+   espaço reservado, e sobre uma foto clara qualquer a etiqueta some de vez. Era isso que se via como etiqueta
+   transparente.
+   Aqui elas seguem o rótulo sobre capa que esta mesma folha já tem (`.adm-hp-cover em`, no alto do arquivo):
+   pílula sólida com texto branco. O destaque guarda a cor da marca, que é o que ele significa — branco sobre
+   `--brand` dá 5,01:1 — e as demais usam `--ink`, 20,38:1. O ponto do kit sai: sobre foto é ruído, e o
+   precedente não tem.
+   Quatro classes de propósito: as regras de tom do kit também somam três, e com empate quem decidiria seria a
+   ordem em que as folhas carregam. */
+.pv .adm-hp-itemcard .adm-hp-itemcard-tags .adm-badge { background: var(--ink); color: #fff; }
+.pv .adm-hp-itemcard .adm-hp-itemcard-tags .adm-badge[data-tone="brand"] { background: var(--brand); color: #fff; }
+.pv .adm-hp-itemcard .adm-hp-itemcard-tags .adm-badge::before { display: none; }
 .pv .adm-hp-itemcard-menu { position: absolute; right: 8px; top: 8px; z-index: 3; border-radius: 50%; background: var(--adm-surface); }
 .pv .adm-hp-itemcard-body { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
 .pv .adm-hp-itemcard-body b { font-size: 15px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere; }
 .pv .adm-hp-itemcard-body p { margin: 0; color: var(--adm-text-muted); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pv .adm-hp-itemcard-buy { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
-.pv .adm-hp-itemcard-buy strong { font-size: 17px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pv .adm-hp-itemcard-buy strong { font-size: 16px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .pv .adm-hp-itemcard-body small { color: var(--adm-text-muted); font-size: 12.5px; }
 .pv .adm-hp-itemcard-open { position: absolute; inset: 0; z-index: 1; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .pv .adm-hp-itemcard-open:focus-visible { outline: none; box-shadow: var(--adm-ring); }
@@ -90,8 +107,31 @@
 /* O corpo e a prévia rolam cada um por si. Sem a linha de altura fixa, a linha da grade é `auto`, cresce com o
    conteúdo e o `overflow-y` do corpo nunca entra em ação — o que passa é cortado pelo `overflow: hidden` do
    diálogo, sem barra de rolagem. É o mesmo conserto que o pop-up fez, e o passo 3 do item é mais alto que o dele. */
-.pv .ovd.adm-hp-dlg .ntw-m { grid-template-rows: minmax(0, 1fr); }
-.pv .ovd.adm-hp-dlg .ntw-pv { overflow-y: auto; scrollbar-width: thin; }
+/* O diálogo do item dentro da peça de diálogo do kit (`AdminDialog`): a moldura, o cabeçalho, o rodapé, o foco
+   preso e o Escape são dela. Aqui fica só o que o kit não tem — o corpo em duas colunas e o painel de prévia.
+   A prévia mostra o item DENTRO de uma moldura de celular (`.adm-phone`, 18px de recheio de cada lado), não o
+   cartão do Backoffice: ela representa a tela do app. O painel antigo vivia num diálogo de 1080px e tinha 320px,
+   com o celular em ~284. O maior tamanho da peça do kit é 720, então aqui o painel tem 260 e o celular fica em
+   ~224: a prévia diz a mesma coisa, menor. Foi o preço de usar a moldura do kit, e está anotado de propósito. */
+.pv .adm-hp-itemdlg { display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; }
+/* O corpo do kit rola inteiro; sem isto a trilha de passos sumiria ao rolar o formulário. O fundo NÃO entra
+   aqui: `.sh-seg` já tem o seu, opaco (`--bg`), e pintá-lo de branco apagava a pílula cinza que os 5 irmãos
+   mostram. A margem lateral de 26px era para a moldura antiga; o corpo do kit já traz o recheio, e somadas as
+   duas a trilha ficava mais estreita que os campos. */
+.pv .adm-hp-itemdlg > .sh-seg { position: sticky; top: 0; z-index: 1; margin-inline: 0; }
+.pv .adm-hp-itemdlg-m { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
+.pv .adm-hp-itemdlg-f { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pv .adm-hp-itemdlg-pv { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-left: 20px; border-left: 1.5px solid var(--line); }
+.pv .adm-hp-itemdlg-pl { color: var(--adm-text-muted); font-size: 12.5px; font-weight: 600; }
+/* Estreito, a prévia sai: 240px de cartão ao lado de um formulário espremido não mostra nem um nem outro. */
+@media (max-width: 720px) {
+  .pv .adm-hp-itemdlg-m { grid-template-columns: minmax(0, 1fr); }
+  .pv .adm-hp-itemdlg-pv { display: none; }
+}
+/* O kit estiliza `label` dentro de `.adm-field`. Estes são títulos de grupo: apontam para um conjunto por
+   `aria-labelledby`, não para um controle, então não podem ser `label`. Mesmos valores da regra do kit
+   (`.adm-field label`) — o kit não tem variante de título, e acrescentar uma mexeria em folha compartilhada. */
+.pv .adm-hp-itemdlg .adm-hp-field-lab { font-size: 13px; font-weight: 600; }
 
 /* Campo curto sozinho na coluna: o projeto escreve largura de campo em classe, como `.ntf-wh` faz com a hora. */
 .pv .adm-hp-short { max-width: 260px; }
