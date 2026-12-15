@@ -27,17 +27,18 @@ import "@/styles/admin-hype-points.css";
 function stockLabel(item: MarketItem): { text: string; tone: AdminBadgeTone } {
   // Item de cupom não se mede pelo campo de estoque: o que acaba são os códigos.
   if (item.digital_action?.kind === "coupon" && item.coupons_available !== undefined) {
-    if (item.coupons_available === 0) return { text: "Sem código", tone: "danger" as AdminBadgeTone };
+    if (item.coupons_available === 0) return { text: "Sem código", tone: "bad" };
     return { text: `${formatInt(item.coupons_available)} ${item.coupons_available === 1 ? "código" : "códigos"}`, tone: "ok" };
   }
   if (item.stock === null) return { text: "Ilimitado", tone: "muted" };
-  if (item.stock === 0) return { text: "Esgotado", tone: "danger" as AdminBadgeTone };
+  if (item.stock === 0) return { text: "Esgotado", tone: "bad" };
   return { text: `${formatInt(item.stock)} un.`, tone: "ok" };
 }
 
 /**
  * Marketplace (`/admin/marketplace`): o que o criador pode trocar por Hype Points. Benefícios digitais são entregues
- * sozinhos no resgate; produtos físicos viram pedidos. A API ainda não tem as rotas: a lista usa dados de exemplo.
+ * sozinhos no resgate; produtos físicos viram pedidos. A API ainda não tem as rotas: a lista nasce VAZIA e o que
+ * for criado vive só na memória desta aba (`admin-marketplace.ts`). Sem dados de exemplo de propósito: isto está no ar.
  */
 export function AdminMarketplacePage() {
   const capabilities = useAdminCapabilities();
@@ -97,7 +98,7 @@ export function AdminMarketplacePage() {
           {rows.map((item) => {
             const stock = stockLabel(item);
             return (
-              <li key={item.id} className="adm-hp-itemcard" data-off={item.active ? undefined : "true"}>
+              <li key={item.id} className="adm-card adm-card-flush adm-hp-itemcard" data-off={item.active ? undefined : "true"}>
                 <div className="adm-hp-itemcard-img">
                   {item.images[0] ? <img src={item.images[0].url} alt="" /> : <I n="image" />}
                   <span className="adm-hp-itemcard-tags">
