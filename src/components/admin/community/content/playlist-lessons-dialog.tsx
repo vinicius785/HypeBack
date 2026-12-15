@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   AdminDialog,
   AdminEmptyState,
   AdminErrorState,
-  AdminSkeleton,
+  AdminListSkeleton,
+  AdminSearchInput,
   adminErrorMessage,
   adminToast,
 } from "@/components/admin/platform";
@@ -28,6 +29,9 @@ function thumb(url: string | null): string | undefined {
  * Aulas. Excluir aula é outra ação, noutro lugar.
  *
  * Audiência e desbloqueios não aparecem aqui: a rota não os traz, e inventá-los na tela seria mentira.
+ *
+ * O número da linha é `index + 1`, não o `position` do servidor: depois de remoções o `position` pode ter buracos,
+ * e quem lê quer 1, 2, 3. A ordem vem pronta da rota.
  */
 export function PlaylistLessonsDialog({ playlist, onClose }: { playlist: CommunityPlaylist; onClose: () => void }) {
   const trilha = usePlaylistLessons(playlist.id);
@@ -35,12 +39,34 @@ export function PlaylistLessonsDialog({ playlist, onClose }: { playlist: Communi
   const { add, remove, reorder } = usePlaylistLessonMutations(playlist.id);
   const aulas = useMemo(() => trilha.data?.data ?? [], [trilha.data]);
   const ocupado = add.isPending || remove.isPending || reorder.isPending;
+  const [busca, setBusca] = useState("");
 
-  /** O que ainda pode entrar: o catálogo menos quem já está na trilha. */
-  const disponiveis = useMemo(() => {
-    const dentro = new Set(aulas.map((aula) => aula.id));
-    return (catalogo.data?.data ?? []).filter((aula) => !dentro.has(aula.id));
-  }, [catalogo.data, aulas]);
+  const corpo = useRef<HTMLDivElement>(null);
+  const cabeca = useRef<HTMLHeadingElement>(null);
+  const foco = useRef<string | null>(null);
+
+  /**
+   * Toda ação desabilita os botões enquanto grava, e o botão apertado leva o foco junto para o nada. Depois de
+   * gravar devolvemos o foco: ao mesmo botão, senão a outro da mesma linha (chegou na ponta), senão ao primeiro
+   * que sobrou (a aula saiu da lista), senão ao título da seção — que nunca some.
+   */
+  useEffect(() => {
+    if (ocupado) return;
+    const marca = foco.current;
+    if (!marca) return;
+    foco.current = null;
+    const raiz = corpo.current;
+    if (!raiz) return;
+    const id = marca.slice(marca.indexOf(":"));
+    for (const seletor of [`[data-foco="${marca}"]`, `[data-foco$="${id}"]`, "[data-foco]"]) {
+      const achado = Array.from(raiz.querySelectorAll<HTMLButtonElement>(seletor)).find((botao) => !botao.disabled);
+      if (achado) {
+        achado.focus();
+        return;
+      }
+    }
+    cabeca.current?.focus();
+  }, [ocupado, aulas]);
 
   const mover = async (from: number, to: number) => {
     if (to < 0 || to >= aulas.length) return;
@@ -54,23 +80,31 @@ export function PlaylistLessonsDialog({ playlist, onClose }: { playlist: Communi
     }
   };
 
-  const por = async (lessonId: string, titulo: string) => {
+  const por = async (lessonId: string) => {
     try {
       await add.mutateAsync(lessonId);
-      adminToast.success(`“${titulo}” entrou na playlist.`);
+      adminToast.success("Aula posta na playlist.");
     } catch (failure) {
       adminToast.error(adminErrorMessage(failure, "Não foi possível pôr a aula na playlist."));
     }
   };
 
-  const tirar = async (lessonId: string, titulo: string) => {
+  const tirar = async (lessonId: string) => {
     try {
       await remove.mutateAsync(lessonId);
-      adminToast.success(`“${titulo}” saiu da playlist. A aula continua na aba Aulas.`);
+      // O aviso diz o que Remover faz e o que NÃO faz: é a diferença entre esta ação e Excluir.
+      adminToast.success("Aula removida da playlist — ela continua na aba Aulas.");
     } catch (failure) {
       adminToast.error(adminErrorMessage(failure, "Não foi possível tirar a aula da playlist."));
     }
   };
+
+  /** O que ainda pode entrar: o catálogo menos quem já está na trilha, filtrado pela busca. */
+  const disponiveis = useMemo(() => {
+    const dentro = new Set(aulas.map((aula) => aula.id));
+    const termo = busca.trim().toLowerCase();
+    return (catalogo.data?.data ?? []).filter((aula) => !dentro.has(aula.id) && (termo === "" || aula.title.toLowerCase().includes(termo)));
+  }, [catalogo.data, aulas, busca]);
 
   return (
     <AdminDialog
@@ -81,18 +115,18 @@ export function PlaylistLessonsDialog({ playlist, onClose }: { playlist: Communi
       busy={ocupado}
       onClose={onClose}
       footer={
-        <button type="button" className="btn out" onClick={onClose}>
+        <button type="button" className="btn out" disabled={ocupado} onClick={onClose}>
           Fechar
         </button>
       }
     >
-      <div className="adm-plist-trilha">
+      <div className="adm-plist-trilha" ref={corpo}>
         <section>
-          <h3 className="adm-plist-h">Na playlist</h3>
+          <h3 className="adm-plist-h" ref={cabeca} tabIndex={-1}>
+            Na playlist
+          </h3>
           {trilha.isLoading ? (
-            <div aria-hidden="true">
-              <AdminSkeleton height={64} />
-            </div>
+            <AdminListSkeleton rows={3} ariaLabel="Carregando as aulas da playlist…" />
           ) : trilha.error ? (
             <AdminErrorState compact error={trilha.error} onRetry={() => void trilha.refetch()} retrying={trilha.isRefetching} />
           ) : aulas.length === 0 ? (
@@ -109,27 +143,30 @@ export function PlaylistLessonsDialog({ playlist, onClose }: { playlist: Communi
                     <button
                       type="button"
                       className="adm-iconbtn"
+                      data-foco={`cima:${aula.id}`}
                       aria-label={`Mover “${aula.title}” para cima`}
                       disabled={ocupado || index === 0}
-                      onClick={() => void mover(index, index - 1)}
+                      onClick={() => ((foco.current = `cima:${aula.id}`), void mover(index, index - 1))}
                     >
                       <I n="arrup" cls="sm" />
                     </button>
                     <button
                       type="button"
                       className="adm-iconbtn"
+                      data-foco={`baixo:${aula.id}`}
                       aria-label={`Mover “${aula.title}” para baixo`}
                       disabled={ocupado || index === aulas.length - 1}
-                      onClick={() => void mover(index, index + 1)}
+                      onClick={() => ((foco.current = `baixo:${aula.id}`), void mover(index, index + 1))}
                     >
                       <I n="arrdown" cls="sm" />
                     </button>
                     <button
                       type="button"
                       className="adm-iconbtn"
+                      data-foco={`tirar:${aula.id}`}
                       aria-label={`Remover “${aula.title}” da playlist`}
                       disabled={ocupado}
-                      onClick={() => void tirar(aula.id, aula.title)}
+                      onClick={() => ((foco.current = `tirar:${aula.id}`), void tirar(aula.id))}
                     >
                       <I n="x" cls="sm" />
                     </button>
@@ -142,20 +179,27 @@ export function PlaylistLessonsDialog({ playlist, onClose }: { playlist: Communi
 
         <section>
           <h3 className="adm-plist-h">Pôr na playlist</h3>
+          {/* A lista de aulas do Admin vem inteira, até 200 e sem paginação: não há "carregar mais" a fazer, mas
+              há o que buscar — 200 linhas dentro de um diálogo não se varrem com o olho. */}
+          <AdminSearchInput value={busca} onSearch={(valor) => setBusca(valor.trim())} placeholder="Buscar pelo título" label="Buscar aulas" />
           {catalogo.isLoading ? (
-            <div aria-hidden="true">
-              <AdminSkeleton height={64} />
-            </div>
+            <AdminListSkeleton rows={3} ariaLabel="Carregando as aulas…" />
           ) : catalogo.error ? (
             <AdminErrorState compact error={catalogo.error} onRetry={() => void catalogo.refetch()} retrying={catalogo.isRefetching} />
           ) : disponiveis.length === 0 ? (
             <AdminEmptyState
               compact
-              title={aulas.length > 0 ? "Todas as aulas já estão nesta playlist" : "Nenhuma aula cadastrada"}
-              description={aulas.length > 0 ? "Crie uma aula na aba Aulas para pôr mais." : "Crie a primeira aula na aba Aulas."}
+              title={busca.trim() !== "" ? "Nenhuma aula com esse título" : aulas.length > 0 ? "Todas as aulas já estão nesta playlist" : "Nenhuma aula cadastrada"}
+              description={
+                busca.trim() !== ""
+                  ? "Tente outra busca."
+                  : aulas.length > 0
+                    ? "Crie uma aula na aba Aulas para pôr mais."
+                    : "Crie a primeira aula na aba Aulas."
+              }
             />
           ) : (
-            <ul className="adm-plist-trilha-l" aria-label="Aulas que podem entrar">
+            <ul className="adm-plist-trilha-l" data-plain="true" aria-label="Aulas que podem entrar" aria-busy={ocupado ? true : undefined}>
               {disponiveis.map((aula) => {
                 const capa = thumb(aula.thumbnail_url);
                 return (
@@ -165,9 +209,10 @@ export function PlaylistLessonsDialog({ playlist, onClose }: { playlist: Communi
                     <button
                       type="button"
                       className="adm-iconbtn"
+                      data-foco={`por:${aula.id}`}
                       aria-label={`Pôr “${aula.title}” na playlist`}
                       disabled={ocupado}
-                      onClick={() => void por(aula.id, aula.title)}
+                      onClick={() => ((foco.current = `por:${aula.id}`), void por(aula.id))}
                     >
                       <I n="plus" cls="sm" />
                     </button>

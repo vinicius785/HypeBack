@@ -71,7 +71,7 @@ export function PlaylistCard({
           <div>
             <h3>{playlist.title}</h3>
             <small>
-              <button type="button" className="adm-plist-count" onClick={onLessons}>
+              <button type="button" className="adm-textbtn adm-plist-count" onClick={onLessons}>
                 {lessonsLabel(playlist.lessons_count)}
               </button>
             </small>
@@ -81,7 +81,7 @@ export function PlaylistCard({
             variant="ghost"
             ariaLabel={`Ações de “${playlist.title}”`}
             items={[
-              { id: "lessons", label: "Aulas", onSelect: onLessons },
+              { id: "lessons", label: "Ver aulas", onSelect: onLessons },
               { id: "edit", label: "Editar", onSelect: onEdit },
               playlist.active
                 ? { id: "archive", label: "Arquivar", onSelect: onArchive }
