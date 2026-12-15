@@ -155,10 +155,12 @@
    O que afastava o valor do rótulo era a coluna de 38% do kit, não a largura — é ela que muda aqui, e só nesta aba. */
 .pv .adm-users-stack { display: grid; gap: 20px; }
 
-/* A coluna do rótulo é fixa, em vez dos 38% do kit: num cartão de 700px aqueles 38% jogavam o valor a meio palmo
-   do rótulo, que era parte do ar de formulário de sistema. Fixa, e não `max-content`, porque cada linha é uma
-   grade sua: com `max-content` a linha de rótulo mais longo empurrava só o seu valor, e a coluna saía torta.
-   Um rótulo que não couber nos 160px ainda cresce — perde o alinhamento naquela linha, mas nunca corta a palavra.
+/* A coluna do rótulo tem piso de 160px, em vez dos 38% do kit: num cartão de 700px aqueles 38% jogavam o valor a
+   meio palmo do rótulo, que era parte do ar de formulário de sistema. Piso, e não só `max-content`, porque cada
+   linha é uma grade sua: com `max-content` sozinho a linha de rótulo mais longo empurrava só o seu valor, e a
+   coluna saía torta. Os 160px cabem o rótulo mais largo de hoje ("Última sessão usada", com o "i": 152,7px), de
+   modo que na prática todas as linhas partem do mesmo lugar; um rótulo maior ainda cresce — perde o alinhamento
+   naquela linha, mas nunca corta a palavra.
    O respiro entre as colunas segue sendo o do kit (16px); esta regra troca só a largura da primeira.
 
    De 561px para cima, e não sempre: abaixo disso o kit empilha rótulo e valor em uma coluna só
