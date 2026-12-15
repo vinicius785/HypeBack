@@ -155,12 +155,23 @@
    O que afastava o valor do rótulo era a coluna de 38% do kit, não a largura — é ela que muda aqui, e só nesta aba. */
 .pv .adm-users-stack { display: grid; gap: 20px; }
 
-/* O rótulo ocupa o que o texto pede, em vez dos 38% do kit: num cartão largo o valor ficava a meio palmo do
-   rótulo, que era parte do ar de formulário de sistema. Escopado nesta ficha e no cartão detalhado de plano;
-   a lista `.adm-kv` do kit, usada em 13 telas, segue como está. */
-.pv .adm-users-summary .adm-kv-row,
-.pv .adm-users-stack .adm-kv-row,
-.pv .adm-plan-facts .adm-kv-row { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); }
+/* A coluna do rótulo é fixa, em vez dos 38% do kit: num cartão de 700px aqueles 38% jogavam o valor a meio palmo
+   do rótulo, que era parte do ar de formulário de sistema. Fixa, e não `max-content`, porque cada linha é uma
+   grade sua: com `max-content` a linha de rótulo mais longo empurrava só o seu valor, e a coluna saía torta.
+   Um rótulo que não couber nos 160px ainda cresce — perde o alinhamento naquela linha, mas nunca corta a palavra.
+   O respiro entre as colunas segue sendo o do kit (16px); esta regra troca só a largura da primeira.
+
+   De 561px para cima, e não sempre: abaixo disso o kit empilha rótulo e valor em uma coluna só
+   (`admin-platform.css`, `max-width: 560px`). Esta regra é mais específica e estava desfazendo o empilhamento,
+   de modo que no celular a ficha voltava a ter duas colunas — e os 2px que lá são o respiro vertical do
+   empilhamento viravam o espaço entre rótulo e valor, que saíam colados.
+
+   Escopado nesta ficha e no cartão detalhado de plano; a lista `.adm-kv` do kit, usada em 13 telas, não muda. */
+@media (min-width: 561px) {
+  .pv .adm-users-summary .adm-kv-row,
+  .pv .adm-users-stack .adm-kv-row,
+  .pv .adm-plan-facts .adm-kv-row { grid-template-columns: minmax(160px, max-content) minmax(0, 1fr); }
+}
 
 /* o alcance do criador, em número grande, no alto do cartão de redes (mesmo porte das contagens do workspace) */
 .pv .adm-users-reach { margin: 0 0 16px; }
