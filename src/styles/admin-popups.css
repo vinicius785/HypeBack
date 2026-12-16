@@ -41,7 +41,7 @@
 .pv .adm-pop-card p { margin: 0; color: var(--pc-mut); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .pv .adm-pop-ic { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 4px; border-radius: 50%; background: color-mix(in srgb, var(--pc-ink) 9%, transparent); }
 .pv .adm-pop-img { width: calc(100% + 40px); margin: -26px -20px 6px; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
-.pv .adm-pop-btn { align-self: stretch; margin-top: 8px; padding: 13px 16px; border-radius: 99px; background: var(--pc-ink); color: var(--pc-bg); font-size: 14px; font-weight: 600; }
+.pv .adm-pop-btn { align-self: stretch; margin-top: 8px; padding: 13px 16px; border-radius: 99px; background: var(--pc-btn, #9e2cfa); color: var(--pc-btn-ink, #fff); font-size: 14px; font-weight: 600; }
 .pv .adm-pop-x { margin-top: 2px; color: var(--pc-mut); font-size: 12.5px; font-weight: 500; }
 
 /* passos do diálogo (padrão das notificações: `n4c`, `cm-in`, `lvf-*`) */
@@ -95,3 +95,46 @@
 /* selo do prêmio, logo acima do botão (no app aparece perto dele) */
 .pv .adm-pop-reward { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 5px 12px 5px 9px; border-radius: 99px; background: color-mix(in srgb, var(--pc-ink) 10%, transparent); color: var(--pc-ink); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
 .pv .adm-pop-reward + .adm-pop-btn { margin-top: 2px; }
+
+/* ---------------------------------------------------------------------------
+   Pop-up em dois modos
+   Os valores desta seção imitam o APP (moldura 4:5, 24 px livres nas bordas), não o kit do Admin:
+   a prévia existe para mostrar o que a pessoa vai ver no celular.
+   --------------------------------------------------------------------------- */
+
+/* A moldura 4:5 do upload: a folha compartilhada só desenha wide, tall e square. */
+.pv .adm-pop-img-f .adm-media-pv[data-ratio="portrait"] { width: min(100%, 220px); box-shadow: inset 0 0 0 1.5px var(--adm-rule); }
+
+/* Modo: dois cartões que explicam a escolha, porque ela decide o resto do passo. */
+.pv .adm-pop-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pv .adm-pop-modo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: var(--adm-r-md); background: var(--adm-surface); box-shadow: inset 0 0 0 1.5px var(--adm-rule); text-align: left; cursor: pointer; }
+.pv .adm-pop-modo b { font-size: 14px; font-weight: 700; }
+.pv .adm-pop-modo small { color: var(--adm-text-muted); font-size: 12.5px; line-height: 1.45; }
+.pv .adm-pop-modo[aria-checked="true"] { background: var(--tint); box-shadow: inset 0 0 0 2px var(--brand); }
+.pv .adm-pop-modo:disabled { opacity: .6; cursor: default; }
+.pv .adm-pop-modo:focus-visible, .pv .adm-pop-cor:focus-visible { box-shadow: var(--adm-ring); }
+
+/* Cor do botão: amostras do par, no mesmo molde dos seletores de Fundo e Ícone. */
+.pv .adm-pop-cores { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv .adm-pop-cor { display: grid; place-items: center; width: 44px; height: 36px; border-radius: var(--adm-r-md); box-shadow: inset 0 0 0 1.5px var(--adm-rule); font-size: 13px; font-weight: 700; cursor: pointer; }
+.pv .adm-pop-cor[data-app="true"], .pv .adm-pop-cor[data-livre="true"] { background: var(--adm-surface); color: var(--ink); }
+.pv .adm-pop-cor[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--brand), 0 0 0 3px var(--tint); }
+.pv .adm-pop-cor:disabled { opacity: .6; cursor: default; }
+.pv .adm-pop-cor-hex { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.pv .adm-pop-cor-aviso { display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.pv .adm-pop-cor-aviso .ico { flex: none; margin-top: 1px; }
+
+/* Arte: a imagem É o cartão. */
+.pv .adm-pop-card[data-arte="true"] { padding: 0; gap: 0; aspect-ratio: 4 / 5; justify-content: flex-end; }
+.pv .adm-pop-arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.pv .adm-pop-card[data-arte="true"] .adm-pop-btn { position: relative; z-index: 1; margin: 0 24px 10px; align-self: stretch; }
+.pv .adm-pop-card[data-arte="true"] .adm-pop-x { position: relative; z-index: 1; margin: 0 0 18px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+/* Sobre a arte, tudo que fica por cima se protege do mesmo jeito que o "Fechar": a imagem pode ser
+   de qualquer cor. */
+.pv .adm-pop-card[data-arte="true"] .adm-pop-reward { position: relative; z-index: 1; margin: 0 24px 8px; align-self: center; background: rgba(5, 5, 5, .55); color: #fff; }
+/* A faixa dos 24 px: ninguém mede borda a olho, então ela é desenhada. Branca com sombra escura,
+   porque a arte pode ser clara ou escura e esta é justamente a peça que precisa ser vista. */
+.pv .adm-pop-safe { position: absolute; inset: 24px; z-index: 1; border: 1px dashed rgba(255, 255, 255, .9); border-radius: 12px; box-shadow: 0 0 0 1px rgba(5, 5, 5, .45), inset 0 0 0 1px rgba(5, 5, 5, .45); pointer-events: none; }
+
+/* Modo arte ainda sem imagem: a moldura certa, vazia, dizendo o que falta. */
+.pv .adm-pop-arte-vazia { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); color: var(--adm-text-muted); font-size: 13px; font-weight: 600; }
