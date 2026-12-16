@@ -91,8 +91,8 @@ describe("PLATFORM_NAV (Admin da plataforma)", () => {
         [
           ["Pessoas", "/admin/users"],
           ["Campanhas", "/admin/campaigns"],
-          ["Financeiro", "/admin/financial"],
           ["Comunidade", "/admin/groups"],
+          ["Financeiro", "/admin/financial"],
         ],
       ],
       [

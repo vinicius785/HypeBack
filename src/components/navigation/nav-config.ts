@@ -115,6 +115,12 @@ const groupHref = (id: PlatformSectionGroupId): string => PLATFORM_SECTION_GROUP
 /**
  * Admin da plataforma. A Comunidade segue em `/admin/groups`. Os ícones são todos distintos entre si.
  * Pessoas junta telas parecidas numa entrada só, com abas (`PLATFORM_SECTION_GROUPS`).
+ *
+ * `pinned` só alimenta a barra do celular (`mobile-nav.tsx`), não a lateral. No celular ficam Dashboard, Pessoas e
+ * Denúncias: a fila de denúncias é a única com contagem, e é o que pede atenção de quem está longe da mesa.
+ * Financeiro saiu da barra para a gaveta — é trabalho de mesa, e três é o que a barra comporta: medido a 320px, com
+ * um quarto item fixo o rótulo do item aceso sai cortado ("Denú", "Finan"); com três ele cabe inteiro. O
+ * `WORKSPACE_NAV` tem quatro e corta "Campanhas" a 320px — é defeito de lá, não licença para repetir aqui.
  */
 export const PLATFORM_NAV: readonly NavSection[] = [
   {
@@ -128,8 +134,9 @@ export const PLATFORM_NAV: readonly NavSection[] = [
     items: [
       { id: "people", label: "Pessoas", icon: "users", href: groupHref("people"), pinned: true },
       { id: "campaigns", label: "Campanhas", icon: "mega", href: "/admin/campaigns" },
-      { id: "financial", label: "Financeiro", icon: "banknote", href: "/admin/financial", pinned: true },
       { id: "community", label: "Comunidade", icon: "navchat", href: "/admin/groups" },
+      // Financeiro fecha o grupo: é a consequência do que as três entradas acima movimentam, não um assunto ao lado.
+      { id: "financial", label: "Financeiro", icon: "banknote", href: "/admin/financial" },
     ],
   },
   {
@@ -139,7 +146,7 @@ export const PLATFORM_NAV: readonly NavSection[] = [
       { id: "support", label: "Atendimento", icon: "navsupport", href: "/admin/support" },
       // Fila de trabalho, como o Atendimento: a equipe entra, resolve e sai. Por isso em Operação, e não como
       // aba da Comunidade — a denúncia alcança live, mensagem e aula, que não são abas de lá.
-      { id: "reports", label: "Denúncias", icon: "flag", href: "/admin/denuncias", badge: "openReports" },
+      { id: "reports", label: "Denúncias", icon: "flag", href: "/admin/denuncias", pinned: true, badge: "openReports" },
       { id: "notifications", label: "Notificações", icon: "bell", href: "/admin/notifications" },
       { id: "popups", label: "Pop-ups", icon: "navpopup", href: "/admin/popups" },
       { id: "monitoring", label: "Monitoramento", icon: "navmonitor", href: "/admin/activity" },
