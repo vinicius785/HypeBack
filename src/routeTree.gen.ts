@@ -49,6 +49,7 @@ import { Route as privateadminAdminHealthRouteImport } from './screens/(private)
 import { Route as privateadminAdminHypePointsRouteImport } from './screens/(private)/(admin)/admin.hype-points'
 import { Route as privateadminAdminMarketplaceRouteImport } from './screens/(private)/(admin)/admin.marketplace'
 import { Route as privateadminAdminNotificationsRouteImport } from './screens/(private)/(admin)/admin.notifications'
+import { Route as privateadminAdminNovidadesRouteImport } from './screens/(private)/(admin)/admin.novidades'
 import { Route as privateadminAdminPedidosRouteImport } from './screens/(private)/(admin)/admin.pedidos'
 import { Route as privateadminAdminPlansRouteImport } from './screens/(private)/(admin)/admin.plans'
 import { Route as privateadminAdminPopupsRouteImport } from './screens/(private)/(admin)/admin.popups'
@@ -287,6 +288,12 @@ const privateadminAdminNotificationsRoute =
     path: '/admin/notifications',
     getParentRoute: () => privateadminLayoutRoute,
   } as any)
+const privateadminAdminNovidadesRoute =
+  privateadminAdminNovidadesRouteImport.update({
+    id: '/admin/novidades',
+    path: '/admin/novidades',
+    getParentRoute: () => privateadminLayoutRoute,
+  } as any)
 const privateadminAdminPedidosRoute =
   privateadminAdminPedidosRouteImport.update({
     id: '/admin/pedidos',
@@ -474,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/admin/hype-points': typeof privateadminAdminHypePointsRoute
   '/admin/marketplace': typeof privateadminAdminMarketplaceRoute
   '/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/admin/novidades': typeof privateadminAdminNovidadesRoute
   '/admin/pedidos': typeof privateadminAdminPedidosRoute
   '/admin/plans': typeof privateadminAdminPlansRoute
   '/admin/popups': typeof privateadminAdminPopupsRoute
@@ -536,6 +544,7 @@ export interface FileRoutesByTo {
   '/admin/hype-points': typeof privateadminAdminHypePointsRoute
   '/admin/marketplace': typeof privateadminAdminMarketplaceRoute
   '/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/admin/novidades': typeof privateadminAdminNovidadesRoute
   '/admin/pedidos': typeof privateadminAdminPedidosRoute
   '/admin/plans': typeof privateadminAdminPlansRoute
   '/admin/popups': typeof privateadminAdminPopupsRoute
@@ -603,6 +612,7 @@ export interface FileRoutesById {
   '/(private)/(admin)/admin/hype-points': typeof privateadminAdminHypePointsRoute
   '/(private)/(admin)/admin/marketplace': typeof privateadminAdminMarketplaceRoute
   '/(private)/(admin)/admin/notifications': typeof privateadminAdminNotificationsRoute
+  '/(private)/(admin)/admin/novidades': typeof privateadminAdminNovidadesRoute
   '/(private)/(admin)/admin/pedidos': typeof privateadminAdminPedidosRoute
   '/(private)/(admin)/admin/plans': typeof privateadminAdminPlansRoute
   '/(private)/(admin)/admin/popups': typeof privateadminAdminPopupsRoute
@@ -669,6 +679,7 @@ export interface FileRouteTypes {
     | '/admin/hype-points'
     | '/admin/marketplace'
     | '/admin/notifications'
+    | '/admin/novidades'
     | '/admin/pedidos'
     | '/admin/plans'
     | '/admin/popups'
@@ -731,6 +742,7 @@ export interface FileRouteTypes {
     | '/admin/hype-points'
     | '/admin/marketplace'
     | '/admin/notifications'
+    | '/admin/novidades'
     | '/admin/pedidos'
     | '/admin/plans'
     | '/admin/popups'
@@ -797,6 +809,7 @@ export interface FileRouteTypes {
     | '/(private)/(admin)/admin/hype-points'
     | '/(private)/(admin)/admin/marketplace'
     | '/(private)/(admin)/admin/notifications'
+    | '/(private)/(admin)/admin/novidades'
     | '/(private)/(admin)/admin/pedidos'
     | '/(private)/(admin)/admin/plans'
     | '/(private)/(admin)/admin/popups'
@@ -1112,6 +1125,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof privateadminAdminNotificationsRouteImport
       parentRoute: typeof privateadminLayoutRoute
     }
+    '/(private)/(admin)/admin/novidades': {
+      id: '/(private)/(admin)/admin/novidades'
+      path: '/admin/novidades'
+      fullPath: '/admin/novidades'
+      preLoaderRoute: typeof privateadminAdminNovidadesRouteImport
+      parentRoute: typeof privateadminLayoutRoute
+    }
     '/(private)/(admin)/admin/pedidos': {
       id: '/(private)/(admin)/admin/pedidos'
       path: '/admin/pedidos'
@@ -1378,6 +1398,7 @@ interface privateadminLayoutRouteChildren {
   privateadminAdminHypePointsRoute: typeof privateadminAdminHypePointsRoute
   privateadminAdminMarketplaceRoute: typeof privateadminAdminMarketplaceRoute
   privateadminAdminNotificationsRoute: typeof privateadminAdminNotificationsRoute
+  privateadminAdminNovidadesRoute: typeof privateadminAdminNovidadesRoute
   privateadminAdminPedidosRoute: typeof privateadminAdminPedidosRoute
   privateadminAdminPlansRoute: typeof privateadminAdminPlansRoute
   privateadminAdminPopupsRoute: typeof privateadminAdminPopupsRoute
@@ -1402,6 +1423,7 @@ const privateadminLayoutRouteChildren: privateadminLayoutRouteChildren = {
   privateadminAdminHypePointsRoute: privateadminAdminHypePointsRoute,
   privateadminAdminMarketplaceRoute: privateadminAdminMarketplaceRoute,
   privateadminAdminNotificationsRoute: privateadminAdminNotificationsRoute,
+  privateadminAdminNovidadesRoute: privateadminAdminNovidadesRoute,
   privateadminAdminPedidosRoute: privateadminAdminPedidosRoute,
   privateadminAdminPlansRoute: privateadminAdminPlansRoute,
   privateadminAdminPopupsRoute: privateadminAdminPopupsRoute,

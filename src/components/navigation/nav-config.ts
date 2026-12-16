@@ -139,6 +139,9 @@ export const PLATFORM_NAV: readonly NavSection[] = [
       { id: "reports", label: "Denúncias", icon: "flag", href: "/admin/denuncias", badge: "openReports" },
       { id: "notifications", label: "Notificações", icon: "bell", href: "/admin/notifications" },
       { id: "popups", label: "Pop-ups", icon: "navpopup", href: "/admin/popups" },
+      // A terceira coisa que a equipe publica para quem usa o app, ao lado de Notificações e Pop-ups.
+      // Não é aba de Pop-ups: o pop-up interrompe uma vez e some; esta tela fica e a pessoa volta nela.
+      { id: "release-notes", label: "Novidades", icon: "sparkles", href: "/admin/novidades" },
       { id: "monitoring", label: "Monitoramento", icon: "navmonitor", href: "/admin/activity" },
     ],
   },

@@ -1,0 +1,39 @@
+/* Novidades do app — o que a tela tem de próprio: a célula da versão na lista, o aviso de cadeado e a
+   lista ordenada de itens dentro do diálogo. O resto vem do kit (`admin-platform.css`).
+   Espaçamento na base de 2 px do Admin; tipo na escala de fato dele (12.5 / 13.5). */
+
+.pv .adm-rn-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pv .adm-rn-cell b { font-size: 13.5px; font-weight: 600; }
+.pv .adm-rn-cell small { color: var(--adm-text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Linha discreta de quem só acompanha, no molde de Denúncias e Pedidos. */
+.pv .adm-rn-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; color: var(--adm-text-muted); font-size: 13px; }
+
+.pv .adm-rn-form { display: flex; flex-direction: column; gap: 20px; }
+
+.pv .adm-rn-sec { display: flex; flex-direction: column; gap: 12px; }
+.pv .adm-rn-sec header { display: flex; align-items: baseline; gap: 12px; }
+.pv .adm-rn-sec h3 { margin: 0; font-size: 14px; font-weight: 600; }
+
+.pv .adm-rn-vazio { margin: 0; padding: 16px; border: 1.5px dashed var(--line); border-radius: var(--adm-r-md); color: var(--adm-text-muted); font-size: 13px; text-align: center; }
+
+/* A lista ordenada: número, campo, categoria e os três botões. Mesmo desenho da trilha das
+   playlists, que é a peça mais próxima da casa — lá cada ação é uma requisição, aqui é estado. */
+.pv .adm-rn-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pv .adm-rn-items li { display: flex; align-items: flex-start; gap: 10px; padding: 8px; border: 1.5px solid var(--line); border-radius: var(--adm-r-md); }
+.pv .adm-rn-n { min-width: 20px; padding-top: 14px; color: var(--adm-text-muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pv .adm-rn-campo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pv .adm-rn-kind { flex: none; width: 150px; }
+
+/* O botão do kit tem 36 px; na lista ele sobe para o alvo de toque, como a trilha das playlists faz. */
+.pv .adm-rn-items .adm-iconbtn { width: var(--adm-hit); height: var(--adm-hit); margin-top: 2px; }
+.pv .adm-rn-items .adm-iconbtn:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+
+/* Tela estreita: a categoria desce para a linha de baixo em vez de espremer o campo de texto. */
+@media (max-width: 640px) {
+  .pv .adm-rn-items li { flex-wrap: wrap; }
+  /* A categoria vem logo depois do campo, e os botões atrás dela: sem o `order` deles, ela cairia
+     para o fim da linha, longe do texto a que pertence. */
+  .pv .adm-rn-kind { width: 100%; order: 1; }
+  .pv .adm-rn-items .adm-iconbtn { order: 2; }
+}
