@@ -9,6 +9,8 @@ const ctx = vi.hoisted(() => ({
   selectWorkspace: vi.fn(),
   user: { name: "Vini", email: "vini@hype.com", is_platform_admin: true } as Record<string, unknown>,
   accountType: "brand" as string,
+  openReports: undefined as number | undefined,
+  campaigns: [] as { status: string }[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -25,8 +27,8 @@ vi.mock("@/contexts/workspace-context", () => {
   };
 });
 vi.mock("@/hooks/admin/use-admin-security", () => ({ useSecuritySummary: () => ({ data: undefined }) }));
-vi.mock("@/hooks/admin/use-admin-community-reports", () => ({ useOpenReportsCount: () => ({ data: undefined }) }));
-vi.mock("@/hooks/use-campaigns", () => ({ useCampaigns: () => ({ data: [] }) }));
+vi.mock("@/hooks/admin/use-admin-community-reports", () => ({ useOpenReportsCount: () => ({ data: ctx.openReports }) }));
+vi.mock("@/hooks/use-campaigns", () => ({ useCampaigns: () => ({ data: ctx.campaigns }) }));
 vi.mock("@/shared/services/auth", () => ({ logout: vi.fn() }));
 
 import { MobileNav } from "./mobile-nav";
@@ -37,6 +39,8 @@ beforeEach(() => {
   ctx.selectWorkspace.mockReset();
   ctx.user = { name: "Vini", email: "vini@hype.com", is_platform_admin: true };
   ctx.accountType = "brand";
+  ctx.openReports = undefined;
+  ctx.campaigns = [];
 });
 
 describe("MobileNav no escopo da plataforma", () => {
@@ -249,5 +253,37 @@ describe("MobileNav: a gaveta 'Mais' se comporta como diálogo modal", () => {
   it("montar a barra não rouba o foco da página (o foco só volta ao 'Mais' depois de ter aberto a gaveta)", () => {
     render(<MobileNav scope="platform" />);
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("o selo com número no celular", () => {
+  it("o item da gaveta leva o número, e o 'Mais' avisa que há algo lá dentro", async () => {
+    ctx.openReports = 3;
+    render(<MobileNav scope="platform" />);
+
+    // Antes de abrir: o aviso está no próprio botão, senão só se descobre a fila abrindo a gaveta.
+    expect(screen.getByRole("button", { name: "Mais opções (há itens esperando)" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções (há itens esperando)" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Mais opções" }));
+    const denuncias = sheet.getByRole("button", { name: "Denúncias (3)" });
+    expect(within(denuncias).getByText("3")).toBeInTheDocument();
+  });
+
+  it("sem fila, nem ponto no 'Mais' nem número no item", async () => {
+    render(<MobileNav scope="platform" />);
+    expect(screen.getByRole("button", { name: "Mais opções" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Mais opções" }));
+    expect(sheet.getByRole("button", { name: "Denúncias" })).toBeInTheDocument();
+  });
+
+  it("um item fixo na barra também leva o número", () => {
+    ctx.campaigns = [{ status: "active" }, { status: "published" }];
+    render(<MobileNav scope="workspace" />);
+    const bar = within(screen.getByRole("navigation", { name: "Navegação principal" }));
+    const campanhas = bar.getByRole("button", { name: "Campanhas (2)" });
+    expect(within(campanhas).getByText("2")).toBeInTheDocument();
   });
 });

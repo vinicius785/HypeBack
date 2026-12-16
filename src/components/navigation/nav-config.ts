@@ -57,6 +57,9 @@ export interface NavSection {
 /**
  * Workspace (clientes). O "Backoffice" é a porta para o Admin da plataforma e só existe para quem é da equipe
  * Hype: sem ele, o cliente nunca vê a palavra. A estrutura do Admin não é replicada aqui.
+ *
+ * Os ícones são todos distintos entre si, como no Admin. `box` e `navbrands` são o mesmo desenho (Package) no mapa
+ * de `ui.tsx`: Marcas usa o nome que a descreve, e Franquias usa `navstore` (a unidade da rede).
  */
 export const WORKSPACE_NAV: readonly NavSection[] = [
   {
@@ -68,11 +71,11 @@ export const WORKSPACE_NAV: readonly NavSection[] = [
     id: "campanhas",
     label: "Gestão de campanhas",
     items: [
-      { id: "brands", label: "Marcas", icon: "box", href: "/brands", permission: "campaigns_read", agencyOnly: true, teamOnly: true },
+      { id: "brands", label: "Marcas", icon: "navbrands", href: "/brands", permission: "campaigns_read", agencyOnly: true, teamOnly: true },
       // Tarefas e entregas do time da agência; reaproveita as permissões de campanha (ver `docs/agency-projects-spec.md`).
       { id: "projects", label: "Projetos", icon: "navprojects", href: "/projects", permission: "campaigns_read", agencyOnly: true, teamOnly: true },
       { id: "campaigns", label: "Campanhas", icon: "mega", href: "/campaigns", permission: "campaigns_read", pinned: true, badge: "activeCampaigns" },
-      { id: "franchise", label: "Franquias", icon: "navbrands", href: "/franchise", franchise: true },
+      { id: "franchise", label: "Franquias", icon: "navstore", href: "/franchise", franchise: true },
       { id: "creators", label: "Criadores", icon: "users", href: "/creators", permission: "catalog_read", pinned: true, teamOnly: true },
       { id: "lives", label: "Comunidade", icon: "navchat", href: "/lives", permission: "community_lives_read", planAnyOf: ["lives_campanha", "comunidade_grupo_campanha"] },
     ],

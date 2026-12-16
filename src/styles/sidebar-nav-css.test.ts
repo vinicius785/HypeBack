@@ -64,6 +64,21 @@ describe("menu lateral (CSS)", () => {
     expect(rail).toMatch(/\.pv \.side \.sb-nav h6\s*\{[^}]*display:\s*none/);
   });
 
+  it("no celular o selo com número é ancorado no ícone, e o 'Mais' avisa com ponto em vez de um total", () => {
+    // O botão aceso estica para caber o rótulo; preso à borda, o número cairia sobre a palavra.
+    expect(rule(".pv nav.bnav .bn-ic {")).toMatch(/position:\s*relative/);
+    const forma = rule(".pv nav.bnav .n, .pv .bms-t .n {");
+    expect(forma).toMatch(/position:\s*absolute/);
+    // O selo da barra mora dentro de um `<i>`: sem isto o número sai em itálico (já saiu uma vez).
+    expect(forma).toMatch(/font-style:\s*normal/);
+    // Ponto redondo, sem número: somar as filas seria inventar uma contagem que o servidor não entrega.
+    const ponto = rule(".pv nav.bnav .dot {");
+    expect(ponto).toMatch(/border-radius:\s*50%/);
+    expect(ponto).not.toMatch(/font-size/);
+    // Na gaveta a célula é de meia largura: ao lado do rótulo o selo estourava a coluna, então fica sobre o ícone.
+    expect(rule(".pv .bms-t > span {")).toMatch(/position:\s*relative/);
+  });
+
   it("a lista de workspaces abre para o lado, com largura própria, no trilho de 84px", () => {
     const rail = css.slice(css.indexOf("@media (max-width: 1100px)"));
     expect(rail).toMatch(/\.pv \.side \.wsl\s*\{[^}]*width:\s*\d+px/);
