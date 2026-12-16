@@ -25,6 +25,7 @@ vi.mock("@/contexts/workspace-context", () => {
   };
 });
 vi.mock("@/hooks/admin/use-admin-security", () => ({ useSecuritySummary: () => ({ data: undefined }) }));
+vi.mock("@/hooks/admin/use-admin-community-reports", () => ({ useOpenReportsCount: () => ({ data: undefined }) }));
 vi.mock("@/hooks/use-campaigns", () => ({ useCampaigns: () => ({ data: [] }) }));
 vi.mock("@/shared/services/auth", () => ({ logout: vi.fn() }));
 

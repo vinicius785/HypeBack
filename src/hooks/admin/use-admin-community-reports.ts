@@ -20,6 +20,8 @@ export interface ReportsListParams {
 export const communityReportKeys = {
   all: ["admin", "community", "reports"] as const,
   list: (params: ReportsListParams) => [...communityReportKeys.all, params] as const,
+  // String na posição em que a lista põe um objeto: nunca coincidem, e o prefixo `all` invalida as duas juntas.
+  openCount: () => [...communityReportKeys.all, "open-count"] as const,
 };
 
 export function useCommunityReports(params: ReportsListParams) {
@@ -51,4 +53,24 @@ export function useReportActions() {
       onSuccess: refresh,
     }),
   };
+}
+
+/**
+ * Só o NÚMERO de denúncias abertas, para o selo do item no menu.
+ *
+ * Não há rota de contagem, e não precisa: a fila pedida com `per_page: 1` devolve o total no `meta`, então vem
+ * uma denúncia no corpo em vez da lista inteira. Isto roda em toda página do Admin — daí o `staleTime` largo. Sem `refetchInterval`: a barra lateral fica
+ * montada enquanto se navega pelo Admin, então nada aqui remonta; o número se refaz quando a fila é mexida
+ * (as mutações invalidam o prefixo) e quando a janela volta ao foco. Fila de 24 h não precisa de mais.
+ */
+export function useOpenReportsCount(options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: communityReportKeys.openCount(),
+    queryFn: ({ signal }) =>
+      adminGetEnvelope<CommunityReport[], CommunityReportsMeta>(REPORTS, { status: "open", page: 1, per_page: 1 }, { signal }),
+    // Sem `meta` não há número: o selo some, em vez de mostrar um zero que o servidor não disse.
+    select: (envelope) => envelope.meta?.total,
+    enabled: options.enabled ?? true,
+    staleTime: 60_000,
+  });
 }
