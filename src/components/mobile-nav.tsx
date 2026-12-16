@@ -59,6 +59,8 @@ export function MobileNav({ scope = "workspace" }: { scope?: NavScope }) {
     .filter((section) => section.items.length > 0);
   // Foco inicial da gaveta: o primeiro item de navegação (e não o seletor de workspace, que vem antes no DOM).
   const firstNavId = extraSections[0]?.items[0]?.id;
+  // Sem isto, o número de um item da gaveta só aparece depois de abrir a gaveta.
+  const escondidoComSelo = extraSections.some((section) => section.items.some((item) => item.count));
   const extraHrefs = [...extraSections.flatMap((section) => section.items.map((item) => item.href)), "/settings", "/workspace"];
   const moreOn = open || extraHrefs.some((href) => isOn(href));
 
@@ -77,11 +79,16 @@ export function MobileNav({ scope = "workspace" }: { scope?: NavScope }) {
             key={item.id}
             type="button"
             className={isOn(item.href) && !open ? "on" : ""}
-            aria-label={item.label}
+            aria-label={item.count ? `${item.label} (${item.count})` : item.label}
             aria-current={isOn(item.href) ? "page" : undefined}
             onClick={() => go(item.href)}
           >
-            <I n={item.icon} />
+            {/* O selo mora junto do ícone: o botão aceso estica para caber o rótulo, e preso à borda o número
+                cairia sobre a palavra. A barra já estourava a ≤420px (ver sidebar-nav.css). */}
+            <i className="bn-ic">
+              <I n={item.icon} />
+              {item.count ? <b className="n">{item.count}</b> : null}
+            </i>
             <span>{item.label}</span>
           </button>
         ))}
@@ -89,13 +96,17 @@ export function MobileNav({ scope = "workspace" }: { scope?: NavScope }) {
           ref={moreRef}
           type="button"
           className={moreOn ? "on" : ""}
-          aria-label="Mais opções"
+          aria-label={escondidoComSelo ? "Mais opções (há itens esperando)" : "Mais opções"}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={sheetId}
           onClick={() => setOpen((v) => !v)}
         >
-          <I n="more" />
+          {/* Ponto, não número: somar denúncias com alertas de segurança seria inventar uma contagem que não existe. */}
+          <i className="bn-ic">
+            <I n="more" />
+            {escondidoComSelo ? <i className="dot" aria-hidden="true" /> : null}
+          </i>
           <span>Mais</span>
         </button>
       </nav>
@@ -151,11 +162,15 @@ export function MobileNav({ scope = "workspace" }: { scope?: NavScope }) {
                     type="button"
                     className={`bms-t${isOn(item.href) ? " on" : ""}`}
                     aria-current={isOn(item.href) ? "page" : undefined}
+                    aria-label={item.count ? `${item.label} (${item.count})` : undefined}
                     data-adm-autofocus={item.id === firstNavId ? "" : undefined}
                     onClick={() => go(item.href)}
                   >
                     <span>
                       <I n={item.icon} cls="sm" />
+                      {/* Sobre o ícone, como na barra: a célula tem meia largura e o selo ao lado do rótulo
+                          empurrava a coluna até estourar a gaveta. */}
+                      {item.count ? <b className="n">{item.count}</b> : null}
                     </span>
                     {item.label}
                   </button>

@@ -87,6 +87,31 @@
   .pv .side .me .me-out { display: grid; width: 38px; height: 34px; }
 }
 
+/* O selo com número no celular. A sidebar herda `.nav .n` (prototype.css); a barra e a gaveta ficam fora de `.nav`,
+   então sem estas regras o número era desenhado sem estilo nenhum.
+   Na barra o selo é ancorado no ÍCONE (`.bn-ic`), nunca na borda do botão: o item aceso ganha rótulo e estica
+   (`prototype.css`, `.bnav button.on`), e Campanhas — o único item fixo com contagem — fica aceso justamente na
+   tela dele, então um selo preso à direita cairia sobre a palavra em vez de ficar sobre o ícone. */
+.pv nav.bnav .bn-ic { position: relative; display: inline-flex; flex: none; }
+/* A forma do selo é a mesma nos dois lugares; só a âncora e as cores mudam, logo abaixo.
+   `font-style: normal` porque o selo da barra mora dentro de um `<i>`, que é itálico por padrão: é o mesmo cuidado
+   que `prototype.css` toma em `.pv .round .cb`, e fica no próprio selo, não no que o embrulha. */
+.pv nav.bnav .n, .pv .bms-t .n { position: absolute; min-width: 16px; padding: 1px 5px; border-radius: 999px;
+  font-size: 10px; line-height: 14px; font-weight: 700; font-style: normal; text-align: center; }
+/* `right: -4px`: o item aceso abre 8px entre o ícone e o rótulo (`prototype.css`, `.bnav button.on span`); mais do
+   que isto e o selo encosta na palavra. Medido a 375px com o rótulo "Campanhas". */
+.pv nav.bnav .n { top: -6px; right: -4px; background: #fff; color: var(--ink); }
+/* O "Mais" guarda os itens da gaveta: o ponto avisa que há algo esperando lá dentro, sem fingir um total. O nome é o
+   que o projeto já dá a esse papel (`.pv .round .dot`); a cor é a da barra preta, não a de marca sobre branco. */
+.pv nav.bnav .dot { position: absolute; top: -2px; right: -4px; width: 6px; height: 6px; border-radius: 50%;
+  background: #fff; }
+/* Na gaveta o selo também fica sobre o ícone, e não ao lado do rótulo como na barra lateral: a célula é de meia
+   largura (`prototype.css`, `.bms-sc > div`), e ao lado do rótulo o selo empurrava a coluna e estourava a gaveta
+   (medido a 375px de largura: 412px de conteúdo num espaço de 343px). Sobre o ícone ele não ocupa largura nenhuma. */
+.pv .bms-t > span { position: relative; }
+.pv .bms-t .n { top: -2px; right: -4px; background: var(--ink); color: #fff; }
+.pv .bms-t.on .n { background: #fff; color: var(--ink); }
+
 /* Barra inferior em telas estreitas (<=420): 4 ícones + o item ativo com rótulo estouravam a barra e cortavam o texto
    ("Financeir", "Workspac"). Folgas menores e rótulo com mais espaço; vale para o app e para o Admin. */
 @media (max-width: 420px) {

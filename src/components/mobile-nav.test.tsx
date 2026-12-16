@@ -9,6 +9,9 @@ const ctx = vi.hoisted(() => ({
   selectWorkspace: vi.fn(),
   user: { name: "Vini", email: "vini@hype.com", is_platform_admin: true } as Record<string, unknown>,
   accountType: "brand" as string,
+  openReports: undefined as number | undefined,
+  securityAlerts: undefined as number | undefined,
+  campaigns: [] as { status: string }[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -24,9 +27,9 @@ vi.mock("@/contexts/workspace-context", () => {
     useWorkspacePermissions: () => ({ campaigns_read: true, catalog_read: true, community_lives_read: true, financial_read: true }),
   };
 });
-vi.mock("@/hooks/admin/use-admin-security", () => ({ useSecuritySummary: () => ({ data: undefined }) }));
-vi.mock("@/hooks/admin/use-admin-community-reports", () => ({ useOpenReportsCount: () => ({ data: undefined }) }));
-vi.mock("@/hooks/use-campaigns", () => ({ useCampaigns: () => ({ data: [] }) }));
+vi.mock("@/hooks/admin/use-admin-security", () => ({ useSecuritySummary: () => ({ data: ctx.securityAlerts === undefined ? undefined : { unseen: ctx.securityAlerts } }) }));
+vi.mock("@/hooks/admin/use-admin-community-reports", () => ({ useOpenReportsCount: () => ({ data: ctx.openReports }) }));
+vi.mock("@/hooks/use-campaigns", () => ({ useCampaigns: () => ({ data: ctx.campaigns }) }));
 vi.mock("@/shared/services/auth", () => ({ logout: vi.fn() }));
 
 import { MobileNav } from "./mobile-nav";
@@ -37,16 +40,19 @@ beforeEach(() => {
   ctx.selectWorkspace.mockReset();
   ctx.user = { name: "Vini", email: "vini@hype.com", is_platform_admin: true };
   ctx.accountType = "brand";
+  ctx.openReports = undefined;
+  ctx.securityAlerts = undefined;
+  ctx.campaigns = [];
 });
 
 describe("MobileNav no escopo da plataforma", () => {
-  it("a barra leva Dashboard, Pessoas e Financeiro (mais o 'Mais')", () => {
+  it("a barra leva Dashboard, Pessoas e Denúncias (mais o 'Mais'): a fila vem antes do Financeiro, que é de mesa", () => {
     render(<MobileNav scope="platform" />);
     const bar = within(screen.getByRole("navigation", { name: "Navegação principal" }));
     expect(bar.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Dashboard",
       "Pessoas",
-      "Financeiro",
+      "Denúncias",
       "Mais opções",
     ]);
     expect(bar.getByRole("button", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
@@ -64,11 +70,11 @@ describe("MobileNav no escopo da plataforma", () => {
     expect(sheet.getByText("Gestão da plataforma")).toBeInTheDocument();
     // a Equipe é uma aba de Pessoas (que está na barra): não tem item próprio na gaveta
     expect(sheet.queryByRole("button", { name: "Equipe" })).not.toBeInTheDocument();
-    for (const label of ["Campanhas", "Comunidade", "Atendimento", "Monitoramento"]) {
+    for (const label of ["Campanhas", "Comunidade", "Financeiro", "Atendimento", "Monitoramento"]) {
       expect(sheet.getByRole("button", { name: label })).toBeInTheDocument();
     }
     // o que está na barra não repete na gaveta
-    for (const label of ["Dashboard", "Pessoas", "Financeiro"]) {
+    for (const label of ["Dashboard", "Pessoas", "Denúncias"]) {
       expect(sheet.queryByRole("button", { name: label })).not.toBeInTheDocument();
     }
     // nada de workspace: escolher um mexeria no workspaceId guardado
@@ -249,5 +255,60 @@ describe("MobileNav: a gaveta 'Mais' se comporta como diálogo modal", () => {
   it("montar a barra não rouba o foco da página (o foco só volta ao 'Mais' depois de ter aberto a gaveta)", () => {
     render(<MobileNav scope="platform" />);
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("o selo com número no celular", () => {
+  it("o item da gaveta leva o número, e o 'Mais' avisa que há algo lá dentro", async () => {
+    // Segurança fica na gaveta (Administração); Denúncias subiu para a barra.
+    ctx.securityAlerts = 3;
+    render(<MobileNav scope="platform" />);
+
+    // Antes de abrir: o aviso está no próprio botão, senão só se descobre a fila abrindo a gaveta.
+    expect(screen.getByRole("button", { name: "Mais opções (há itens esperando)" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções (há itens esperando)" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Mais opções" }));
+    const seguranca = sheet.getByRole("button", { name: "Segurança (3)" });
+    expect(within(seguranca).getByText("3")).toBeInTheDocument();
+  });
+
+  it("sem fila, nem ponto no 'Mais' nem número no item", async () => {
+    render(<MobileNav scope="platform" />);
+    expect(screen.getByRole("button", { name: "Mais opções" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Mais opções" }));
+    expect(sheet.getByRole("button", { name: "Segurança" })).toBeInTheDocument();
+  });
+
+  it("quem é da equipe mas não administra não vê o ponto: nada escondido tem contagem para essa pessoa", async () => {
+    // Segurança é o único item escondido com contagem, e só o administrador a enxerga. Sem ela, o "Mais" não avisa.
+    ctx.user = { name: "Vini", email: "vini@hype.com", is_platform_admin: false, is_platform_staff: true };
+    ctx.securityAlerts = 5;
+    render(<MobileNav scope="platform" />);
+
+    expect(screen.getByRole("button", { name: "Mais opções" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Mais opções" }));
+    expect(sheet.queryByRole("button", { name: /Segurança/ })).not.toBeInTheDocument();
+  });
+
+  it("a fila de denúncias leva o número na própria barra do Admin", () => {
+    ctx.openReports = 4;
+    render(<MobileNav scope="platform" />);
+    const bar = within(screen.getByRole("navigation", { name: "Navegação principal" }));
+    const denuncias = bar.getByRole("button", { name: "Denúncias (4)" });
+    expect(within(denuncias).getByText("4")).toBeInTheDocument();
+    // a contagem da barra não acende o aviso do "Mais": não há nada escondido esperando
+    expect(bar.getByRole("button", { name: "Mais opções" })).toBeInTheDocument();
+  });
+
+  it("um item fixo na barra também leva o número", () => {
+    ctx.campaigns = [{ status: "active" }, { status: "published" }];
+    render(<MobileNav scope="workspace" />);
+    const bar = within(screen.getByRole("navigation", { name: "Navegação principal" }));
+    const campanhas = bar.getByRole("button", { name: "Campanhas (2)" });
+    expect(within(campanhas).getByText("2")).toBeInTheDocument();
   });
 });
