@@ -1,6 +1,8 @@
 /** Pop-ups de abertura do app (`/admin/popups`). Contrato: `docs/prompt-popup-painel.md` da API. */
 
 export type PopupStatus = "scheduled" | "live" | "expired";
+/** Moldura do pop-up no app: `card` monta o cartão; `art` é a imagem ocupando tudo. */
+export type PopupLayout = "card" | "art";
 export type PopupAudience = "all" | "campaign";
 
 /** Mesmo contrato de destino das notificações. */
@@ -16,6 +18,12 @@ export interface Popup {
   title: string;
   body: string | null;
   image_url: string | null;
+  /**
+   * Opcionais porque o servidor pode ser anterior a eles: enquanto a API não tiver os campos, não
+   * vêm na resposta, e o painel trata a falta como "modo montado, cores do app".
+   */
+  image_alt?: string | null;
+  layout?: PopupLayout;
   theme: string;
   icon: string | null;
   button_label: string | null;
@@ -23,6 +31,9 @@ export interface Popup {
   audience: PopupAudience;
   campaign_id: string | null;
   priority: number;
+  /** `#rrggbb` do botão; `null` = o app usa a cor dele. Idem o texto. */
+  button_color?: string | null;
+  button_text_color?: string | null;
   /** Hype Points dados a quem toca no botão (1 vez por pessoa); `null` = sem prêmio. */
   reward_points?: number | null;
   /** Texto do selo; vazio, o app mostra "+N Hype Points". */
@@ -41,6 +52,8 @@ export interface Popup {
 /** `GET /admin/popups/options`: nada disso fica fixo no painel. */
 export interface PopupOptions {
   themes: string[];
+  /** Molduras aceitas pela API; o painel não guarda lista própria. */
+  layouts?: PopupLayout[];
   icons: string[];
   screens_without_id: string[];
   screens_with_id: Array<{ screen: string; id_field: string }>;
@@ -54,6 +67,8 @@ export interface PopupBody {
   title?: string;
   body?: string | null;
   image_url?: string | null;
+  image_alt?: string | null;
+  layout?: PopupLayout;
   theme?: string;
   icon?: string | null;
   button_label?: string | null;
@@ -61,6 +76,8 @@ export interface PopupBody {
   audience?: PopupAudience;
   campaign_id?: string | null;
   priority?: number;
+  button_color?: string | null;
+  button_text_color?: string | null;
   reward_points?: number | null;
   reward_label?: string | null;
   starts_at?: string;

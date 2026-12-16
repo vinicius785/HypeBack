@@ -90,6 +90,29 @@ describe("popup-form", () => {
     expect(rewardRange(undefined)).toEqual({ min: 1, max: 100 });
   });
 
+  it("modo e cores: o que o servidor não conhece não é oferecido nem enviado", () => {
+    const NOVO: PopupOptions = { ...OPTIONS, layouts: ["card", "art"] };
+    const SO_MONTADO: PopupOptions = { ...OPTIONS, layouts: ["card"] };
+    const comBotao = { screen: "wallet", buttonLabel: "Ver carteira" };
+
+    // servidor antigo: os quatro campos não existem no envio, nem com valor no rascunho
+    const antigo = buildPopupBody(draft({ ...comBotao, layout: "art", imageUrl: "u", imageAlt: "arte", buttonColor: "#9e2cfa" }), OPTIONS, "create");
+    for (const campo of ["layout", "image_alt", "button_color", "button_text_color"]) expect(antigo).not.toHaveProperty(campo);
+    // ...e não barra a pessoa por um campo que ele vai descartar
+    expect(popupDraftErrors(draft({ layout: "art" }), OPTIONS).imageUrl).toBeUndefined();
+
+    // servidor que só aceita montado: a arte guardada não é reenviada como escolha
+    expect(buildPopupBody(draft({ ...comBotao, layout: "art", imageUrl: "u" }), SO_MONTADO, "edit")).toMatchObject({ layout: "card" });
+
+    // descrição é da imagem: sem imagem não vai
+    expect(buildPopupBody(draft({ ...comBotao, imageAlt: "sobrou" }), NOVO, "edit")).toMatchObject({ image_alt: null });
+    expect(buildPopupBody(draft({ ...comBotao, imageUrl: "u", imageAlt: "capa" }), NOVO, "edit")).toMatchObject({ image_alt: "capa" });
+
+    // cor é do botão: sem botão, barra e explica — não descarta calado
+    expect(popupDraftErrors(draft({ buttonColor: "#9e2cfa" }), NOVO).buttonColor).toMatch(/botão e página de destino/);
+    expect(popupDraftErrors(draft({ ...comBotao, buttonColor: "#9e2cfa" }), NOVO).buttonColor).toBeUndefined();
+  });
+
   it("selo: o texto escolhido, ou +N Hype Points", () => {
     expect(rewardBadge("50", "")).toBe("+50 Hype Points");
     expect(rewardBadge(20, "  Ganhe 20  ")).toBe("Ganhe 20");

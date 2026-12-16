@@ -16,23 +16,28 @@ import {
   fromInputValue,
   POPUP_BODY_MAX,
   POPUP_BUTTON_MAX,
-  POPUP_IMAGE_HINT,
+  POPUP_IMAGE_ALT_MAX,
+  imageHintFor,
+  popupImageValidator,
   POPUP_REWARD_LABEL_MAX,
   POPUP_TITLE_MAX,
+  aceitaModo,
+  modoValido,
   popupDraftErrors,
+  popupHasButton,
   PRIORITY_LEVELS,
   priorityLevel,
   rewardRange,
   screenLabel,
   themeLabel,
   toInputValue,
-  validatePopupImage,
   validUntil,
   type PopupDraft,
   type PopupField,
 } from "@/lib/admin/popup-form";
 import type { Popup } from "@/shared/popups.types";
 
+import { PopupColorField } from "./popup-color-field";
 import { PopupIcon } from "./popup-icon";
 import { PopupPreview } from "./popup-preview";
 import { PopupCampaignSelect, PopupTargetField } from "./popup-target-field";
@@ -48,7 +53,11 @@ const STEPS: [string, string][] = [
 ];
 
 /** Campos que cada passo valida antes de deixar continuar. */
-const STEP_FIELDS: PopupField[][] = [["title", "body"], ["buttonLabel", "screen", "targetId", "url", "rewardPoints", "rewardLabel", "campaignId", "priority"], ["startsAt"]];
+const STEP_FIELDS: PopupField[][] = [
+  ["title", "body", "imageUrl", "imageAlt"],
+  ["buttonLabel", "buttonColor", "buttonTextColor", "screen", "targetId", "url", "rewardPoints", "rewardLabel", "campaignId", "priority"],
+  ["startsAt"],
+];
 
 interface Props {
   /** Pop-up em edição; sem ele, é um novo. */
@@ -57,6 +66,16 @@ interface Props {
   initial?: PopupDraft;
   onClose: () => void;
 }
+
+/**
+ * Nomes dos modos, em português. O servidor manda `card` e `art`; valor que não esteja aqui é
+ * ignorado, em vez de virar um botão sem nome.
+ */
+const LAYOUT_LABEL: Record<string, string> = { card: "Montado", art: "Arte" };
+const LAYOUT_HINT: Record<string, string> = {
+  card: "Título, texto e um destaque, com a cor de fundo escolhida.",
+  art: "Uma imagem 4:5 ocupa tudo; só o botão e o X ficam por cima.",
+};
 
 /** Rótulo do campo com o contador de caracteres na mesma linha, à direita. */
 function FieldLabel({ htmlFor, children, optional, count }: { htmlFor: string; children: string; optional?: boolean; count?: { value: number; max: number } }) {
@@ -95,7 +114,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 export function PopupDialog({ popup, initial, onClose }: Props) {
   const dialogRef = useRef<HTMLElement>(null);
   const titleDomId = useId();
-  const ids = { title: useId(), body: useId(), button: useId(), audience: useId(), campaign: useId(), priority: useId(), reward: useId(), rewardLabel: useId() };
+  const ids = { title: useId(), body: useId(), imageAlt: useId(), button: useId(), audience: useId(), campaign: useId(), priority: useId(), reward: useId(), rewardLabel: useId() };
   const optionsQuery = usePopupOptions();
   const options = optionsQuery.data;
   const { create, update } = usePopupMutations();
@@ -166,7 +185,7 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
   };
 
   const target = buildTarget(draft, options);
-  const hasButton = !!target && !!draft.buttonLabel.trim();
+  const hasButton = !!target && popupHasButton(draft);
   const range = rewardRange(options);
   const targetText = !target
     ? "Sem botão"
@@ -176,12 +195,42 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
   const until = validUntil(startsAt);
   const whenLabel = when === "now" ? "Assim que salvar" : formatDateTime(fromInputValue(startsAt));
 
+  // A API diz quais modos aceita. Sem `layouts` (servidor ainda sem o campo), só o modo de sempre —
+  // assim o painel nunca oferece o que o servidor recusaria.
+  const campos = aceitaModo(options);
+  const modos = (options?.layouts ?? []).filter((modo) => modo in LAYOUT_LABEL);
+  // O modo que VALE: um pop-up guardado em arte, aberto num servidor que não oferece arte, volta a
+  // ser montado na tela inteira — senão a pessoa ficaria num modo sem controle para sair dele. É a
+  // mesma função que decide o que vai no envio, para que tela e envio nunca discordem.
+  const modo = modoValido(draft, options);
+  const arte = modo === "art";
+
   const stepBody = () => {
     if (!options) return null;
     if (step === 0) {
       return (
         <>
-          <Section title="Mensagem" hint="O que a pessoa lê ao abrir o app.">
+          {modos.length > 1 ? (
+            <Section title="Modo" hint="Decide o resto do passo: cartão montado por campos, ou uma arte pronta ocupando tudo.">
+              <div className="adm-pop-modos" role="radiogroup" aria-label="Modo">
+                {modos.map((modo) => (
+                  <button
+                    key={modo}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.layout === modo}
+                    className="adm-pop-modo"
+                    disabled={saving}
+                    onClick={() => patch({ layout: modo })}
+                  >
+                    <b>{LAYOUT_LABEL[modo]}</b>
+                    <small>{LAYOUT_HINT[modo]}</small>
+                  </button>
+                ))}
+              </div>
+            </Section>
+          ) : null}
+          <Section title="Mensagem" hint={arte ? "No modo arte o app não desenha estes textos: o título serve para você achar o pop-up na lista." : "O que a pessoa lê ao abrir o app."}>
             <div className={`n4c ${shown("title") ? "bad" : ""}`}>
               <FieldLabel htmlFor={ids.title} count={{ value: draft.title.length, max: POPUP_TITLE_MAX }}>
                 Título
@@ -197,7 +246,8 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
               {shown("body") ? <small className="nfe">{shown("body")}</small> : null}
             </div>
           </Section>
-          <Section title="Aparência" hint="Cor do cartão e o destaque do topo: um ícone ou uma imagem.">
+          <Section title="Aparência" hint={arte ? "A arte ocupa o pop-up inteiro." : "Cor do cartão e o destaque do topo: um ícone ou uma imagem."}>
+            {arte ? null : (
             <div className="n4c">
               <span className="n4l">Fundo</span>
               <div className="adm-pop-themes" role="radiogroup" aria-label="Fundo">
@@ -209,7 +259,9 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
                 ))}
               </div>
             </div>
+            )}
 
+            {arte ? null : (
             <div className="n4c">
               <span className="n4l">Ícone</span>
               <div className="adm-pop-icons" role="radiogroup" aria-label="Ícone">
@@ -223,11 +275,46 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
                 ))}
               </div>
             </div>
+            )}
 
-            <div className="n4c adm-pop-img-f">
-              <MediaUploadField label="Imagem" kind="image" ratio="16 / 9" value={draft.imageUrl} onChange={(imageUrl) => patch({ imageUrl })} disabled={saving} onBusyChange={setUploading} validate={validatePopupImage} hint={POPUP_IMAGE_HINT} />
-              {draft.imageUrl && draft.icon ? <small className="lvf-ct">Com imagem e ícone juntos, a imagem é o destaque e o ícone fica de fora.</small> : null}
+            <div className={`n4c adm-pop-img-f ${shown("imageUrl") ? "bad" : ""}`}>
+              <MediaUploadField
+                label={arte ? "Arte" : "Imagem"}
+                kind="image"
+                ratio={arte ? "4 / 5" : "16 / 9"}
+                value={draft.imageUrl}
+                onChange={(imageUrl) => patch({ imageUrl })}
+                disabled={saving}
+                onBusyChange={setUploading}
+                validate={popupImageValidator(modo)}
+                hint={imageHintFor(modo)}
+              />
+              {shown("imageUrl") ? <small className="nfe">{shown("imageUrl")}</small> : null}
+              {!arte && draft.imageUrl && draft.icon ? <small className="lvf-ct">Com imagem e ícone juntos, a imagem é o destaque e o ícone fica de fora.</small> : null}
             </div>
+
+            {campos && (draft.imageUrl || arte) ? (
+              <div className={`n4c ${shown("imageAlt") ? "bad" : ""}`}>
+                <FieldLabel htmlFor={ids.imageAlt} optional={!arte} count={{ value: draft.imageAlt.length, max: POPUP_IMAGE_ALT_MAX }}>
+                  Descrição da imagem
+                </FieldLabel>
+                <input
+                  id={ids.imageAlt}
+                  className="cm-in"
+                  placeholder="Ex.: Caixa de presente roxa sobre fundo claro."
+                  value={draft.imageAlt}
+                  maxLength={POPUP_IMAGE_ALT_MAX}
+                  aria-invalid={shown("imageAlt") ? true : undefined}
+                  autoComplete="off"
+                  onChange={(event) => patch({ imageAlt: event.target.value })}
+                />
+                {shown("imageAlt") ? (
+                  <small className="nfe">{shown("imageAlt")}</small>
+                ) : (
+                  <small className="lvf-ct">{arte ? "No modo arte é o único texto que chega a quem usa leitor de tela." : "Lida por quem usa leitor de tela, no lugar da imagem."}</small>
+                )}
+              </div>
+            ) : null}
           </Section>
 
         </>
@@ -245,6 +332,21 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
                 <input id={ids.button} className="cm-in" placeholder="Ex.: Ver carteira" value={draft.buttonLabel} aria-invalid={shown("buttonLabel") ? true : undefined} autoComplete="off" onChange={(event) => patch({ buttonLabel: event.target.value })} />
                 {shown("buttonLabel") ? <small className="nfe">{shown("buttonLabel")}</small> : null}
               </div>
+
+              {campos ? (
+                <div className="n4c">
+                  <span className="n4l">Cor do botão</span>
+                  <PopupColorField
+                    background={draft.buttonColor}
+                    text={draft.buttonTextColor}
+                    onChange={(cores) => patch(cores)}
+                    errorBackground={shown("buttonColor") || undefined}
+                    errorText={shown("buttonTextColor") || undefined}
+                    disabled={saving || (!hasButton && !draft.buttonColor && !draft.buttonTextColor)}
+                  />
+                  {hasButton ? null : <small className="adm-pop-prio-h">Preencha o texto do botão e escolha a página de destino acima para escolher a cor.</small>}
+                </div>
+              ) : null}
               <PopupTargetField draft={draft} options={options} error={shown("screen") ?? shown("targetId") ?? shown("url")} onChange={patch} />
             </div>
           </Section>
@@ -424,7 +526,9 @@ export function PopupDialog({ popup, initial, onClose }: Props) {
               </div>
               <aside className="ntw-pv" aria-label="Prévia do pop-up">
                 <small className="ntw-pl">Prévia no app</small>
-                <PopupPreview draft={draft} />
+                {/* A prévia não recebe `options`: o modo tem de chegar já resolvido, senão ela
+                    desenharia uma moldura que o formulário ao lado não está oferecendo. */}
+                <PopupPreview draft={draft.layout === modo ? draft : { ...draft, layout: modo }} />
                 <ul className="ntw-sm">
                   <li>
                     <span>Público</span>

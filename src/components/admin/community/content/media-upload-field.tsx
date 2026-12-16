@@ -18,10 +18,11 @@ interface Props {
   value: string;
   onChange: (url: string) => void;
   /**
-   * Formato do quadro de prévia: capa da aula (16:9), reel e poster da inspiração (9:16), ou
-   * quadrado (1:1) para foto de perfil, onde uma moldura deitada mostraria a foto errada.
+   * Formato do quadro de prévia: capa da aula (16:9), reel e poster da inspiração (9:16),
+   * quadrado (1:1) para foto de perfil, onde uma moldura deitada mostraria a foto errada, ou em pé
+   * (4:5) para a arte do pop-up de abertura, que ocupa o cartão inteiro no app.
    */
-  ratio: "16 / 9" | "9 / 16" | "1 / 1";
+  ratio: "16 / 9" | "9 / 16" | "1 / 1" | "4 / 5";
   hint?: string;
   /**
    * Esconde o botão "Remover". Para quem só pode **trocar** o arquivo, nunca apagá-lo: é o caso da
@@ -82,7 +83,7 @@ export function MediaUploadField({ label, kind, value, onChange, ratio, hint, no
         <div
           className="adm-media-pv"
           style={{ aspectRatio: ratio }}
-          data-ratio={ratio === "9 / 16" ? "tall" : ratio === "1 / 1" ? "square" : "wide"}
+          data-ratio={ratio === "9 / 16" ? "tall" : ratio === "1 / 1" ? "square" : ratio === "4 / 5" ? "portrait" : "wide"}
           data-pick={pickOnClick || undefined}
           aria-busy={busy || undefined}
           role={pickOnClick ? "button" : undefined}
