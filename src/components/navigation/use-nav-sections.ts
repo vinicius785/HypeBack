@@ -6,11 +6,12 @@ import { useCampaigns } from "@/hooks/use-campaigns";
 import { useFranchiseAccess } from "@/hooks/use-franchise";
 import { usePlanGate } from "@/hooks/use-workspace-plan";
 import { useIsClientRole } from "@/hooks/use-is-client-role";
+import { useOpenReportsCount } from "@/hooks/admin/use-admin-community-reports";
 import { useSecuritySummary } from "@/hooks/admin/use-admin-security";
 import { isPlatformAdmin, isPlatformStaff } from "@/lib/utils/platform-admin";
 import { getCampaignStatusValue } from "@/shared/utils/campaign-status";
 
-import { NAV_BY_SCOPE, PLATFORM_SECTION_GROUPS, type NavScope, type VisibleNavSection } from "./nav-config";
+import { NAV_BY_SCOPE, PLATFORM_SECTION_GROUPS, type NavBadge, type NavScope, type VisibleNavSection } from "./nav-config";
 
 /**
  * As seções do ambiente já filtradas para o usuário (permissões do workspace, equipe da plataforma) e
@@ -41,6 +42,9 @@ export function useNavSections(scope: NavScope = "workspace") {
   });
   // Alertas novos da sentinela (selo do item Segurança): só o administrador, só no Admin.
   const security = useSecuritySummary({ enabled: scope === "platform" });
+  // Denúncias abertas (selo do item Denúncias): só no Admin. Toda a equipe acompanha a fila, não só quem modera,
+  // então não há filtro de papel aqui — o item já aparece para todos.
+  const openReports = useOpenReportsCount({ enabled: scope === "platform" });
   const activeCampaigns = campaigns.filter((c: { status?: unknown }) => {
     const v = getCampaignStatusValue(c.status);
     return v === "active" || v === "published";
@@ -52,6 +56,14 @@ export function useNavSections(scope: NavScope = "workspace") {
   const isOn = (href: string) => {
     const group = Object.values(PLATFORM_SECTION_GROUPS).find((g) => g.tabs[0].href === href);
     return group ? group.tabs.some((tab) => at(tab.href)) : at(href);
+  };
+
+  // Um valor por selo, em vez de ternário encadeado: assim o compilador cobra o ramo de cada selo novo. Com o
+  // ternário, um selo esquecido caía em `undefined` e simplesmente não aparecia, sem erro nenhum.
+  const badgeCounts: Record<NavBadge, number | undefined> = {
+    activeCampaigns,
+    securityAlerts: security.data?.unseen,
+    openReports: openReports.data,
   };
 
   const sections: VisibleNavSection[] = NAV_BY_SCOPE[scope]
@@ -75,7 +87,7 @@ export function useNavSections(scope: NavScope = "workspace") {
           ...item,
           // A unidade da rede vê "Minha rede"; a marca-mãe, "Franquias".
           label: item.franchise && isUnit && !isFranchisor ? "Minha rede" : item.label,
-          count: item.badge === "activeCampaigns" ? activeCampaigns : item.badge === "securityAlerts" ? security.data?.unseen : undefined,
+          count: item.badge ? badgeCounts[item.badge] : undefined,
         })),
     }))
     // Seção sem nenhum item visível (ex.: "Administração" para um cliente) não deixa título solto.

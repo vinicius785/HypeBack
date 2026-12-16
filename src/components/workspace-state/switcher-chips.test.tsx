@@ -28,6 +28,8 @@ vi.mock("@/contexts/workspace-context", () => ({
   useWorkspacePermissions: () => ({ campaigns_read: true, catalog_read: true, community_lives_read: true, financial_read: true }),
 }));
 vi.mock("@/hooks/admin/use-admin-security", () => ({ useSecuritySummary: () => ({ data: undefined }) }));
+// A barra lateral conta as denúncias abertas; aqui o `react-query` é fingido pela metade, então o gancho vai junto.
+vi.mock("@/hooks/admin/use-admin-community-reports", () => ({ useOpenReportsCount: () => ({ data: undefined }) }));
 vi.mock("@/hooks/use-campaigns", () => ({
   useCampaigns: (options: unknown) => {
     ctx.useCampaigns(options);

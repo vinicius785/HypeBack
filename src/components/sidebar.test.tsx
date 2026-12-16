@@ -12,9 +12,11 @@ const ctx = vi.hoisted(() => ({
   navigate: vi.fn(),
   selectWorkspace: vi.fn(),
   useCampaigns: vi.fn(),
+  useOpenReportsCount: vi.fn(),
   user: { name: "Vini", email: "vini@hype.com", is_platform_admin: true } as Record<string, unknown>,
   campaigns: [] as Array<{ status: string }>,
   securityUnseen: 0,
+  openReports: 0 as number | undefined,
   edges: { before: false, after: false },
   permissions: { campaigns_read: true, catalog_read: true, community_lives_read: true, financial_read: true } as Record<string, boolean>,
   accountType: "brand" as string,
@@ -41,6 +43,12 @@ vi.mock("@/hooks/use-campaigns", () => ({
   },
 }));
 vi.mock("@/hooks/admin/use-admin-security", () => ({ useSecuritySummary: () => ({ data: ctx.securityUnseen > 0 ? { unseen: ctx.securityUnseen } : undefined }) }));
+vi.mock("@/hooks/admin/use-admin-community-reports", () => ({
+  useOpenReportsCount: (opts: unknown) => {
+    ctx.useOpenReportsCount(opts);
+    return { data: ctx.openReports };
+  },
+}));
 vi.mock("@/shared/services/auth", () => ({ logout: vi.fn() }));
 // A geometria de rolagem não existe no jsdom: o teste diz se a lista continua além das bordas.
 vi.mock("@/hooks/admin/use-scroll-edges", () => ({ useScrollEdges: () => ({ ref: { current: null }, edges: ctx.edges }) }));
@@ -52,6 +60,8 @@ import { LEAVE_MS, Sidebar } from "./sidebar";
 beforeEach(() => {
   ctx.pathname = "/";
   ctx.securityUnseen = 0;
+  ctx.openReports = 0;
+  ctx.useOpenReportsCount.mockClear();
   ctx.navigate.mockReset();
   ctx.selectWorkspace.mockReset();
   ctx.useCampaigns.mockReset();
@@ -576,5 +586,39 @@ describe("Sidebar: Segurança vermelha com alerta novo", () => {
     expect(screen.getByRole("button", { name: "Segurança (3)" })).toHaveAttribute("data-alert", "true");
     // só a Segurança fica vermelha: os outros itens não
     expect(document.querySelectorAll('[data-alert="true"]')).toHaveLength(1);
+  });
+
+  it("Denúncias mostra quantas estão abertas, sem ficar vermelha", () => {
+    ctx.openReports = 4;
+    render(<Sidebar scope="platform" />);
+    // Vermelho é da sentinela: denúncia aberta é o estado normal da fila, não um alarme.
+    const item = screen.getByRole("button", { name: "Denúncias (4)" });
+    expect(item).not.toHaveAttribute("data-alert");
+    expect(item.querySelector(".n")).toHaveTextContent("4");
+  });
+
+  it("a contagem só é buscada no Admin: fora dele nem sai do lugar", () => {
+    // O `enabled` é a proteção inteira — o gancho não tem trava de papel, de propósito, porque toda a equipe
+    // acompanha a fila. Se ele cair, esta consulta passa a rodar em toda página de workspace.
+    const { unmount } = render(<Sidebar scope="platform" />);
+    expect(ctx.useOpenReportsCount).toHaveBeenCalledWith({ enabled: true });
+    unmount();
+
+    ctx.useOpenReportsCount.mockClear();
+    render(<Sidebar scope="workspace" />);
+    expect(ctx.useOpenReportsCount).toHaveBeenCalledWith({ enabled: false });
+  });
+
+  it("sem número do servidor, o item fica limpo — igual à fila vazia", () => {
+    ctx.openReports = undefined;
+    render(<Sidebar scope="platform" />);
+    const item = screen.getByRole("button", { name: "Denúncias" });
+    expect(item.querySelector(".n")).toBeNull();
+  });
+
+  it("fila vazia não pendura um zero no menu", () => {
+    render(<Sidebar scope="platform" />);
+    const item = screen.getByRole("button", { name: "Denúncias" });
+    expect(item.querySelector(".n")).toBeNull();
   });
 });
